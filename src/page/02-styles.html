@@ -560,6 +560,20 @@ body.mc-phone.v3fps #ph-fps { display: block; position: absolute; inset: 0; z-in
 #ph-menu .ph-po b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #ph-menu .ph-po small { color: #9ca3af; font-size: 12px; }
 #ph-menu .ph-po:active { background: #bef264; color: #1a2e05; }
 #ph-menu .ph-del { width: 50px; border-radius: 10px; background: #111827; border: 1px solid #374151; font-size: 20px; }
+#ph-tests { display: none; align-items: center; gap: 5px; height: 46px; padding: 0 14px; border-radius: 23px; background: #1f2937ee; border: 1px solid #4b5563; color: #f9fafb; font: 700 15px system-ui, sans-serif; box-shadow: 0 6px 18px #0007; }
+body.mc-phone.ph-has #ph-tests { display: flex; }
+#ph-menu .ph-card { background: #111827; border: 1px solid #374151; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+#ph-menu .ph-ct { color: #f9fafb; font: 800 16px system-ui, sans-serif; }
+#ph-menu .ph-sub { color: #9ca3af; font: 13px/1.35 system-ui, sans-serif; }
+#ph-menu .ph-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+#ph-menu .ph-chips button { height: 36px; padding: 0 12px; border-radius: 18px; background: #1f2937; border: 1px solid #4b5563; color: #e5e7eb; font: 600 13.5px system-ui, sans-serif; }
+#ph-menu .ph-chips button.on { background: #bef264; color: #1a2e05; border: 3px solid #1a2e05; font-weight: 800; }
+#ph-menu .ph-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+#ph-menu .ph-b { flex: 1; min-width: 140px; height: 44px; border-radius: 12px; background: #1f2937; border: 1px solid #4b5563; color: #f9fafb; font: 700 14.5px system-ui, sans-serif; }
+#ph-menu .ph-b.pri { background: #0369a1; border-color: #0ea5e9; } #ph-menu .ph-b:disabled { opacity: .7; }
+#ph-menu .ph-res { color: #e5e7eb; font: 13px/1.45 system-ui, sans-serif; } #ph-menu .ph-res:empty { display: none; }
+#ph-menu .ph-ok { margin-top: 4px; color: #bef264; font-weight: 700; } #ph-menu .ph-err { color: #fca5a5; }
+#ph-menu .ph-sheet { max-height: 92vh; overflow-y: auto; }
 #ph-back { position: fixed; z-index: 90; left: 8px; bottom: 44px; padding: 6px 12px; border-radius: 16px; background: #1f2937; border: 1px solid #4b5563; color: #e5e7eb; font: 600 13px system-ui, sans-serif; }
 </style>
 </head>

@@ -17,7 +17,7 @@
             try { momoOn = false; } catch (e) {}   // pas d'assistant sur la visionneuse (le réglage enregistré n'est pas touché)
             { const m = document.querySelector('meta[name=viewport]'); if (m) m.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover'); }
             const top = document.createElement('div'); top.id = 'ph-top';
-            top.innerHTML = `<button type="button" id="ph-open" onclick="phOpenPick()">${PH_IC.open}<span>Ouvrir</span></button><div id="ph-name"></div><button type="button" id="ph-more" title="Plus" onclick="phMore()">${PH_IC.more}</button>`;
+            top.innerHTML = `<button type="button" id="ph-open" onclick="phOpenPick()">${PH_IC.open}<span>Ouvrir</span></button><div id="ph-name"></div><button type="button" id="ph-tests" onclick="phTests()">🧪<span>Tests</span></button><button type="button" id="ph-more" title="Plus" onclick="phMore()">${PH_IC.more}</button>`;
             const inp = document.createElement('input'); inp.type = 'file'; inp.id = 'ph-file'; inp.className = 'hidden'; inp.accept = '.mmc,.dxf,.json,.momocad'; inp.onchange = () => { const f = inp.files[0]; inp.value = ''; if (f) phOpenFile(f); };
             const lv = document.createElement('div'); lv.id = 'ph-lv';
             const mo = document.createElement('div'); mo.id = 'ph-momo-w'; mo.innerHTML = `<div id="ph-momo" title="Fais glisser Momo sur le plan pour te promener">${typeof MC_SVG !== 'undefined' ? MC_SVG : ''}</div><div id="ph-momo-t">Glisse Momo sur le plan</div>`;
@@ -77,6 +77,45 @@
             if (how) how.innerHTML = file ? 'Ouvert depuis un fichier, MomoCAD ne peut pas s\'installer : ouvre-le depuis son adresse internet, puis reviens ici.'
                 : ios ? 'Sur iPhone : touche <b>Partager</b> <span class="ph-k">⬆︎</span> en bas de Safari, puis <b>Sur l\'écran d\'accueil</b>.'
                 : 'Ouvre le menu du navigateur <span class="ph-k">⋮</span> puis <b>Installer l\'application</b> (ou <b>Ajouter à l\'écran d\'accueil</b>).'; }
+        /* ---- TESTS depuis le téléphone, avec leur rapport PDF ----
+           ☀ Ensoleillement : les sondes du plan (ou une sonde posée au doigt), une journée au choix → note d'ensoleillement.
+           💧 Pluvio : l'orage historique le plus défavorable du site (archives horaires des 10 dernières années au point du plan : les plus grosses pointes et les plus gros cumuls
+              sont essayés, on garde celui qui laisse le plus d'eau sur le terrain) tombe sur le terrain fini (simulation complète, sans animation) → note pluviométrique avec le bilan et les cuvettes. */
+        let phSondeArm = false;
+        function phSheet(html) { let m = document.getElementById('ph-menu'); if (m) m.remove(); m = document.createElement('div'); m.id = 'ph-menu'; m.addEventListener('click', (e) => { if (e.target === m) m.remove(); }); m.innerHTML = `<div class="ph-sheet">${html}<button type="button" class="ph-close" onclick="document.getElementById('ph-menu').remove()">Fermer</button></div>`; document.body.appendChild(m); return m; }
+        function phTests(tab) { const N = solCfg(), P = solProbes(), md = N.date.slice(5), DT = [['03-21', '21 mars'], ['06-21', '21 juin'], ['12-21', '21 déc.'], ['02-01', '1er fév.']];
+            phSheet(`<div class="ph-h">🧪 Tests <small>avec leur rapport PDF</small></div>
+                <div class="ph-card"><div class="ph-ct">☀️ Ensoleillement</div><div class="ph-chips">${DT.map(([d, l]) => `<button type="button" class="${d === md ? 'on' : ''}" onclick="solCfg().date=solCfg().date.slice(0,5)+'${d}';phTests('sol')">${l}</button>`).join('')}</div>
+                    <div class="ph-sub">${P.length ? P.length + ' sonde' + (P.length > 1 ? 's' : '') + ' : ' + P.map(s => phEsc(s.sonde.n)).join(', ') : 'Aucune sonde dans ce plan.'}</div>
+                    <div class="ph-btns"><button type="button" class="ph-b" onclick="phSondeArmGo()">📍 ${P.length ? 'Ajouter' : 'Poser'} une sonde</button>${P.length ? '<button type="button" class="ph-b pri" id="ph-sol-go" onclick="phSolGo()">☀️ Calculer + PDF</button>' : ''}</div><div id="ph-sol-res" class="ph-res"></div></div>
+                <div class="ph-card"><div class="ph-ct">💧 Pluvio</div><div class="ph-sub">Les plus gros orages des 10 dernières années au point du plan (archives météo horaires) sont essayés sur le terrain fini ; le plus défavorable est gardé pour le rapport : ruissellement, infiltration, cuvettes.</div>
+                    <div class="ph-btns"><button type="button" class="ph-b pri" id="ph-pv-go" onclick="phPluvioGo()">💧 Lancer le test + PDF</button></div><div id="ph-pv-res" class="ph-res"></div></div>`); }
+        function phSondeArmGo() { phSondeArm = true; const m = document.getElementById('ph-menu'); if (m) m.remove(); mcToast('Touche le plan à l\'endroit de la sonde (dans une pièce ou dehors). Elle se pose à l\'étage affiché.', null, 4000); }
+        async function phSolGo() { const b = document.getElementById('ph-sol-go'), el = document.getElementById('ph-sol-res'); if (b) { b.disabled = true; b.textContent = '⏳ Calcul…'; }
+            try { await solPDF(); const R = solCfg().res; if (el && R && R.probes) el.innerHTML = R.none ? 'Le soleil ne se lève pas ce jour-là.' : R.probes.map(p => `<div>☀ <b>${phEsc(p.n)}</b> · ${phEsc(p.where)} : <b>${solDur(p.mins)}</b> de soleil direct</div>`).join('') + '<div class="ph-ok">📄 Note d\'ensoleillement enregistrée (PDF).</div>'; }
+            catch (e) { if (el) el.innerHTML = '<div class="ph-err">Calcul impossible : ' + phEsc(e.message || e) + '</div>'; }
+            if (b) { b.disabled = false; b.textContent = '☀️ Calculer + PDF'; } }
+        /* l'orage le plus défavorable POUR CE TERRAIN : les plus fortes pointes et les plus gros cumuls des 10 ans sont essayés sur le terrain fini,
+           on garde celui qui laisse le plus d'eau sur le site (cuvettes, film d'eau), puis celui qui ruisselle le plus */
+        const phCands = (S) => { const a = S.slice().sort((x, y) => y.peak - x.peak || y.tot - x.tot).slice(0, 3), b = S.slice().sort((x, y) => y.tot - x.tot).slice(0, 2); return a.concat(b.filter(x => !a.includes(x))); };
+        function phRain(E, W) { E.d.fill(0); E.dmax.fill(0); E.out = 0; E.rainV = 0; E.infV = 0; E.t = 0; if (E.spill) E.spill.length = 0; E.hyeto = W.hyeto; E.I = W.peak; E.Tr = W.h * 60; E.Td = 30; ecRun(E, undefined, undefined, 30); let held = 0; for (let k = 0; k < E.n; k++) held += E.d[k] * E.c * E.c; return held; }
+        async function phPluvioGo() { const b = document.getElementById('ph-pv-go'), el = document.getElementById('ph-pv-res'), say = (h) => { if (el) el.innerHTML = h; };
+            const busy = (on, t) => { if (b) { b.disabled = on; b.textContent = t || '💧 Lancer le test + PDF'; } };
+            let E = null; try { E = ecGrid(15000); } catch (e) {} if (!E) { say('<div class="ph-err">Il faut un terrain (au moins 3 points cotés) pour faire pleuvoir.</div>'); return; }
+            const ll = ecLatLon(E); if (!ll) { say('<div class="ph-err">Le plan n\'est pas géoréférencé : impossible de savoir où chercher les orages.</div>'); return; }
+            busy(true, '⏳ Archives météo…'); say('Lecture des pluies horaires des 10 dernières années au point ' + nfr(ll.lat, 4) + ' N, ' + nfr(ll.lon, 4) + ' E…');
+            let S = null; try { const end = new Date(Date.now() - 7 * 864e5), st = new Date(end.getTime() - 10 * 365.25 * 864e5), d = (x) => x.toISOString().slice(0, 10);
+                const r = await fetch('https://archive-api.open-meteo.com/v1/archive?latitude=' + ll.lat.toFixed(4) + '&longitude=' + ll.lon.toFixed(4) + '&start_date=' + d(st) + '&end_date=' + d(end) + '&hourly=precipitation&timezone=Europe%2FParis');
+                if (!r.ok) throw new Error('service météo : ' + r.status); const J = await r.json(), H = J.hourly || {}; if (!H.time || !H.precipitation) throw new Error('réponse vide'); S = ecStorms(H.time, H.precipitation, 8); }
+            catch (e) { busy(false); say('<div class="ph-err">Archives météo injoignables (' + phEsc(e.message || e) + '). Il faut une connexion Internet.</div>'); return; }
+            const C = phCands(S); if (!C.length) { busy(false); say('Aucun épisode de plus de 5 mm sur 10 ans à ce point.'); return; }
+            let W = C[0], best = -1; for (let i = 0; i < C.length; i++) { busy(true, '⏳ Orage ' + (i + 1) + ' / ' + C.length + '…'); say('Essai des ' + C.length + ' plus gros orages sur le terrain fini, pour garder le plus défavorable…'); await new Promise(r => setTimeout(r, 20));
+                const h = phRain(E, C[i]), sc = h * 1e3 + E.out; if (sc > best + 1e-9) { best = sc; W = C[i]; } }
+            const dl = new Date(W.start).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); busy(true, '⏳ Il pleut…'); say(`Orage le plus défavorable : <b>${dl}</b>, ${nfr(W.tot, 0)} mm en ${W.h} h, pointe ${nfr(W.peak, 0)} mm/h. Simulation sur le terrain fini…`); await new Promise(r => setTimeout(r, 30));
+            try { const held = phRain(E, W); E.storm = { start: W.start, tot: W.tot, h: W.h, peak: W.peak, hyeto: W.hyeto, ll, n: S.length, tried: C.length }; pluvioSaveTest(E, held); const N = pluvioCfg(); N.I = Math.round(W.peak); N.Tr = 60; N.S = pluvioSurf();   // pluie de projet de la note : l'heure la plus forte de l'orage
+                pluvioPDF(); const ov = (E.ret || []).filter(z => z.pct >= 0.98).length;
+                say(`<div>Orage du <b>${dl}</b> : ${nfr(W.tot, 0)} mm en ${W.h} h, pointe ${nfr(W.peak, 0)} mm/h.</div><div>Pluie ${nfr(E.rainV, 1)} m³ · infiltrée ${nfr(E.infV, 1)} m³ · sortie ${nfr(E.out, 1)} m³ · <b>retenue ${nfr(held, 2)} m³</b></div><div>${E.ret.length ? E.ret.length + ' cuvette(s)' + (ov ? ', dont <b>' + ov + ' pleine(s)</b>' : '') : '✓ Aucune cuvette : l\'eau a partout une pente pour partir.'}</div><div class="ph-ok">📄 Note pluviométrique enregistrée (PDF).</div>`); }
+            catch (e) { say('<div class="ph-err">Test impossible : ' + phEsc(e.message || e) + '</div>'); } busy(false); }
         // ---- plan au doigt : glisser, pincer, double touche
         function phPlanTouch() { const cv = canvas; let last = null, tapT = 0, tapX = 0, tapY = 0, moved = false;
             const pts = (e) => Array.from(e.touches).map(t => { const r = cv.getBoundingClientRect(); return { x: t.clientX - r.left, y: t.clientY - r.top }; });
@@ -90,6 +129,7 @@
                 if (P.length === 1 && last) { const dx = P[0].x - last.x, dy = P[0].y - last.y; if (Math.abs(dx) + Math.abs(dy) > 1) moved = true; camera.x += dx; camera.y += dy; last = P[0]; draw(); } }, { passive: false });
             cv.addEventListener('touchend', (e) => { if (!PHONE || is3DOpen()) return; e.preventDefault(); const P = pts(e);
                 if (P.length === 1) { last = P[0]; phPinch = null; return; } if (P.length) return; const was = phPinch; phPinch = null;
+                if (!moved && !was && last && phSondeArm) { phSondeArm = false; try { sondePlace(screenToWorld(last.x, last.y)); } catch (er) {} last = null; phTests('sol'); return; }   // sonde posée au doigt
                 if (!moved && !was && last) { const now = performance.now(); if (now - tapT < 330 && Math.hypot(last.x - tapX, last.y - tapY) < 30) { phZoomAt(last.x, last.y, 2); tapT = 0; } else { tapT = now; tapX = last.x; tapY = last.y; } }
                 last = null; }, { passive: false }); }
         function phZoomAt(x, y, k) { camera.x = x - (x - camera.x) * k; camera.y = y - (y - camera.y) * k; camera.zoom *= k; draw(); }
@@ -101,7 +141,7 @@
             el.addEventListener('pointerdown', (e) => { if (e.target.closest('#ph-x')) return; e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch (er) {} const c = jc(), inJ = Math.hypot(e.clientX - c.x, e.clientY - c.y) < c.R * 1.5;
                 P.set(e.pointerId, { j: inJ, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now() }); if (inJ) { joy.classList.add('on'); setJ(e.clientX - c.x, e.clientY - c.y); } });
             el.addEventListener('pointermove', (e) => { const p = P.get(e.pointerId); if (!p) return; e.preventDefault();
-                if (p.j) { const c = jc(); setJ(e.clientX - c.x, e.clientY - c.y); } else { fpsLook(-(e.clientX - p.x) * 2, -(e.clientY - p.y) * 2);   /* la vue suit le doigt (on « attrape » le décor) */ } p.x = e.clientX; p.y = e.clientY; });
+                if (p.j) { const c = jc(); setJ(e.clientX - c.x, e.clientY - c.y); } else { fpsLook(-(e.clientX - p.x) * 1.2, -(e.clientY - p.y) * 1.2);   /* la vue suit le doigt (on « attrape » le décor) */ } p.x = e.clientX; p.y = e.clientY; });
             const up = (e) => { const p = P.get(e.pointerId); if (!p) return; P.delete(e.pointerId);
                 if (p.j) { joy.classList.remove('on'); knob.style.transform = ''; const F = V3 && V3.fps; if (F) F.joy = null; }
                 else if (e.type === 'pointerup' && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) < 12 && performance.now() - p.t < 400) { try { fpsDoor(); } catch (er) {} } };
