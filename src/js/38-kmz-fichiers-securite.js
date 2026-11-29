@@ -99,6 +99,20 @@
                      talus: { on: cubState.talus, kR: cubState.kR, kD: cubState.kD }, pluvio: pluvioNote ? Object.assign({}, pluvioNote, { S: undefined }) : undefined, pin3d: v3PinSave(), mdls: mdlUsed(shapes), sol: solNote || undefined, maill: mailNote || undefined, levels: bldActId ? lvlsGlobal : lvls, layout: Object.assign({}, layoutData, { paperShapes: paperList || lpPaperShapes() }),
                      layouts: lpSync().map(L => L === layoutData ? { $cur: 1 } : L), layoutIdx, studio: studio.views.length || studio.fmt !== '16:9' || studio.f !== 35 ? studio : undefined };
         }
+        /* PARTAGER : le plan (.mmc) ET le lien de MomoCAD, d'un coup, par le menu de partage du système (messagerie, mail, Drive…) ;
+           sans ce menu (ordinateur sans partage de fichiers) : le plan est téléchargé et le lien copié, à joindre soi-même */
+        const MC_URL = 'https://mowiss.github.io/momocad/';
+        const mcAppUrl = () => /^https?:$/.test(location.protocol) ? location.origin + location.pathname : MC_URL;
+        async function mcShare(file) {
+            const base = (fileName ? baseName(fileName) : '') || 'plan', name = file && file.name ? file.name : base + '.mmc';
+            if (!file) { if (!shapes.some(s => s.type !== 'basemap')) { mcToast('Rien à partager : ouvre ou dessine d\'abord un plan.'); return false; } file = new File([new TextEncoder().encode(JSON.stringify(projectData()))], name, { type: 'application/json' }); }
+            else if (!(file instanceof File)) file = new File([file], name, { type: 'application/json' });
+            const url = mcAppUrl(), text = 'Plan « ' + name.replace(/\.[^.]+$/, '') + ' » : ouvre le fichier joint avec MomoCAD → ' + url;
+            try { if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name, text }); return true; } }
+            catch (e) { if (e && e.name === 'AbortError') return false; }
+            try { const a = document.createElement('a'), u = URL.createObjectURL(file); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); } catch (e) {}
+            let copied = false; try { await navigator.clipboard.writeText(text); copied = true; } catch (e) {}
+            mcToast('📤 « ' + name + ' » téléchargé' + (copied ? ' et le lien de MomoCAD copié : colle-le dans ton message et joins le fichier.' : ' : joins-le à ton message avec le lien ' + url), null, 6000); return 'download'; }
         function fileBytes(name) {
             if (isDxfName(name)) return encodeCp1252(exportDXF().replace(/\r?\n/g, '\r\n'));
             return new TextEncoder().encode(JSON.stringify(projectData()));

@@ -76,6 +76,10 @@ module.exports = { name: 'telephone', page: { phone: true }, run: async (H, t) =
     await ev(() => document.querySelector('#ph-menu .ph-close').click());
     t.eq('Tests au téléphone : sonde posée au doigt, note d\'ensoleillement en PDF ; orages historiques essayés sur le terrain fini, le plus défavorable gardé (84 mm en 5 h plutôt que la pointe de 31 mm/h), note pluviométrique en PDF',
         { t0, t1, t2, t3 }, { t0: { cartes: ['☀️ Ensoleillement', '💧 Pluvio'], date: '21 mars' }, t1: { sondes: 1, ouvert: true }, t2: { pdf: 'maison_note_ensoleillement.pdf', res: true }, t3: { pdf: 'maison_note_pluvio.pdf', orage: ['7/9', 30, 84, 5], pluie: true, res: true } });
+    // Partager (téléphone) : le fichier d'origine et le lien de MomoCAD partent ensemble par le menu de partage du téléphone
+    const sh = await ev(async () => { let got = null; navigator.share = async (d) => { got = d; }; navigator.canShare = (d) => !!(d && d.files && d.files.length);
+        const vis = getComputedStyle(document.getElementById('ph-share')).display !== 'none'; await phShare(); return { vis, nom: got && got.files[0].name, taille: got && got.files[0].size > 100, lien: !!got && /https?:\/\//.test(got.text) }; });
+    t.eq('Partager au téléphone : le plan ouvert (fichier d\'origine) et le lien de MomoCAD, ensemble', sh, { vis: true, nom: 'maison.mmc', taille: true, lien: true });
     // menu ⋯ : version complète et télécharger l'appli (sans proposition du navigateur : la marche à suivre s'affiche)
     await ev(() => document.getElementById('ph-more').click()); await H.wait(150);
     const mn = await ev(() => { const B = [...document.querySelectorAll('#ph-menu .ph-mi b')].map(b => b.textContent); [...document.querySelectorAll('#ph-menu .ph-mi')][2].click(); return B; }); await H.wait(150);

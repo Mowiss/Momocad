@@ -510,13 +510,18 @@ body.mc-phone #view3d > *:not(#v3-host):not(#v3-labels):not(#ph-fps) { display: 
 body.mc-phone { overscroll-behavior: none; }
 body.mc-phone #cadCanvas { touch-action: none; }
 #ph-top, #ph-lv, #ph-momo-w, #ph-empty, #ph-fps { display: none; }
-body.mc-phone #ph-top { display: flex; position: fixed; z-index: 70; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 10px; right: 10px; align-items: center; gap: 8px; pointer-events: none; }
-#ph-top > * { pointer-events: auto; }
-#ph-open { display: flex; align-items: center; gap: 7px; height: 46px; padding: 0 18px; border-radius: 23px; background: #1f2937ee; border: 1px solid #4b5563; color: #f9fafb; font: 700 16px system-ui, sans-serif; box-shadow: 0 6px 18px #0007; }
-#ph-open:active { background: #bef264; color: #1a2e05; }
-#ph-name { flex: 1; min-width: 0; color: #e5e7eb; font: 600 13px system-ui, sans-serif; text-shadow: 0 1px 3px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none !important; }
-#ph-more { width: 46px; height: 46px; border-radius: 23px; background: #1f2937cc; border: 1px solid #4b5563; color: #d1d5db; display: flex; align-items: center; justify-content: center; }
-body.mc-phone.ph-has #ph-lv { display: flex; position: fixed; z-index: 70; right: 10px; top: calc(env(safe-area-inset-top, 0px) + 66px); flex-direction: column; gap: 6px; }
+/* barre d'outils du haut (visionneuse) : une seule barre, boutons alignés de même taille (icône + nom) */
+body.mc-phone #ph-top { display: flex; position: fixed; z-index: 70; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 8px; right: 8px; height: 60px; align-items: center; gap: 2px; padding: 0 5px; background: #111827f2; border: 1px solid #374151; border-radius: 16px; box-shadow: 0 8px 22px #0008; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+#ph-top .ph-tb { flex-shrink: 0; width: 58px; height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 11px; background: transparent; border: 1px solid transparent; color: #e5e7eb; }
+#ph-top .ph-tb span { font: 600 10.5px/1 system-ui, sans-serif; color: #cbd5e1; letter-spacing: .01em; }
+#ph-top .ph-tb svg { display: block; }
+#ph-top .ph-tb.main { width: 66px; background: #1f2937; border-color: #4b5563; color: #f9fafb; }
+#ph-top .ph-tb.main span { color: #f9fafb; }
+#ph-top .ph-tb:active { background: #bef264; border: 2px solid #1a2e05; color: #1a2e05; } #ph-top .ph-tb:active span { color: #1a2e05; }
+#ph-tests svg { color: #fcd34d; } #ph-share svg { color: #7dd3fc; }
+#ph-name { flex: 1; min-width: 0; padding: 0 6px; color: #f9fafb; font: 700 14px/1.2 system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.mc-phone:not(.ph-has) #ph-tests, body.mc-phone:not(.ph-has) #ph-share { display: none; }
+body.mc-phone.ph-has #ph-lv { display: flex; position: fixed; z-index: 70; right: 10px; top: calc(env(safe-area-inset-top, 0px) + 78px); flex-direction: column; gap: 6px; }
 #ph-lv button { min-width: 64px; height: 40px; padding: 0 10px; border-radius: 10px; background: #1f2937ee; border: 1px solid #4b5563; color: #e5e7eb; font: 700 14px system-ui, sans-serif; box-shadow: 0 4px 12px #0006; }
 #ph-lv button.on { background: #bef264; color: #1a2e05; border: 3px solid #1a2e05; }
 body.mc-phone.ph-has #ph-momo-w { display: flex; position: fixed; z-index: 70; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); transform: translateX(-50%); flex-direction: column; align-items: center; pointer-events: none; }
@@ -560,8 +565,6 @@ body.mc-phone.v3fps #ph-fps { display: block; position: absolute; inset: 0; z-in
 #ph-menu .ph-po b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #ph-menu .ph-po small { color: #9ca3af; font-size: 12px; }
 #ph-menu .ph-po:active { background: #bef264; color: #1a2e05; }
 #ph-menu .ph-del { width: 50px; border-radius: 10px; background: #111827; border: 1px solid #374151; font-size: 20px; }
-#ph-tests { display: none; align-items: center; gap: 5px; height: 46px; padding: 0 14px; border-radius: 23px; background: #1f2937ee; border: 1px solid #4b5563; color: #f9fafb; font: 700 15px system-ui, sans-serif; box-shadow: 0 6px 18px #0007; }
-body.mc-phone.ph-has #ph-tests { display: flex; }
 #ph-menu .ph-card { background: #111827; border: 1px solid #374151; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
 #ph-menu .ph-ct { color: #f9fafb; font: 800 16px system-ui, sans-serif; }
 #ph-menu .ph-sub { color: #9ca3af; font: 13px/1.35 system-ui, sans-serif; }
@@ -575,5 +578,6 @@ body.mc-phone.ph-has #ph-tests { display: flex; }
 #ph-menu .ph-ok { margin-top: 4px; color: #bef264; font-weight: 700; } #ph-menu .ph-err { color: #fca5a5; }
 #ph-menu .ph-sheet { max-height: 92vh; overflow-y: auto; }
 #ph-back { position: fixed; z-index: 90; left: 8px; bottom: 44px; padding: 6px 12px; border-radius: 16px; background: #1f2937; border: 1px solid #4b5563; color: #e5e7eb; font: 600 13px system-ui, sans-serif; }
+
 </style>
 </head>
