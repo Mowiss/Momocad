@@ -46,14 +46,22 @@ module.exports = { name: 'telephone', page: { phone: true }, run: async (H, t) =
     const f2 = await ev(() => ({ joy: V3.fps.joy })); await glisse([[300, 300]], [[200, 300]]); const f3 = await ev(() => V3.fps.yaw);
     await ev(() => document.getElementById('ph-x').click()); await H.wait(600); const fin = await ev(() => ({ fps: !!(V3 && V3.fps), v3: is3DOpen(), ouvrir: getComputedStyle(document.getElementById('ph-open')).display !== 'none' }));
     t.eq('Momo sur le R+1 : posé sur son plancher (103 m), joystick + ✕ sans bandeau 3D ; pousser le joystick fait marcher, le lâcher arrête, glisser tourne la tête, ✕ ramène au plan',
-        { e1, z: f0.z, u4, marche: Math.hypot(f1.x - f0.x, f1.y - f0.y) > 0.8 && f1.joy, arret: f2.joy === null, regard: Math.abs(f3 - f0.yaw) > 0.3, fin },
+        { e1, z: f0.z, u4, marche: Math.hypot(f1.x - f0.x, f1.y - f0.y) > 0.8 && f1.joy, arret: f2.joy === null, regard: f3 - f0.yaw > 0.3, /* doigt vers la gauche : le décor suit le doigt */ fin },
         { e1: { act: 'l1', on: ['R + 1'] }, z: 103, u4: { joy: true, x: true, bandeau: false, plan: false }, marche: true, arret: true, regard: true, fin: { fps: false, v3: false, ouvrir: true } });
 
+    // Mes plans : le plan ouvert est gardé en copie ; on le rouvre depuis la liste, on fait le ménage
+    await ev(() => phPlans()); await H.wait(300);
+    const mp = await ev(() => [...document.querySelectorAll('#ph-menu .ph-po b')].map(b => b.textContent));
+    await ev(() => { shapes = []; invalidateCache(); draw(); document.querySelector('#ph-menu .ph-po').click(); }); await H.wait(1200);
+    const re = await ev(() => bldZones().length === 1 && !document.getElementById('ph-menu'));
+    await ev(() => phPlans()); await H.wait(300); await ev(() => document.querySelector('#ph-menu .ph-del').click()); await H.wait(400);
+    const vide = await ev(() => document.querySelectorAll('#ph-menu .ph-po').length === 0 && /Aucun plan/.test(document.getElementById('ph-menu').textContent)); await ev(() => document.querySelector('#ph-menu .ph-close').click());
+    t.eq('Mes plans : copie du plan ouvert, rouverte depuis la liste, supprimée (ménage)', { mp, re, vide }, { mp: ['maison.mmc'], re: true, vide: true });
     // menu ⋯ : version complète et télécharger l'appli (sans proposition du navigateur : la marche à suivre s'affiche)
     await ev(() => document.getElementById('ph-more').click()); await H.wait(150);
-    const mn = await ev(() => { const B = [...document.querySelectorAll('#ph-menu .ph-mi b')].map(b => b.textContent); [...document.querySelectorAll('#ph-menu .ph-mi')][1].click(); return B; }); await H.wait(150);
+    const mn = await ev(() => { const B = [...document.querySelectorAll('#ph-menu .ph-mi b')].map(b => b.textContent); [...document.querySelectorAll('#ph-menu .ph-mi')][2].click(); return B; }); await H.wait(150);
     const how = await ev(() => document.getElementById('ph-howto').textContent); await ev(() => document.querySelector('#ph-menu .ph-close').click());
-    t.eq('menu ⋯ : « Version complète » et « Télécharger l\'appli » ; sans installation possible ici, la marche à suivre s\'affiche', { mn, how: how.length > 30, ferme: await ev(() => !document.getElementById('ph-menu')) }, { mn: ['Version complète', 'Télécharger l\'appli'], how: true, ferme: true });
+    t.eq('menu ⋯ : « Mes plans », « Version complète » et « Télécharger l\'appli » ; sans installation possible ici, la marche à suivre s\'affiche', { mn, how: how.length > 30, ferme: await ev(() => !document.getElementById('ph-menu')) }, { mn: ['Mes plans', 'Version complète', 'Télécharger l\'appli'], how: true, ferme: true });
     // 5) le téléphone tourné en paysage : tout reste utilisable (joystick à gauche, Momo à droite)
     await p.setViewportSize({ width: 851, height: 393 }); await H.wait(400); await p.waitForFunction(() => canvas.width === innerWidth, null, { timeout: 5000 }).catch(() => {});
     const l = await ev(() => { const m = document.getElementById('ph-momo').getBoundingClientRect(), o = document.getElementById('ph-open').getBoundingClientRect(); return { momo: m.left > innerWidth / 2 && m.bottom <= innerHeight + 1, ouvrir: o.top < 80, canvas: canvas.width === innerWidth && canvas.height === innerHeight }; });

@@ -21,18 +21,34 @@
             const inp = document.createElement('input'); inp.type = 'file'; inp.id = 'ph-file'; inp.className = 'hidden'; inp.accept = '.mmc,.dxf,.json,.momocad'; inp.onchange = () => { const f = inp.files[0]; inp.value = ''; if (f) phOpenFile(f); };
             const lv = document.createElement('div'); lv.id = 'ph-lv';
             const mo = document.createElement('div'); mo.id = 'ph-momo-w'; mo.innerHTML = `<div id="ph-momo" title="Fais glisser Momo sur le plan pour te promener">${typeof MC_SVG !== 'undefined' ? MC_SVG : ''}</div><div id="ph-momo-t">Glisse Momo sur le plan</div>`;
-            const empty = document.createElement('div'); empty.id = 'ph-empty'; empty.innerHTML = '<b>Visionneuse</b><span>Touche « Ouvrir » pour choisir un plan (.mmc) enregistré sur le téléphone.</span>';
+            const empty = document.createElement('div'); empty.id = 'ph-empty'; empty.innerHTML = '<b>Visionneuse</b><span>Touche « Ouvrir » pour choisir un plan (.mmc) enregistré sur le téléphone.</span><button type="button" id="ph-recent" style="display:none" onclick="phPlans()"></button>';
             document.body.append(top, inp, lv, mo, empty);
             mo.querySelector('#ph-momo').addEventListener('click', () => { if (!phPinch) mcToast('Garde le doigt sur Momo et fais-le glisser sur le plan, à l\'endroit où tu veux te promener.', null, 3500); });
             // balade : joystick + zone du regard + ✕, posés sur la vue 3D
             const v = document.getElementById('view3d'), fp = document.createElement('div'); fp.id = 'ph-fps';
             fp.innerHTML = '<div id="ph-look"></div><div id="ph-joy"><div id="ph-knob"></div></div><button type="button" id="ph-x" title="Retour au plan" onclick="phFpsExit()">✕</button><div id="ph-fps-t">Joystick : marcher · glisser : regarder · toucher une porte : l\'ouvrir</div>';
-            if (v) v.appendChild(fp); phFpsTouch(fp); phPlanTouch(); phRefresh();
+            if (v) v.appendChild(fp); phFpsTouch(fp); phPlanTouch(); phRefresh(); phEmptyRefresh();
             window.addEventListener('resize', () => setTimeout(() => { try { resizeCanvas(); draw(); if (is3DOpen()) place3D(); } catch (e) {} }, 120));
             setInterval(phRefresh, 1200); }
+        /* « MES PLANS » : chaque plan ouvert sur le téléphone est gardé en copie dans MomoCAD (stockage du navigateur, rien n'est envoyé) ; la liste permet de le rouvrir ou de faire le ménage */
+        function phDb() { return new Promise((res, rej) => { try { const rq = indexedDB.open('momocad-tel', 1); rq.onupgradeneeded = () => rq.result.createObjectStore('plans', { keyPath: 'name' }); rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error); } catch (e) { rej(e); } }); }
+        function phDbDo(mode, fn) { return phDb().then(db => new Promise((res, rej) => { const tx = db.transaction('plans', mode), st = tx.objectStore('plans'), rq = fn(st); tx.oncomplete = () => { db.close(); res(rq && rq.result); }; tx.onerror = () => { db.close(); rej(tx.error); }; })).catch(e => { console.warn('Mes plans :', e); return null; }); }
+        const phDbPut = (o) => { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {} return phDbDo('readwrite', st => st.put(o)); }, phDbDel = (n) => phDbDo('readwrite', st => st.delete(n)), phDbClear = () => phDbDo('readwrite', st => st.clear()), phDbAll = () => phDbDo('readonly', st => st.getAll()).then(L => (L || []).sort((a, b) => b.t - a.t));
+        const phSize = (n) => n >= 1e6 ? (n / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' Mo' : Math.max(1, Math.round(n / 1e3)) + ' ko', phEsc = (x) => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+        async function phPlans() { let m = document.getElementById('ph-menu'); if (m) m.remove(); m = document.createElement('div'); m.id = 'ph-menu'; m.addEventListener('click', (e) => { if (e.target === m) m.remove(); }); document.body.appendChild(m);
+            const L = await phDbAll(), tot = L.reduce((a, o) => a + (o.size || 0), 0), d = (t) => new Date(t).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+            m.innerHTML = `<div class="ph-sheet"><div class="ph-h">📁 Mes plans <small>${L.length ? L.length + ' plan' + (L.length > 1 ? 's' : '') + ' · ' + phSize(tot) : ''}</small></div>`
+                + (L.length ? `<div class="ph-list">` + L.map((o, i) => `<div class="ph-row"><button type="button" class="ph-po" data-i="${i}"><b>${phEsc(o.name)}</b><small>ouvert le ${d(o.t)} · ${phSize(o.size || 0)}</small></button><button type="button" class="ph-del" data-i="${i}" title="Supprimer la copie">🗑</button></div>`).join('') + `</div><button type="button" class="ph-mi ph-clear"><span>🧹</span><b>Tout supprimer</b><small>Efface les copies gardées sur ce téléphone (les fichiers d'origine ne bougent pas)</small></button>`
+                    : `<div id="ph-howto">Aucun plan pour l'instant : chaque plan ouvert avec « Ouvrir » est gardé ici.</div>`)
+                + `<button type="button" class="ph-close">Fermer</button></div>`;
+            m.querySelector('.ph-close').onclick = () => m.remove();
+            m.querySelectorAll('.ph-po').forEach(b => b.onclick = () => { const o = L[+b.dataset.i]; m.remove(); phOpenFile(o.blob, o.name); });
+            m.querySelectorAll('.ph-del').forEach(b => b.onclick = async () => { const o = L[+b.dataset.i]; await phDbDel(o.name); mcToast('« ' + o.name + ' » retiré de Mes plans.', null, 2500); phEmptyRefresh(); phPlans(); });
+            const c = m.querySelector('.ph-clear'); if (c) c.onclick = () => mcToast('Effacer les ' + L.length + ' copies de Mes plans ?', [['Tout supprimer', async () => { await phDbClear(); phEmptyRefresh(); phPlans(); }]], 6000); }
+        function phEmptyRefresh() { phDbAll().then(L => { const b = document.getElementById('ph-recent'); if (b) { b.style.display = L.length ? '' : 'none'; b.innerHTML = '📁 Mes plans <small>(' + L.length + ')</small>'; } }); }
         function phOpenPick() { document.getElementById('ph-file').click(); }
-        async function phOpenFile(f) { let ok = false; try { ok = await loadFileObject(f, f.name); } catch (e) { mcToast('Impossible d\'ouvrir « ' + f.name + ' » : ' + (e.message || e)); return; }
-            if (ok === false) return; try { if (V3 && is3DOpen()) close3D(); } catch (e) {} phFit(); phRefresh(true); }
+        async function phOpenFile(f, name) { name = name || f.name; let ok = false; try { ok = await loadFileObject(f, name); } catch (e) { mcToast('Impossible d\'ouvrir « ' + name + ' » : ' + (e.message || e)); return; }
+            if (ok === false) return; try { const L = document.getElementById('file-name-label'); if (L && !L.textContent.trim()) L.textContent = name; } catch (e) {} phDbPut({ name, t: Date.now(), size: f.size || 0, blob: f }).then(phEmptyRefresh);   /* copie gardée dans « Mes plans » */ try { if (V3 && is3DOpen()) close3D(); } catch (e) {} phFit(); phRefresh(true); }
         // cadrage à l'ouverture : les bâtiments (sinon tout le dessin), et l'étage le plus bas
         function phFit() { try { resizeCanvas(); } catch (e) {} const Z = bldZones(); if (!Z.length) { try { zoomExtents(); } catch (e) {} draw(); return; }
             let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; Z.forEach(z => z.points.forEach(q => { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }));
@@ -49,7 +65,7 @@
             box.innerHTML = L.length > 1 ? L.map(x => `<button type="button" class="${x.id === act ? 'on' : ''}" onclick="phLevel('${x.id}')">${bldLvlName(B, x.id)}</button>`).join('') : ''; }
         /* menu ⋯ : version complète, installer l'appli (installation proposée par le navigateur, sinon la marche à suivre selon le téléphone) */
         function phMore() { let m = document.getElementById('ph-menu'); if (m) { m.remove(); return; } m = document.createElement('div'); m.id = 'ph-menu';
-            const inst = phInstalled(); m.innerHTML = `<div class="ph-sheet"><button type="button" class="ph-mi" onclick="phFull()"><span>🖥️</span><b>Version complète</b><small>Tous les outils de dessin (plus confortable sur ordinateur)</small></button>`
+            const inst = phInstalled(); m.innerHTML = `<div class="ph-sheet"><button type="button" class="ph-mi" onclick="phPlans()"><span>📁</span><b>Mes plans</b><small>Les plans déjà ouverts sur ce téléphone : les rouvrir, faire le ménage</small></button><button type="button" class="ph-mi" onclick="phFull()"><span>🖥️</span><b>Version complète</b><small>Tous les outils de dessin (plus confortable sur ordinateur)</small></button>`
                 + `<button type="button" class="ph-mi${inst ? ' off' : ''}" onclick="phInstall()"><span>📲</span><b>${inst ? 'Appli installée' : 'Télécharger l\'appli'}</b><small>${inst ? 'Tu l\'utilises déjà depuis l\'écran d\'accueil' : 'Une icône MomoCAD sur l\'écran d\'accueil, en plein écran, même sans réseau'}</small></button>`
                 + `<div id="ph-howto"></div><button type="button" class="ph-close" onclick="phMore()">Fermer</button></div>`;
             m.addEventListener('click', (e) => { if (e.target === m) m.remove(); }); document.body.appendChild(m); }
@@ -85,7 +101,7 @@
             el.addEventListener('pointerdown', (e) => { if (e.target.closest('#ph-x')) return; e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch (er) {} const c = jc(), inJ = Math.hypot(e.clientX - c.x, e.clientY - c.y) < c.R * 1.5;
                 P.set(e.pointerId, { j: inJ, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now() }); if (inJ) { joy.classList.add('on'); setJ(e.clientX - c.x, e.clientY - c.y); } });
             el.addEventListener('pointermove', (e) => { const p = P.get(e.pointerId); if (!p) return; e.preventDefault();
-                if (p.j) { const c = jc(); setJ(e.clientX - c.x, e.clientY - c.y); } else { fpsLook((e.clientX - p.x) * 2, (e.clientY - p.y) * 2); } p.x = e.clientX; p.y = e.clientY; });
+                if (p.j) { const c = jc(); setJ(e.clientX - c.x, e.clientY - c.y); } else { fpsLook(-(e.clientX - p.x) * 2, -(e.clientY - p.y) * 2);   /* la vue suit le doigt (on « attrape » le décor) */ } p.x = e.clientX; p.y = e.clientY; });
             const up = (e) => { const p = P.get(e.pointerId); if (!p) return; P.delete(e.pointerId);
                 if (p.j) { joy.classList.remove('on'); knob.style.transform = ''; const F = V3 && V3.fps; if (F) F.joy = null; }
                 else if (e.type === 'pointerup' && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) < 12 && performance.now() - p.t < 400) { try { fpsDoor(); } catch (er) {} } };
