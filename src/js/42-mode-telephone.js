@@ -47,7 +47,20 @@
             const B = phMainBld(), L = B ? B.bld.lvls.filter(x => !x.roofLv).slice().sort((a, b) => b.z - a.z) : [], act = lvlOn && B && bldCur() === B ? lvlAct : null, sig = L.map(x => x.id).join() + '|' + act;
             if (!force && sig === phSig) return; phSig = sig; const box = document.getElementById('ph-lv'); if (!box) return;
             box.innerHTML = L.length > 1 ? L.map(x => `<button type="button" class="${x.id === act ? 'on' : ''}" onclick="phLevel('${x.id}')">${bldLvlName(B, x.id)}</button>`).join('') : ''; }
-        function phMore() { mcToast('Visionneuse du téléphone. Pour dessiner, ouvre MomoCAD sur un ordinateur.', [['Version complète ici', () => { try { localStorage.setItem('momocad-ui', 'pc'); } catch (e) {} location.reload(); }]], 6000); }
+        /* menu ⋯ : version complète, installer l'appli (installation proposée par le navigateur, sinon la marche à suivre selon le téléphone) */
+        function phMore() { let m = document.getElementById('ph-menu'); if (m) { m.remove(); return; } m = document.createElement('div'); m.id = 'ph-menu';
+            const inst = phInstalled(); m.innerHTML = `<div class="ph-sheet"><button type="button" class="ph-mi" onclick="phFull()"><span>🖥️</span><b>Version complète</b><small>Tous les outils de dessin (plus confortable sur ordinateur)</small></button>`
+                + `<button type="button" class="ph-mi${inst ? ' off' : ''}" onclick="phInstall()"><span>📲</span><b>${inst ? 'Appli installée' : 'Télécharger l\'appli'}</b><small>${inst ? 'Tu l\'utilises déjà depuis l\'écran d\'accueil' : 'Une icône MomoCAD sur l\'écran d\'accueil, en plein écran, même sans réseau'}</small></button>`
+                + `<div id="ph-howto"></div><button type="button" class="ph-close" onclick="phMore()">Fermer</button></div>`;
+            m.addEventListener('click', (e) => { if (e.target === m) m.remove(); }); document.body.appendChild(m); }
+        function phFull() { try { localStorage.setItem('momocad-ui', 'pc'); } catch (e) {} location.reload(); }
+        const phInstalled = () => !!((window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches)) || navigator.standalone);
+        async function phInstall() { if (phInstalled()) return; const how = document.getElementById('ph-howto');
+            if (window.__installPrompt) { try { await installApp(); } catch (e) {} const m = document.getElementById('ph-menu'); if (m) m.remove(); return; }
+            const ua = navigator.userAgent || '', ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), file = location.protocol === 'file:';
+            if (how) how.innerHTML = file ? 'Ouvert depuis un fichier, MomoCAD ne peut pas s\'installer : ouvre-le depuis son adresse internet, puis reviens ici.'
+                : ios ? 'Sur iPhone : touche <b>Partager</b> <span class="ph-k">⬆︎</span> en bas de Safari, puis <b>Sur l\'écran d\'accueil</b>.'
+                : 'Ouvre le menu du navigateur <span class="ph-k">⋮</span> puis <b>Installer l\'application</b> (ou <b>Ajouter à l\'écran d\'accueil</b>).'; }
         // ---- plan au doigt : glisser, pincer, double touche
         function phPlanTouch() { const cv = canvas; let last = null, tapT = 0, tapX = 0, tapY = 0, moved = false;
             const pts = (e) => Array.from(e.touches).map(t => { const r = cv.getBoundingClientRect(); return { x: t.clientX - r.left, y: t.clientY - r.top }; });
