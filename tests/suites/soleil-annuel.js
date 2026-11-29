@@ -13,12 +13,22 @@ module.exports = { name: 'soleil-annuel', run: async (H, t) => {
         shapes.push({ type: 'text', layerId: 'layer-0', x: pt(2, 4).x, y: pt(2, 4).y, text: 'Séjour', size: 300, lvl: 'rdc' });
         invalidateCache(); saveState();
         let pdf = null; const keep = window.jspdf, J = keep.jsPDF; window.jspdf = Object.assign({}, keep, { jsPDF: function (o) { const d = new J(o); d.save = (fn) => { pdf = { fn, pages: d.getNumberOfPages() }; }; return d; } });
-        const R = await solAnRun('all'); window.jspdf = keep; if (!R) return { err: true };
+        window.SOLAN_GPU = true; const R = await solAnRun('all'); window.SOLAN_GPU = false; window.jspdf = keep; if (!R) return { err: true };
         const Mz = R.int.find(b => b.nm === 'Maison'), Ab = R.int.find(b => b.nm === 'Abri'), sej = Mz.rooms.find(r => r.nm === 'Séjour'), autre = Mz.rooms.find(r => r !== sej);
         const insideBld = R.ext.cells.some(c => bldZones().some(z => pointInPolygon(c.x, c.y, z.points)));
         const keep2 = window.jspdf; window.jspdf = Object.assign({}, keep2, { jsPDF: function (o) { const d = new J(o); d.save = (fn) => { pdf = { fn, pages: d.getNumberOfPages() }; }; return d; } }); await solAnPDF(); window.jspdf = keep2;
-        draw(); return { ext: R.ext.cells.length > 100 && R.ext.y > 0.5 * R.dayY && !insideBld, src: R.ext.src, pieces: Mz.rooms.length, sejour: !!sej && sej.y > 50 && sej.y < R.dayY * 0.6, ordre: !!sej && !!autre && sej.y > autre.y,
-            moyenne: Math.abs(Mz.y - Mz.rooms.reduce((a, r) => a + r.y * r.area, 0) / Mz.area) < 1, abri: !Ab, mois: R.suns.length === 12 && R.suns[5] > R.suns[11], pdf: pdf && pdf.fn, pages: pdf ? pdf.pages : 0, carte: !!SOLAN.show }; });
-    t.eq('Étude annuelle : assiette (abords) quadrillée hors bâtiments ; pièces = emprise moins murs, le Séjour (fenêtre au sud) au soleil, l\'autre pièce moins, moyenne pondérée ; une emprise sans murs n\'a pas de pièces à étudier ; PDF extérieur + une page par bâtiment',
-        r, { ext: true, src: 'abords des bâtiments (10 m autour)', pieces: 2, sejour: true, ordre: true, moyenne: true, abri: true, mois: true, pdf: 'plan_etude_annuelle_ensoleillement.pdf', pages: 2, carte: true });
+        // même étude rayon par rayon (secours) : mêmes résultats à quelques % près
+        window.SOLAN_CPU = true; const Cc = await solAnCompute('all'); window.SOLAN_CPU = false; const sejC = Cc.int.find(b => b.nm === 'Maison').rooms.find(r => r.nm === 'Séjour');
+        const proche = (a, b) => Math.abs(a - b) <= Math.max(0.08 * Math.max(a, b), 40); window.__cmp = [R.ext.y, Cc.ext.y, sej.y, sejC.y, sej.sol, sejC.sol];
+        draw(); return { gpu: R.gpu === true && Cc.gpu === false, accord: proche(R.ext.y, Cc.ext.y) && proche(sej.y, sejC.y) && proche(sej.sol, sejC.sol), entre: sej.y > sej.sol * 1.5, ext: R.ext.cells.length > 100 && R.ext.y > 0.5 * R.dayY && !insideBld, src: R.ext.src, pieces: Mz.rooms.length, sejour: !!sej && sej.y > R.dayY * 0.3 && sej.y < R.dayY, ordre: !!sej && !!autre && sej.y > autre.y,
+            moyenne: Math.abs(Mz.y - Mz.rooms.reduce((a, r) => a + r.y * r.area, 0) / Mz.area) < 1, abri: !Ab, mensuel: 'hm' in sej || 'suns' in R, pdf: pdf && pdf.fn, pages: pdf ? pdf.pages : 0, carte: !!SOLAN.show }; });
+    // téléphone : écran d'attente animé (maison dans la plaine, soleil qui se lève de gauche à droite), Arrêter l'interrompt
+    const a = await ev(async () => { const A = solAnAnim('extérieur', () => {}), g = () => { const m = /translate\(([-\d.]+),([-\d.]+)\)/.exec(document.querySelector('#saw-sun-g').getAttribute('transform')); return { x: +m[1], y: +m[2] }; };
+        const p0 = g(); A.set(0.5); const p1 = g(); A.set(1); const p2 = g(); const maison = !!document.querySelector('#sol-an-wait svg polygon'); A.close();
+        document.body.classList.add('mc-phone'); let vu = false; const mo = new MutationObserver(() => { const w = document.getElementById('sol-an-wait'); if (w) { vu = true; w.querySelector('#saw-stop').click(); } }); mo.observe(document.body, { childList: true });
+        const R = await solAnRun('ext'); mo.disconnect(); document.body.classList.remove('mc-phone'); document.querySelectorAll('.mc-toast').forEach(t => t.remove());
+        return { leve: p1.x > p0.x && p1.y < p0.y && p2.x > p1.x, maison, vu, arrete: R === null, parti: !document.getElementById('sol-an-wait') }; });
+    t.eq('Téléphone : pendant l\'étude annuelle, une maison dans la plaine et le soleil qui monte de la gauche vers la droite ; « Arrêter » interrompt et l\'écran disparaît', a, { leve: true, maison: true, vu: true, arrete: true, parti: true });
+    t.eq('Étude annuelle : assiette (abords) quadrillée hors bâtiments ; pièces = emprise moins murs, le soleil entre dans le Séjour (fenêtre au sud) bien plus longtemps que la tache ne reste sur un point du sol, l\'autre pièce moins, moyenne pondérée ; calcul sur la carte graphique = calcul par rayons ; plus de mensuel ; une emprise sans murs n\'a pas de pièces à étudier ; PDF extérieur + une page par bâtiment',
+        r, { gpu: true, accord: true, entre: true, ext: true, src: 'abords des bâtiments (10 m autour)', pieces: 2, sejour: true, ordre: true, moyenne: true, abri: true, mensuel: false, pdf: 'plan_etude_annuelle_ensoleillement.pdf', pages: 2, carte: true });
 } };
