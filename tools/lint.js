@@ -19,6 +19,8 @@ const KNOWN = new Set(Object.getOwnPropertyNames(globalThis).concat(['window', '
     'ClipboardItem', 'AbortController', 'BroadcastChannel', 'Notification', 'launchQueue', 'showOpenFilePicker', 'showSaveFilePicker', 'showDirectoryPicker', 'structuredClone', 'queueMicrotask', 'atob', 'btoa', 'setTimeout',
     'clearTimeout', 'setInterval', 'clearInterval', 'requestIdleCallback', 'cancelIdleCallback', 'console', 'CSS', 'FontFace', 'Option', 'Audio', 'MediaRecorder', 'webkitURL']));
 const src = files.map(f => fs.readFileSync(path.join(SRC, f), 'utf8'));
+// le code est posé dans une balise <script> de la page : la suite « </script » y fermerait la balise en plein milieu (page cassée au démarrage)
+{ const bad = []; src.forEach((s, i) => s.split('\n').forEach((l, k) => { if (/<\/script/i.test(l)) bad.push(files[i] + ':' + (k + 1)); })); if (bad.length) { console.error('« </script » dans le code (écrire \'<\' + \'/script>\') : ' + bad.join(', ')); process.exit(1); } }
 // 1. syntaxe de chaque module (un module seul peut couper une expression : on contrôle surtout le tout)
 let whole; try { whole = acorn.parse(src.join(''), opts); } catch (e) { errs.push('Syntaxe (programme assemblé) : ' + e.message); }
 // lignes → module

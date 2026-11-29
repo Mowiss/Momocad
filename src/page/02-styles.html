@@ -532,6 +532,19 @@ body.mc-phone.momo-drag #ph-momo-t { visibility: hidden; }
 body.mc-phone.v3on #ph-top, body.mc-phone.v3on #ph-lv, body.mc-phone.v3on #ph-momo-w { display: none !important; }
 body.mc-phone:not(.ph-has) #ph-empty { display: flex; position: fixed; z-index: 69; inset: 0; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 0 40px; text-align: center; color: #d1d5db; font: 15px/1.4 system-ui, sans-serif; pointer-events: none; }
 #ph-empty b { font-size: 22px; color: #f9fafb; }
+body.mc-phone:not(.ph-has) #ph-empty.recu { pointer-events: auto; padding: 0 16px; background: radial-gradient(ellipse at top, #1e3a5f, #0b1220 70%); }
+.ph-wel { width: min(440px, 100%); background: #111827; border: 1px solid #374151; border-radius: 18px; padding: 20px 18px; text-align: left; box-shadow: 0 16px 40px #000a; }
+.ph-wel-h { color: #93c5fd; font: 700 15px system-ui, sans-serif; }
+.ph-wel-n { color: #f9fafb; font: 800 24px/1.2 system-ui, sans-serif; margin: 4px 0 14px; word-break: break-word; }
+.ph-wel ol { margin: 0 0 16px; padding: 0; list-style: none; counter-reset: s; display: flex; flex-direction: column; gap: 10px; }
+.ph-wel li { counter-increment: s; position: relative; padding-left: 40px; color: #e5e7eb; font: 15px/1.4 system-ui, sans-serif; }
+.ph-wel li::before { content: counter(s); position: absolute; left: 0; top: -1px; width: 28px; height: 28px; border-radius: 50%; background: #bef264; color: #1a2e05; font: 800 15px/28px system-ui, sans-serif; text-align: center; }
+.ph-wel li span { color: #9ca3af; font-size: 13px; }
+#ph-empty .ph-wel b { font-size: inherit; color: #f9fafb; }
+body.mc-phone:not(.ph-has) #ph-name { visibility: hidden; }
+.ph-wel-b { width: 100%; height: 54px; border-radius: 14px; background: #0369a1; border: 1px solid #0ea5e9; color: #fff; font: 800 18px system-ui, sans-serif; }
+.ph-wel-b:active { background: #bef264; color: #1a2e05; border: 3px solid #1a2e05; }
+.ph-wel-f { margin-top: 12px; color: #9ca3af; font: 13px/1.4 system-ui, sans-serif; text-align: center; }
 body.mc-phone.v3fps #ph-fps { display: block; position: absolute; inset: 0; z-index: 30; touch-action: none; -webkit-user-select: none; user-select: none; }
 #ph-look { position: absolute; inset: 0; }
 #ph-joy { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 34px); width: 128px; height: 128px; margin-left: -64px; border-radius: 50%; background: radial-gradient(circle, #ffffff22, #ffffff10 60%, #ffffff05); border: 2px solid #ffffff66; box-shadow: 0 0 0 1px #0005, inset 0 0 18px #0004; }

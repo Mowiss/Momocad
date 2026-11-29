@@ -4,7 +4,7 @@
            Balade : joystick en bas pour marcher (plus on le pousse, plus on va vite), glisser ailleurs = regarder, toucher une porte = l'ouvrir, ✕ = retour au plan.
            Portrait par défaut ; le paysage marche aussi (le joystick passe en bas à gauche). Rien ne change sur ordinateur ou tablette. */
         function phoneDetect() { const q = location.search || '';
-            if (/[?&]tel(=|&|$)/.test(q)) return true;   // sur téléphone, PAS de version complète : toujours la visionneuse
+            if (/[?&](tel|recu)(=|&|$)/.test(q) || document.getElementById('mc-embed')) return true;   // lien reçu (?recu=…) ou tout-en-un : la visionneuse, même sur ordinateur   // tout-en-un : la visionneuse, même sur ordinateur   // sur téléphone, PAS de version complète : toujours la visionneuse
             try { localStorage.removeItem('momocad-ui'); } catch (e) {}   // (ancien choix « version complète » oublié)
             const coarse = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches), small = Math.min(screen.width || 9999, screen.height || 9999) <= 600;
             return coarse && small; }
@@ -22,12 +22,16 @@
             const lv = document.createElement('div'); lv.id = 'ph-lv';
             const mo = document.createElement('div'); mo.id = 'ph-momo-w'; mo.innerHTML = `<div id="ph-momo" title="Fais glisser Momo sur le plan pour te promener">${typeof MC_SVG !== 'undefined' ? MC_SVG : ''}</div><div id="ph-momo-t">Glisse Momo sur le plan</div>`;
             const empty = document.createElement('div'); empty.id = 'ph-empty'; empty.innerHTML = '<b>Visionneuse</b><span>Touche « Ouvrir » pour choisir un plan (.mmc) enregistré sur le téléphone.</span><button type="button" id="ph-recent" style="display:none" onclick="phPlans()"></button>';
+            { const rc = new URLSearchParams(location.search).get('recu'); if (rc !== null) { const nm = phEsc(rc || 'plan');   // ouvert depuis un lien partagé : la marche à suivre, pas à pas
+                empty.classList.add('recu'); empty.innerHTML = `<div class="ph-wel"><div class="ph-wel-h">📩 On t'a envoyé un plan</div><div class="ph-wel-n">« ${nm} »</div>
+                    <ol><li><b>Enregistre le fichier joint</b> au message <span>(${nm}.json)</span> : touche-le, puis « Télécharger » ou « Enregistrer ».</li><li>Touche <b>Ouvrir le plan</b> ci-dessous.</li><li>Choisis <b>${nm}.json</b> (souvent dans « Téléchargements »).</li></ol>
+                    <button type="button" class="ph-wel-b" onclick="phOpenPick()">📂 Ouvrir le plan</button><div class="ph-wel-f">Ensuite : glisse Momo sur le plan pour te promener dans la maison.</div></div>`; } }
             document.body.append(top, inp, lv, mo, empty);
             mo.querySelector('#ph-momo').addEventListener('click', () => { if (!phPinch) mcToast('Garde le doigt sur Momo et fais-le glisser sur le plan, à l\'endroit où tu veux te promener.', null, 3500); });
             // balade : joystick + zone du regard + ✕, posés sur la vue 3D
             const v = document.getElementById('view3d'), fp = document.createElement('div'); fp.id = 'ph-fps';
             fp.innerHTML = '<div id="ph-look"></div><div id="ph-joy"><div id="ph-knob"></div></div><button type="button" id="ph-x" title="Retour au plan" onclick="phFpsExit()">✕</button><div id="ph-fps-t">Joystick : marcher · glisser : regarder · toucher une porte : l\'ouvrir</div>';
-            if (v) v.appendChild(fp); phFpsTouch(fp); phPlanTouch(); phRefresh(); phEmptyRefresh();
+            if (v) v.appendChild(fp); phFpsTouch(fp); phPlanTouch(); phRefresh(); phEmptyRefresh(); phEmbedLoad();
             window.addEventListener('resize', () => setTimeout(() => { try { resizeCanvas(); draw(); if (is3DOpen()) place3D(); } catch (e) {} }, 120));
             setInterval(phRefresh, 1200); }
         /* « MES PLANS » : chaque plan ouvert sur le téléphone est gardé en copie dans MomoCAD (stockage du navigateur, rien n'est envoyé) ; la liste permet de le rouvrir ou de faire le ménage */
@@ -47,7 +51,27 @@
             const c = m.querySelector('.ph-clear'); if (c) c.onclick = () => mcToast('Effacer les ' + L.length + ' copies de Mes plans ?', [['Tout supprimer', async () => { await phDbClear(); phEmptyRefresh(); phPlans(); }]], 6000); }
         function phEmptyRefresh() { phDbAll().then(L => { const b = document.getElementById('ph-recent'); if (b) { b.style.display = L.length ? '' : 'none'; b.innerHTML = '📁 Mes plans <small>(' + L.length + ')</small>'; } }); }
         let phFile = null;   // le fichier ouvert, partagé tel quel (le plan d'origine)
-        function phShare() { return mcShare(phFile); }
+        /* PARTAGER : deux façons, rien ne passe par un serveur (le fichier va du téléphone à la messagerie)
+           🏠 « Tout-en-un » : UN fichier .html qui contient la visionneuse ET le plan ; on le touche, la maison s'affiche (pour les proches, sans rien à installer)
+           📄 « Plan + lien » : le plan (.json) et le lien de MomoCAD ; à ouvrir avec le bouton Ouvrir */
+        function phShare() { const nm = (phFile && phFile.name) || fileName || 'plan', b = phEsc(baseName(nm));
+            phSheet(`<div class="ph-h">Partager « ${b} »</div>
+                <button type="button" class="ph-mi" onclick="phShareAll()"><span>🏠</span><b>Visionneuse tout-en-un</b><small>Un seul fichier qui contient la visionneuse et le plan : on le touche, la maison s'affiche. Le plus simple pour les proches.</small></button>
+                <button type="button" class="ph-mi" onclick="document.getElementById('ph-menu').remove();mcShare(${JSON.stringify(nm).replace(/"/g, '&quot;')})"><span>📄</span><b>Plan + lien</b><small>Le plan (.json) et le lien de MomoCAD : à ouvrir avec le bouton « Ouvrir ».</small></button>
+                <div class="ph-sub">Rien ne passe par un serveur : le fichier part directement de ton téléphone dans le message.</div>`); }
+        async function phAppHTML() { if (!/^https?:$/.test(location.protocol)) return null; try { const r = await fetch(location.href.split('#')[0], { cache: 'force-cache' }); if (!r.ok) return null; const t = await r.text(); return /<html/i.test(t) && t.length > 100000 ? t : null; } catch (e) { return null; } }
+        function phEmbedHTML(app, name, data) { const EM = '<script id="mc-' + 'embed" type="application/json">';   /* écrit en deux morceaux : le code de la page ne contient jamais la balise elle-même */
+            { const k = app.indexOf(EM); if (k >= 0) { const e = app.indexOf('<' + '/script>', k); if (e > k) app = app.slice(0, k) + app.slice(e + 10).replace(/^\n/, ''); } }   // un tout-en-un repartagé : on remplace le plan   // un tout-en-un repartagé : on remplace le plan
+            const tag = EM + JSON.stringify({ name, data }).replace(/</g, '\\u003c') + '<' + '/script>\n', i = app.search(/<head[^>]*>/i);
+            if (i < 0) return null; const j = app.indexOf('>', i) + 1; return app.slice(0, j) + '\n' + tag + app.slice(j); }
+        async function phShareAll() { const m = document.getElementById('ph-menu'); if (m) m.remove(); if (!shapes.some(s => s.type !== 'basemap')) { mcToast('Ouvre d\'abord un plan.'); return false; }
+            const app = await phAppHTML(); if (!app) { mcToast('La visionneuse tout-en-un se prépare quand MomoCAD est ouvert depuis son adresse internet (ou l\'appli installée).', null, 5000); return false; }
+            const nm = baseName((phFile && phFile.name) || fileName || 'plan'), html = phEmbedHTML(app, nm, JSON.stringify(projectData())); if (!html) { mcToast('Préparation impossible.'); return false; }
+            const file = new File([html], nm + '.html', { type: 'text/html' });
+            return mcShareFile(file, 'Voici le plan « ' + nm + ' » : touche le fichier pour voir la maison (et glisse Momo dessus pour te promener dedans).', false); }
+        // ouvert depuis un tout-en-un : le plan est dans la page, il s'affiche tout de suite
+        function phEmbedLoad() { const e = document.getElementById('mc-embed'); if (!e) return false; let o = null; try { o = JSON.parse(e.textContent); } catch (er) { return false; } if (!o || !o.data) return false;
+            const f = new File([o.data], (o.name || 'plan') + '.json', { type: 'application/json' }); setTimeout(() => phOpenFile(f, f.name), 300); return true; }
         function phOpenPick() { document.getElementById('ph-file').click(); }
         async function phOpenFile(f, name) { name = name || f.name; let ok = false; try { ok = await loadFileObject(f, name); } catch (e) { mcToast('Impossible d\'ouvrir « ' + name + ' » : ' + (e.message || e)); return; }
             if (ok === false) return; try { const L = document.getElementById('file-name-label'); if (L && !L.textContent.trim()) L.textContent = name; } catch (e) {} phFile = f instanceof File ? f : new File([f], name, { type: 'application/json' }); phDbPut({ name, t: Date.now(), size: f.size || 0, blob: f }).then(phEmptyRefresh);   /* copie gardée dans « Mes plans » */ try { if (V3 && is3DOpen()) close3D(); } catch (e) {} phFit(); phRefresh(true); }

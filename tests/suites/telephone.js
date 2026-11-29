@@ -76,10 +76,27 @@ module.exports = { name: 'telephone', page: { phone: true }, run: async (H, t) =
     await ev(() => document.querySelector('#ph-menu .ph-close').click());
     t.eq('Tests au téléphone : sonde posée au doigt, note d\'ensoleillement en PDF ; orages historiques essayés sur le terrain fini, le plus défavorable gardé (84 mm en 5 h plutôt que la pointe de 31 mm/h), note pluviométrique en PDF',
         { t0, t1, t2, t3 }, { t0: { cartes: ['☀️ Ensoleillement', '💧 Pluvio'], date: '21 mars' }, t1: { sondes: 1, ouvert: true }, t2: { pdf: 'maison_note_ensoleillement.pdf', res: true }, t3: { pdf: 'maison_note_pluvio.pdf', orage: ['7/9', 30, 84, 5], pluie: true, res: true } });
-    // Partager (téléphone) : le fichier d'origine et le lien de MomoCAD partent ensemble par le menu de partage du téléphone
-    const sh = await ev(async () => { let got = null; navigator.share = async (d) => { got = d; }; navigator.canShare = (d) => !!(d && d.files && d.files.length);
-        const vis = getComputedStyle(document.getElementById('ph-share')).display !== 'none'; await phShare(); return { vis, nom: got && got.files[0].name, taille: got && got.files[0].size > 100, lien: !!got && /https?:\/\//.test(got.text) }; });
-    t.eq('Partager au téléphone : le plan ouvert (fichier d\'origine) et le lien de MomoCAD, ensemble', sh, { vis: true, nom: 'maison.mmc', taille: true, lien: true });
+    // Partager (téléphone) : deux façons. « Plan + lien » : le plan en .json (accepté par le partage Android) et le lien de MomoCAD.
+    // « Visionneuse tout-en-un » : UN fichier .html (visionneuse + plan) ; on l'ouvre, la maison s'affiche sans rien toucher.
+    const sh = await ev(async () => { window.__got = []; navigator.share = async (d) => { __got.push(d); }; navigator.canShare = (d) => !!(d && d.files && d.files.length);
+        const vis = getComputedStyle(document.getElementById('ph-share')).display !== 'none'; phShare(); const ch = [...document.querySelectorAll('#ph-menu .ph-mi b')].map(b => b.textContent);
+        [...document.querySelectorAll('#ph-menu .ph-mi')][1].click(); await new Promise(r => setTimeout(r, 300)); const g = __got[0], f = g && g.files[0], txt = f ? await f.text() : '';
+        return { vis, ch, nom: f && f.name, type: f && f.type, plan: !!txt && JSON.parse(txt).shapes.length > 3, lien: !!g && /https?:\/\/\S+[?&]recu=maison/.test(g.text) && /1️⃣[\s\S]*2️⃣[\s\S]*3️⃣/.test(g.text) }; });
+    t.eq('Partager au téléphone : choix « tout-en-un » ou « plan + lien » ; le plan part en .json avec le lien de MomoCAD', sh,
+        { vis: true, ch: ['Visionneuse tout-en-un', 'Plan + lien'], nom: 'maison.json', type: 'application/json', plan: true, lien: true });
+    const appHTML = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'index.html'), 'utf8');
+    const one = await ev(async (app) => { phAppHTML = async () => app; __got = []; phShare(); [...document.querySelectorAll('#ph-menu .ph-mi')][0].click(); for (let i = 0; i < 50 && !__got.length; i++) await new Promise(r => setTimeout(r, 100));
+        const f = __got[0] && __got[0].files[0]; return f ? { nom: f.name, type: f.type, html: await f.text() } : null; }, appHTML);
+    const tmp = require('path').join(require('os').tmpdir(), 'mc-tout-en-un-' + process.pid + '.html'); if (one) require('fs').writeFileSync(tmp, one.html);
+    const p2 = await ctx.newPage(); const e2 = []; p2.on('pageerror', e => e2.push(String(e))); await p2.goto('file://' + tmp); await p2.waitForFunction(() => window.bldZones && bldZones().length === 1, null, { timeout: 30000 }).catch(() => {}); await p2.waitForTimeout(500);
+    const o2 = await p2.evaluate(() => ({ phone: document.body.classList.contains('mc-phone'), has: document.body.classList.contains('ph-has'), maison: bldZones().length, nom: document.getElementById('ph-name').textContent.trim(), etages: document.querySelectorAll('#ph-lv button').length }));
+    await p2.close(); try { require('fs').unlinkSync(tmp); } catch (e) {}
+    // le lien reçu (…?recu=maison) ouvre la visionneuse sur une page d'accueil qui explique, pas à pas, comment ouvrir la pièce jointe
+    const p3 = await ctx.newPage(); await p3.goto('file://' + require('path').join(__dirname, '..', '..', 'index.html') + '?recu=maison'); await p3.waitForTimeout(1500);
+    const rc = await p3.evaluate(() => { const e = document.getElementById('ph-empty'); return { vis: getComputedStyle(e).display !== 'none' && e.classList.contains('recu'), nom: e.querySelector('.ph-wel-n').textContent, etapes: e.querySelectorAll('ol li').length, bouton: e.querySelector('.ph-wel-b').textContent.trim() }; }); await p3.close();
+    t.eq('lien reçu : page d\'accueil « On t\'a envoyé un plan » avec 3 étapes et un gros bouton « Ouvrir le plan »', rc, { vis: true, nom: '« maison »', etapes: 3, bouton: '📂 Ouvrir le plan' });
+    t.eq('Visionneuse tout-en-un : un seul fichier .html ; ouvert, il montre directement la maison (visionneuse, étages), sans rien choisir', { nom: one && one.nom, type: one && one.type, ouvert: o2, erreurs: e2.length },
+        { nom: 'maison.html', type: 'text/html', ouvert: { phone: true, has: true, maison: 1, nom: 'maison', etages: 2 }, erreurs: 0 });
     // menu ⋯ : version complète et télécharger l'appli (sans proposition du navigateur : la marche à suivre s'affiche)
     await ev(() => document.getElementById('ph-more').click()); await H.wait(150);
     const mn = await ev(() => { const B = [...document.querySelectorAll('#ph-menu .ph-mi b')].map(b => b.textContent); [...document.querySelectorAll('#ph-menu .ph-mi')][1].click(); return B; }); await H.wait(150);

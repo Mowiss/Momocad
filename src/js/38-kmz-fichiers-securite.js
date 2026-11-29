@@ -103,16 +103,19 @@
            sans ce menu (ordinateur sans partage de fichiers) : le plan est téléchargé et le lien copié, à joindre soi-même */
         const MC_URL = 'https://mowiss.github.io/momocad/';
         const mcAppUrl = () => /^https?:$/.test(location.protocol) ? location.origin + location.pathname : MC_URL;
-        async function mcShare(file) {
-            const base = (fileName ? baseName(fileName) : '') || 'plan', name = file && file.name ? file.name : base + '.mmc';
-            if (!file) { if (!shapes.some(s => s.type !== 'basemap')) { mcToast('Rien à partager : ouvre ou dessine d\'abord un plan.'); return false; } file = new File([new TextEncoder().encode(JSON.stringify(projectData()))], name, { type: 'application/json' }); }
-            else if (!(file instanceof File)) file = new File([file], name, { type: 'application/json' });
-            const url = mcAppUrl(), text = 'Plan « ' + name.replace(/\.[^.]+$/, '') + ' » : ouvre le fichier joint avec MomoCAD → ' + url;
-            try { if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name, text }); return true; } }
+        /* Le plan part en .json (le même contenu qu'un .mmc) : Android n'accepte de partager que des types de fichiers connus, et le .mmc n'en fait pas partie */
+        async function mcShare(nameHint) {
+            if (!shapes.some(s => s.type !== 'basemap')) { mcToast('Rien à partager : ouvre ou dessine d\'abord un plan.'); return false; }
+            const base = (nameHint ? baseName(nameHint) : fileName ? baseName(fileName) : '') || 'plan', name = base + '.json', url = mcAppUrl();
+            const file = new File([new TextEncoder().encode(JSON.stringify(projectData()))], name, { type: 'application/json' });
+            const link = url + (url.includes('?') ? '&' : '?') + 'recu=' + encodeURIComponent(base);   // le lien ouvre la visionneuse sur une page qui explique quoi faire
+            return mcShareFile(file, '🏠 Voici le plan « ' + base + ' » !\n\nPour le voir :\n1️⃣ Enregistre le fichier joint « ' + name + ' »\n2️⃣ Ouvre ce lien : ' + link + '\n3️⃣ Touche « Ouvrir le plan » et choisis le fichier', true); }
+        async function mcShareFile(file, text, withLink) {
+            try { if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: file.name, text }); return true; } }
             catch (e) { if (e && e.name === 'AbortError') return false; }
-            try { const a = document.createElement('a'), u = URL.createObjectURL(file); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); } catch (e) {}
-            let copied = false; try { await navigator.clipboard.writeText(text); copied = true; } catch (e) {}
-            mcToast('📤 « ' + name + ' » téléchargé' + (copied ? ' et le lien de MomoCAD copié : colle-le dans ton message et joins le fichier.' : ' : joins-le à ton message avec le lien ' + url), null, 6000); return 'download'; }
+            try { const a = document.createElement('a'), u = URL.createObjectURL(file); a.href = u; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); } catch (e) {}
+            let copied = false; if (withLink) try { await navigator.clipboard.writeText(text); copied = true; } catch (e) {}
+            mcToast('📤 « ' + file.name + ' » téléchargé' + (withLink ? (copied ? ' et le lien de MomoCAD copié : colle-le dans ton message et joins le fichier.' : ' : joins-le à ton message avec le lien ' + mcAppUrl()) : ' : joins-le à ton message.'), null, 6000); return 'download'; }
         function fileBytes(name) {
             if (isDxfName(name)) return encodeCp1252(exportDXF().replace(/\r?\n/g, '\r\n'));
             return new TextEncoder().encode(JSON.stringify(projectData()));
