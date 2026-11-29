@@ -920,6 +920,7 @@
             if (mode !== 'print' && mode !== 'preview' && !layoutOn) drawOriginIcon();
             if (batDraw) batDrawCand(ctx);
             if (EC) ecDraw2D(ctx);
+            if (SOLAN && SOLAN.show && mode !== 'print') solAnDraw2D(ctx);
             if (mode === 'preview') { const c0 = previewPin || { x: currentX_screen, y: currentY_screen }; drawPreviewSheet(c0.x, c0.y); }
             updateCursorCoords();
 
