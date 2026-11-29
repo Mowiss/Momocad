@@ -134,6 +134,38 @@
             else if (T.t === 'gendarme') { const R = T.R, half = (side) => { const P = []; for (let i = 1; i <= n; i++) { const q = i / n; let x, z; if (q <= 0.5) { const a = Math.asin(Math.min(1, (d / 2) / R)) * (q * 2); x = R * Math.sin(a); z = zs + R - R * Math.cos(a); } else { const a = Math.asin(Math.min(1, (d / 2) / R)) * ((1 - q) * 2); x = d - R * Math.sin(a); z = h - R + R * Math.cos(a); } P.push(side > 0 ? [Wmm - x, z] : [x, z]); } return P; };
                 const Rh = half(1); Rh.forEach(p => out.push(p)); half(-1).reverse().slice(1).forEach(p => out.push(p)); }
             out.push([0, zs]); return { pts: out, f, zs, h }; }
+        /* ---- MUR EN 3D = UN VOLUME ----
+           Toutes les couches d'une paroi (béton, isolant, ossature, plaque…) et tous ses tronçons ne font plus qu'un volume : le contour réuni, monté à sa hauteur,
+           percé par ses ouvertures. Seules les faces se voient : la face de chaque couche extérieure garde sa matière (texture, faces peintes) ;
+           tout ce qui est « dans » le mur (tableaux des ouvertures, bouts, dessus) prend la FINITION (plaque, enduit… sinon la couche de parement) :
+           plus de couches intérieures visibles autour d'une fenêtre, et bien moins de géométrie à dessiner. */
+        function wallMergeGroups(vis) { const PC = window.polygonClipping; if (!PC) return []; const by = new Map();
+            vis.forEach(x => { if (!(x.type === 'hatch' && x.wallMat && x.groupId && is3DObj(x)) || x.wallMat === 'verre') return; const k = x.groupId + '|' + Math.round(x.wz.b) + '|' + Math.round(x.wz.t); if (!by.has(k)) by.set(k, []); by.get(k).push(x); });
+            return [...by.values()].filter(H => H.length >= 2 && !H.some(h => h.cuts && h.cuts.length || h.carve && h.carve.length || (typeof verIsGlass === 'function' && verIsGlass(h)))); }
+        function wallMerged3D(H, P, Zm, exag, ext) { const PC = window.polygonClipping, ring = (L) => L.map(q => [q.x, q.y]);
+            let U; try { U = PC.union(...H.map(h => [ring(h.loops[0])])); } catch (e) { return null; } if (!U || !U.length) return null;
+            const wz = H[0].wz, dep = Math.max((wz.t - wz.b) / 1000 * exag, 1e-3), geos = [], so0 = { type: 'hatch', wallMat: H[0].wallMat, wz, groupId: H[0].groupId };
+            U.forEach(poly => { const v2 = (r) => { const R = r.slice(0, -1).map(([x, y]) => { const q = P(x, y); ext(q); return new THREE.Vector2(q.x, q.y); }); return R; };
+                const sh = new THREE.Shape(v2(poly[0])); poly.slice(1).forEach(hr => sh.holes.push(new THREE.Path(v2(hr)))); const g = new THREE.ExtrudeGeometry(sh, { depth: dep, bevelEnabled: false }); g.translate(0, 0, Zm(wz.b)); geos.push(g); });
+            let g = geos[0]; if (geos.length > 1) { const A = []; geos.forEach(x => { const n = x.index ? x.toNonIndexed() : x; A.push(...n.attributes.position.array); }); g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(A, 3)); g.computeVertexNormals(); }
+            // ouvertures de toutes les couches, une seule fois chacune
+            const ops = []; H.forEach(h => wallOpeningsFor(h).forEach(o => { if (!ops.includes(o)) ops.push(o); }));
+            if (ops.length) { try { const cut = ops.map(o => openingGeom(o, P, Zm, exag, so0)).filter(Boolean); if (cut.length) g = csgGeom(g, cut, 'sub'); } catch (e) { console.error(e); } }
+            const H0 = H.find(h => h.cut3 && h.cut3.length); if (H0) g = cut3Geom3D(g, H0, P, Zm);
+            return { g, U, ops }; }
+        // à qui appartient chaque triangle : face d'une couche de parement (le long d'un grand côté de son contour), sinon la finition
+        function wallMergeOwners(H, g, P) { const G = g.index ? g.toNonIndexed() : g, p = G.attributes.position.array, nt = Math.floor(p.length / 9), own = new Int32Array(nt).fill(-1);
+            const Lp = H.map(h => h.loops[0].map(q => P(q.x, q.y))), thick = (() => { let t = 0; H.forEach((h, i) => { const L = Lp[i]; let A = 0, per = 0; for (let j = 0; j < L.length; j++) { const a = L[j], b = L[(j + 1) % L.length]; A += a.x * b.y - b.x * a.y; per += Math.hypot(b.x - a.x, b.y - a.y); } t += Math.abs(A) / Math.max(1e-9, per / 2); }); return t; })();   // ≈ somme des épaisseurs
+            const E = []; H.forEach((h, i) => { const L = Lp[i]; for (let j = 0; j < L.length; j++) { const a = L[j], b = L[(j + 1) % L.length], l = Math.hypot(b.x - a.x, b.y - a.y); if (l > thick * 1.05 + 0.02) E.push({ i, a, b, l, ux: (b.x - a.x) / l, uy: (b.y - a.y) / l }); } });
+            const tol = 0.004; let len = new Array(H.length).fill(0);
+            for (let t = 0; t < nt; t++) { const a = t * 9, ux = p[a + 3] - p[a], uy = p[a + 4] - p[a + 1], uz = p[a + 5] - p[a + 2], vx = p[a + 6] - p[a], vy = p[a + 7] - p[a + 1], vz = p[a + 8] - p[a + 2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+                if (Math.abs(nz) > 0.5) continue;   // dessus / dessous : finition
+                const cx = (p[a] + p[a + 3] + p[a + 6]) / 3, cy = (p[a + 1] + p[a + 4] + p[a + 7]) / 3; let best = -1, bd = tol;
+                for (const e of E) { if (Math.abs(e.ux * nx + e.uy * ny) > 0.05) continue; const s = (cx - e.a.x) * e.ux + (cy - e.a.y) * e.uy; if (s < -tol || s > e.l + tol) continue; const d = Math.abs((cx - e.a.x) * e.uy - (cy - e.a.y) * e.ux); if (d < bd) { bd = d; best = e.i; } }
+                own[t] = best; if (best >= 0) len[best] += nl / 2; }
+            // la finition : plaque ou enduit s'il y en a une en parement, sinon la couche de parement la plus vue
+            let fin = -1; H.forEach((h, i) => { if (len[i] > 0 && ['placo', 'enduit'].includes(h.wallMat) && (fin < 0 || len[i] > len[fin])) fin = i; }); if (fin < 0) len.forEach((v, i) => { if (v > 0 && (fin < 0 || v > len[fin])) fin = i; }); if (fin < 0) fin = 0;
+            for (let t = 0; t < nt; t++) if (own[t] < 0) own[t] = fin; return { G, own, fin }; }
         function openingGeom(o, P, Zm, exag, w) {
             if (!w || !w.wz) return null; const zb = w.wz.b + (o.sill || 0), H = Math.max(10, o.h || 1000);
             if (o.top && o.top !== 'droit') {   // haut cintré : le contour vu de face, poussé à travers l'épaisseur

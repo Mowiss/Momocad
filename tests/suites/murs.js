@@ -1,0 +1,42 @@
+// Murs : Couper (ajuster) coupe un mur d'un bloc le long du trait, toutes couches ; en 3D un mur est UN volume (faces de parement + finition dans les tableaux) ;
+// pas d'arête qui dépasse sous une ouverture ; une porte a sa poignée.
+module.exports = { name: 'murs', run: async (H, t) => {
+    const { ev } = H;
+    const mk = `const m = mmToWorld(1000), pt = (x, y) => ({ x: x * m, y: -y * m }); shapes = []; selectedShapes = [];
+        startWallCx(WALL_CX[4]); wallStart = pt(0, 0); wallChain = null; wallAddTo(pt(8, 0).x, pt(8, 0).y); wallChainEnd(); setMode('select-box');
+        const gid = shapes.find(x => x.wallCx).groupId; shapes.forEach(x => { if (x.groupId === gid) x.wz = { b: 0, t: 2600 }; });
+        const host = shapes.find(x => x.groupId === gid && x.type === 'hatch' && x.wallMat === 'beton');`;
+
+    // 1) coupe en biais : tout ce qui reste du mur est du bon côté du trait, refermé par un trait ; au milieu : deux murs
+    const c = await ev(new Function(`return (async () => { ${mk}
+        host.openings = [{ a: pt(3, 0), b: pt(4, 0), kind: 'fen', sill: 900, h: 1250, pts: openingPts(host, pt(3, 0), pt(4, 0)), layerId: host.layerId }];
+        const L1 = { type: 'line', layerId: 'layer-0', x1: pt(1.5, -1).x, y1: pt(1.5, -1).y, x2: pt(2.5, 1).x, y2: pt(2.5, 1).y }, L2 = { type: 'line', layerId: 'layer-0', x1: pt(5, -1).x, y1: pt(5, -1).y, x2: pt(5.6, 1).x, y2: pt(5.6, 1).y }, L3 = { type: 'line', layerId: 'layer-0', x1: pt(6.5, -1).x, y1: pt(6.5, -1).y, x2: pt(6.5, 1).x, y2: pt(6.5, 1).y };
+        shapes.push(L1, L2, L3); saveState(); zoomExtents(); draw(); const nCouches = new Set(shapes.filter(x => x.groupId === gid && x.type === 'hatch' && !x.stud).map(x => x.wallMat)).size;
+        const side = (q, L) => (L.x2 - L.x1) * (q.y - L.y1) - (L.y2 - L.y1) * (q.x - L.x1);   // signe : côté du trait
+        const ref = side(pt(4, 0.1), L1); setMode('trim'); const k1 = pt(0.8, 0.15); trimShapeAt(k1.x, k1.y); await new Promise(r => setTimeout(r, 400));
+        const W = () => shapes.filter(x => x.wallMat), tolW = mmToWorld(0.6);
+        const ok1 = W().every(x => (x.type === 'hatch' ? x.loops[0] : [{ x: x.x1, y: x.y1 }, { x: x.x2, y: x.y2 }]).every(q => Math.sign(side(q, L1)) === Math.sign(ref) || Math.abs(side(q, L1)) / Math.hypot(L1.x2 - L1.x1, L1.y2 - L1.y1) < tolW));
+        const fermeture = W().filter(x => x.wallCut).length, groupes1 = new Set(W().map(x => x.groupId)).size, fen = W().some(x => (x.openings || []).length);
+        const k2 = pt(6, 0.15); trimShapeAt(k2.x, k2.y); await new Promise(r => setTimeout(r, 400)); setMode('select-box');
+        const G2 = new Set(W().map(x => x.groupId)), fenGarde = W().some(x => (x.openings || []).length), lignesSeules = shapes.filter(x => x.type === 'line' && !x.wallMat).length;
+        const toutesCouches = [...G2].every(g => new Set(W().filter(x => x.groupId === g && x.type === 'hatch' && !x.stud).map(x => x.wallMat)).size === nCouches);
+        const viol = Math.max(0, ...W().flatMap(x => (x.type === 'hatch' ? x.loops[0] : [{ x: x.x1, y: x.y1 }, { x: x.x2, y: x.y2 }]).map(q => Math.sign(side(q, L1)) === Math.sign(ref) ? 0 : worldToMm(Math.abs(side(q, L1)) / Math.hypot(L1.x2 - L1.x1, L1.y2 - L1.y1))))); window.__viol = viol;
+        return { nCouches, ok1, fermeture, groupes1, fen, groupes2: G2.size, fenGarde, toutesCouches, lignesSeules }; })()`));
+    t.eq('Couper un mur à 3 couches par un trait en biais : tout le mur coupé d\'un bloc le long du trait, bout refermé ; coupé au milieu → deux murs, toutes couches, fenêtre gardée, traits coupants intacts', c,
+        { nCouches: 3, ok1: true, fermeture: 1, groupes1: 1, fen: true, groupes2: 2, fenGarde: true, toutesCouches: true, lignesSeules: 3 });
+
+    // 2) en 3D : un seul volume ; l'isolant (couche du milieu) n'est jamais visible ; les tableaux de la fenêtre sont en plaque (finition)
+    const v = await ev(new Function(`return (async () => { ${mk}
+        host.openings = [{ a: pt(3, 0), b: pt(4, 0), kind: 'fen', sill: 900, h: 1250, pts: openingPts(host, pt(3, 0), pt(4, 0)), layerId: host.layerId }, { a: pt(5, 0), b: pt(5.9, 0), kind: 'porte', sill: 0, h: 2150, pts: openingPts(host, pt(5, 0), pt(5.9, 0)), layerId: host.layerId }];
+        invalidateCache(); saveState(); await loadThree(); await open3D(); await new Promise(r => setTimeout(r, 400)); const M = []; V3.root.traverse(o => { if (o.isMesh && o.userData.shape && o.userData.shape.wallMat && o.userData.wallMerged) M.push(o); });
+        const mats = [...new Set(M.map(o => o.userData.shape.wallMat))].sort(), nH = shapes.filter(x => x.groupId === gid && x.type === 'hatch').length;
+        // tableaux : triangles verticaux perpendiculaires au mur (normale le long de x), dans la fenêtre → maillage de la plaque
+        let rev = 0, revPlaco = 0; M.forEach(o => { const p = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry).attributes.position.array; for (let i = 0; i < p.length; i += 9) { const ux = p[i + 3] - p[i], uy = p[i + 4] - p[i + 1], uz = p[i + 5] - p[i + 2], vx = p[i + 6] - p[i], vy = p[i + 7] - p[i + 1], vz = p[i + 8] - p[i + 2]; const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz) || 1; if (Math.abs(nx / l) > 0.9 && Math.abs(nz / l) < 0.1) { const cz = (p[i + 2] + p[i + 5] + p[i + 8]) / 3; if (cz > 0.95 && cz < 2.1) { rev++; if (o.userData.shape.wallMat === 'placo') revPlaco++; } } } });
+        // arêtes : rien sous le pied du mur
+        let below = 0; V3.root.traverse(o => { if (o.isLineSegments && o.userData.edgeOf && o.userData.edgeOf.groupId === gid) { const a = o.geometry.attributes.position.array; for (let i = 2; i < a.length; i += 3) if (a[i] < -1e-3) below++; } });
+        // poignée : béquille des deux côtés, attachée au vantail (elle tourne avec lui)
+        let parts = 0; V3.root.traverse(o => { if (o.userData.door && !o.userData.door.slide && !o.userData.door.garage) parts = Math.max(parts, o.children.filter(c => c.userData.leaf).length); });
+        close3D(); return { volumes: M.length <= 3, mats, nH: nH > 10, isolant: mats.includes('isolant'), tableaux: rev > 0 && revPlaco === rev, below, poignee: parts >= 7 }; })()`));
+    t.eq('3D : mur à couches = un volume (béton et plaque en parement, l\'isolant jamais visible), tableaux en plaque, pas d\'arête sous le mur, porte avec poignée des deux côtés', v,
+        { volumes: true, mats: ['beton', 'placo'], nH: true, isolant: false, tableaux: true, below: 0, poignee: true });
+} };

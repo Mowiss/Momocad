@@ -244,7 +244,7 @@
             try {
                 const pts = so.loops[0].map(q => { const r = P(q.x, q.y); return new THREE.Vector2(r.x, r.y); });
                 const full = new THREE.EdgesGeometry(new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: Math.max((so.wz.t - so.wz.b) / 1000 * exag, 1e-3), bevelEnabled: false }).translate(0, 0, Zm(so.wz.b)), 30);
-                const ops = wallOpeningsFor(so).map(o => ({ g: openingGeom(o, P, Zm, exag, so) })).filter(x => x.g);
+                const ops = wallOpeningsFor(so).map(o => ({ g: openingGeom(o, P, Zm, exag, so) })).filter(x => x.g), zb0 = Zm(so.wz.b), zt0 = zb0 + Math.max((so.wz.t - so.wz.b) / 1000 * exag, 1e-3);
                 ops.forEach(x => { x.g.computeBoundingBox(); x.bb = x.g.boundingBox; x.poly = x.g; });
                 const out = [], A = full.attributes.position.array;
                 // un segment du mur plein est gardé, sauf la partie qui passe dans une ouverture (porte au ras du sol)
@@ -252,15 +252,15 @@
                     const a = new THREE.Vector3(A[i], A[i + 1], A[i + 2]), b = new THREE.Vector3(A[i + 3], A[i + 4], A[i + 5]);
                     let cuts = [[0, 1]];
                     ops.forEach(x => { const bb = x.bb.clone().expandByScalar(1e-4); const keep = [];
-                        cuts.forEach(([t0, t1]) => { const n = 24; let cur = null; for (let k = 0; k <= n; k++) { const t = t0 + (t1 - t0) * k / n, q = a.clone().lerp(b, t), inside = bb.containsPoint(q) && q.z > bb.min.z + 1e-3 && q.z < bb.max.z - 1e-3 && bb.containsPoint(q);
+                        cuts.forEach(([t0, t1]) => { const n = 24; let cur = null; for (let k = 0; k <= n; k++) { const t = t0 + (t1 - t0) * k / n, q = a.clone().lerp(b, t), inside = bb.containsPoint(q) && q.z < bb.max.z - 1e-3 && (q.z > bb.min.z + 1e-3 || bb.min.z <= zb0 + 1e-3);   /* porte au ras du bas du mur : l'arête du pied du mur ne traverse plus le seuil */
                             if (!inside && cur === null) cur = t; if ((inside || k === n) && cur !== null) { keep.push([cur, inside ? t : t]); cur = null; } } });
                         cuts = keep.filter(([u, v]) => v - u > 1e-3); });
                     cuts.forEach(([u, v]) => { const p = a.clone().lerp(b, u), q = a.clone().lerp(b, v); out.push(p.x, p.y, p.z, q.x, q.y, q.z); });
                 }
                 /* tour de l'ouverture : les arêtes de sa découpe, gardées dans l'épaisseur de ce mur seulement (la découpe dépasse de part et d'autre) */
-                const inW = (x, y) => { if (pointInPolygon(x, y, pts)) return true; for (let j = 0; j < pts.length; j++) { const A0 = pts[j], B0 = pts[(j + 1) % pts.length], dx = B0.x - A0.x, dy = B0.y - A0.y, l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - A0.x) * dx + (y - A0.y) * dy) / l2)); if (Math.hypot(A0.x + dx * t - x, A0.y + dy * t - y) < 2e-3) return true; } return false; };
+                const inZ = (z) => z >= zb0 - 1e-4 && z <= zt0 + 1e-4, inW = (x, y) => { if (pointInPolygon(x, y, pts)) return true; for (let j = 0; j < pts.length; j++) { const A0 = pts[j], B0 = pts[(j + 1) % pts.length], dx = B0.x - A0.x, dy = B0.y - A0.y, l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - A0.x) * dx + (y - A0.y) * dy) / l2)); if (Math.hypot(A0.x + dx * t - x, A0.y + dy * t - y) < 2e-3) return true; } return false; };
                 ops.forEach(x => { const e = new THREE.EdgesGeometry(x.g, 30).attributes.position.array; for (let i = 0; i < e.length; i += 6) { const a = new THREE.Vector3(e[i], e[i + 1], e[i + 2]), b = new THREE.Vector3(e[i + 3], e[i + 4], e[i + 5]), n = 32; let cur = null;
-                    for (let k = 0; k <= n; k++) { const t = k / n, q = a.clone().lerp(b, t), ins = inW(q.x, q.y); if (ins && cur === null) cur = t; if ((!ins || k === n) && cur !== null) { const t1 = ins ? t : (k - 1) / n; if (t1 - cur > 1e-3 || a.distanceTo(b) < 0.05) { const p0 = a.clone().lerp(b, cur), p1 = a.clone().lerp(b, t1); out.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z); } cur = null; } } } });
+                    for (let k = 0; k <= n; k++) { const t = k / n, q = a.clone().lerp(b, t), ins = inW(q.x, q.y) && inZ(q.z);   /* le tour d'ouverture ne dépasse ni sous le pied du mur ni au-dessus */ if (ins && cur === null) cur = t; if ((!ins || k === n) && cur !== null) { const t1 = ins ? t : (k - 1) / n; if (t1 - cur > 1e-3 || a.distanceTo(b) < 0.05) { const p0 = a.clone().lerp(b, cur), p1 = a.clone().lerp(b, t1); out.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z); } cur = null; } } } });
                 const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3)); return g;
             } catch (e) { return null; }
         }
@@ -289,7 +289,14 @@
                 /* comme sur le plan : gonds du côté choisi (o.hinge), battant qui s'ouvre vers la face choisie (o.side) ; fermé, il reste dans l'épaisseur du chambranle */
                 if (a1 - a0 > 1e-4 && z1 - f - z0 > 1e-4) { const hb = o.hinge === 'b', sd = o.side === -1 ? -1 : 1, dir = (Math.sign(sn[3] - sn[0]) || 1) * sd, ht = (Math.max(...sn) - Math.min(...sn)) / 2, pn = tm + dir * Math.min(0.015, Math.max(0, ht - 0.02)), ps = hb ? a1 : a0;
                     const pv = new THREE.Group(); pv.position.set(A.x + u.x * ps + n.x * pn, A.y + u.y * ps + n.y * pn, 0); pv.rotation.z = ang; pv.userData.door = { a0: ang, open: false, to: ang, sw: (hb ? -dir : dir) * Math.PI / 2 };
-                    const m = new THREE.Mesh(...tx(new THREE.BoxGeometry(a1 - a0, 0.04, z1 - f - z0), tm2)); m.position.set((hb ? -1 : 1) * (a1 - a0) / 2, 0, (z0 + z1 - f) / 2); m.userData.opening = o; m.userData.leaf = o; pv.add(m); root.add(pv); } }
+                    const m = new THREE.Mesh(...tx(new THREE.BoxGeometry(a1 - a0, 0.04, z1 - f - z0), tm2)); m.position.set((hb ? -1 : 1) * (a1 - a0) / 2, 0, (z0 + z1 - f) / 2); m.userData.opening = o; m.userData.leaf = o; pv.add(m);
+                    /* POIGNÉE : une béquille sur chaque face, à 1 m du sol, côté opposé aux gonds ; elle suit le vantail quand il s'ouvre */
+                    { const W = a1 - a0, sx = hb ? -1 : 1, hx = sx * Math.max(W / 2, W - 0.075), hz = Math.min(z0 + 1.0 * exag, (z0 + z1 - f) / 2 + 0.4 * exag), metal = new THREE.MeshLambertMaterial({ color: 0xc7ccd1, emissive: 0x1f2328 });
+                        [-1, 1].forEach(fc => { const part = (dx, dy, dz, x, y, z) => { const q = new THREE.Mesh(new THREE.BoxGeometry(dx, dy, dz), metal); q.position.set(x, y, z); q.userData.opening = o; q.userData.leaf = o; pv.add(q); };
+                            part(0.05, 0.012, 0.16 * exag, hx, fc * 0.026, hz - 0.03 * exag);   // plaque
+                            part(0.02, 0.05, 0.02 * exag, hx, fc * 0.05, hz);   // tige
+                            part(0.13, 0.022, 0.022 * exag, hx - sx * 0.055, fc * 0.075, hz); }); }   // béquille, tournée vers les gonds
+                    root.add(pv); } }
             if (!door) { box(s0, s1, z0, z0 + f, 0.07, frame);
                 /* fenêtre coulissante : deux vantaux sur deux rails décalés dans l'épaisseur, qui se recouvrent au milieu ; vue Momo : E ou clic, le vantail visé glisse devant l'autre */
                 const glass = new THREE.MeshLambertMaterial({ color: 0x9ccbf0, transparent: true, opacity: 0.38, depthWrite: false }), a0 = s0 + f, a1 = s1 - f, zb = z0 + f, zt = z1 - f, ov = Math.min(0.04, (a1 - a0) / 8), wS = (a1 - a0 + ov) / 2, fs = Math.min(0.035, wS / 5, (zt - zb) / 5);

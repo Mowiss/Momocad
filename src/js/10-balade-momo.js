@@ -370,8 +370,20 @@
                     if (!pp2.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pp2, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
                     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex.t, transparent: true, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); m.renderOrder = 1; m.userData.drape = b; root.add(m); });
             }
+            // murs à plusieurs couches / tronçons : un seul volume par paroi (voir wallMerged3D) ; chaque morceau de face garde la matière de sa couche
+            const wallMatMesh = (o, g) => { const col = (WALL_MATS[o.wallMat] || {}).fill || effectiveColor(o, false), TX = o.tex && TEX_LIB.find(t => t.id === o.tex), tm = TX ? texMaterial(o.tex) : null;
+                let m = tm ? new THREE.Mesh(texGeometry(g, TX.tile), tm) : new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: new THREE.Color(col), side: THREE.DoubleSide }));
+                if ((o.ftex && Object.keys(o.ftex).length || (o.fte && o.fte.length)) && faceable(o)) { try { m = wallFaceMesh(o, g, m.material, P); } catch (e) {} }
+                if (tm && selectedShapes.includes(o)) tm.emissive = new THREE.Color(0x5b1840); return m; };
+            const merged = new Set(); try { wallMergeGroups(vis).forEach(H => { try { const R = wallMerged3D(H, P, Zm, exag, ext); if (!R) return; const { G, own } = wallMergeOwners(H, R.g, P), p = G.attributes.position.array;
+                H.forEach((h, i) => { const out = []; for (let t = 0; t < own.length; t++) if (own[t] === i) for (let j = 0; j < 9; j++) out.push(p[t * 9 + j]); if (!out.length) return; const gi = new THREE.BufferGeometry(); gi.setAttribute('position', new THREE.Float32BufferAttribute(out, 3)); gi.computeVertexNormals();
+                    const m = wallMatMesh(h, gi); m.userData.shape = h; m.userData.wallMerged = H[0].groupId; root.add(m); });
+                const so = { type: 'hatch', wallMat: H[0].wallMat, wz: H[0].wz, loops: [R.U[0][0].slice(0, -1).map(([x, y]) => ({ x, y }))] }; let eg = R.U.length === 1 && R.U[0].length === 1 ? wallEdges3D(so, P, Zm, exag) : null; if (!eg) eg = flatEdgesClean(R.g, new THREE.EdgesGeometry(R.g, 30));
+                const ls = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x111827, transparent: true, opacity: 0.55 })); ls.userData.edgeOf = H[0]; root.add(ls);
+                { const a = eg.attributes.position.array; if (a.length < 60000) for (let i = 0; i < a.length; i += 6) { snap(a[i], a[i + 1], a[i + 2], 'end'); snap(a[i + 3], a[i + 4], a[i + 5], 'end'); snap((a[i] + a[i + 3]) / 2, (a[i + 1] + a[i + 4]) / 2, (a[i + 2] + a[i + 5]) / 2, 'mid'); } }
+                H.forEach(h => merged.add(h)); } catch (e) { mcIncident(e, '3D : paroi'); } }); } catch (e) {}
             // volumes : maillages, solides, balayages, murs (géométrie commune objGeom3D)
-            vis.filter(is3DObj).forEach(o => { try {   /* un objet abîmé n'empêche pas la vue 3D */
+            vis.filter(x => is3DObj(x) && !merged.has(x)).forEach(o => { try {   /* un objet abîmé n'empêche pas la vue 3D */
                 const g = objGeom3D(o, P, Zm, exag, ext); if (!g) return;
                 const col = o.wallMat ? ((WALL_MATS[o.wallMat] || {}).fill || effectiveColor(o, false)) : effectiveColor(o, false);
                 const TX = o.tex && TEX_LIB.find(t => t.id === o.tex), tm = TX ? texMaterial(o.tex) : null;

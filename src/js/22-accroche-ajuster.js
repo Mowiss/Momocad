@@ -313,6 +313,8 @@
         }
         function trimShapeAt(mx, my) {
             let target = toolPick(mx, my, ['line', 'poly', 'arc', 'circle']) || findShapeAt(mx, my);
+            if (target && target.groupId && target.wallMat) { trimWallAt(target.groupId, mx, my); return; }   /* un MUR se coupe d'un bloc, toutes couches */
+            if (!target || target.type === 'hatch') { const w = wallAt({ x: mx, y: my }); if (w && w.groupId) { trimWallAt(w.groupId, mx, my); return; } }
             if (target && target.type === 'poly' && !target.solid && !target.trench) { trimPolyAt(target, mx, my); return; }
             if (!target || (target.type !== 'line' && target.type !== 'poly' && target.type !== 'arc' && target.type !== 'circle' && target.type !== 'hatch')) return;
             let otherVis = toolVisOthers(target);
@@ -440,6 +442,54 @@
             updateCommandMessageText(C.length ? 'AJUSTER : tronçon retiré' + (parts.length > 1 ? ' (la polyligne reste en 2 morceaux).' : '.') : 'AJUSTER : cette polyligne ne croise rien — supprimée entière (Ctrl+Z pour annuler).');
             saveState();
         }
+        /* COUPER UN MUR : le mur est UN objet, quel que soit son nombre de couches. Les traits qui le traversent (droite, polyligne… même en biais)
+           le découpent en morceaux ; le morceau cliqué disparaît, toutes couches, hachures, textures et traits d'un coup ;
+           chaque bout restant est refermé par un trait le long de la coupe ; coupé au milieu, le mur devient deux murs. */
+        async function trimWallAt(gid, mx, my) {
+            try { await loadPolyClip(); } catch (e) { updateCommandMessageText('AJUSTER : ' + e.message); return; }
+            const PC = window.polygonClipping, G = shapes.filter(x => x.groupId === gid && x.wallMat), H = G.filter(x => x.type === 'hatch' && x.loops && x.loops[0] && x.loops[0].length >= 3), L = G.filter(x => x.type === 'line');
+            if (!H.length) return; const ring = (l) => { const r = l.map(q => [q.x, q.y]); r.push(r[0]); return r; };
+            let WO; try { WO = PC.union(...H.map(h => [ring(h.loops[0])])); } catch (e) { updateCommandMessageText('AJUSTER : contour du mur illisible.'); return; }
+            let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; WO.forEach(P => P[0].forEach(([x, y]) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }));
+            // les traits coupants : tout ce qui est visible hors du mur, ramené en segments, un peu prolongés (un trait qui s'arrête pile sur la face coupe aussi)
+            const tol = 2 / camera.zoom, eps = mmToWorld(0.2), strips = [];
+            toolVisOthers(null).forEach(o => { if (o.groupId === gid || o.type === 'hatch' || o.type === 'text' || o.type === 'point') return; let S; try { S = bSegs(o); } catch (e) { S = []; }
+                (S || []).forEach(b => { const dx = b.x2 - b.x1, dy = b.y2 - b.y1, l = Math.hypot(dx, dy); if (l < 1e-12) return; if (Math.max(b.x1, b.x2) < x0 - tol || Math.min(b.x1, b.x2) > x1 + tol || Math.max(b.y1, b.y2) < y0 - tol || Math.min(b.y1, b.y2) > y1 + tol) return;
+                    const ux = dx / l, uy = dy / l, nx = -uy * eps, ny = ux * eps, A = { x: b.x1 - ux * tol, y: b.y1 - uy * tol }, B = { x: b.x2 + ux * tol, y: b.y2 + uy * tol };
+                    strips.push([[[A.x + nx, A.y + ny], [B.x + nx, B.y + ny], [B.x - nx, B.y - ny], [A.x - nx, A.y - ny], [A.x + nx, A.y + ny]]]); }); });
+            let pieces; try { pieces = strips.length ? PC.difference(WO, ...strips) : WO; } catch (e) { updateCommandMessageText('AJUSTER : découpe impossible ici (' + e.message + ').'); return; }
+            const inPoly = (x, y, P) => pointInPolygon(x, y, P[0].map(([a, b]) => ({ x: a, y: b }))) && !P.slice(1).some(h => pointInPolygon(x, y, h.map(([a, b]) => ({ x: a, y: b }))));
+            const area = (P) => { let a = 0; P.forEach((r, k) => { let s = 0; for (let i = 0; i + 1 < r.length; i++) s += r[i][0] * r[i + 1][1] - r[i + 1][0] * r[i][1]; a += (k ? -1 : 1) * Math.abs(s / 2); }); return a; };
+            pieces = pieces.filter(P => area(P) > Math.pow(mmToWorld(2), 2));
+            if (pieces.length <= 1) { shapes = shapes.filter(x => !G.includes(x)); selectedShapes = selectedShapes.filter(x => !G.includes(x)); updateCommandMessageText('AJUSTER : ce mur n\'est traversé par aucun trait — supprimé entier (Ctrl+Z pour annuler).'); saveState(); draw(); return; }
+            let R = pieces.find(P => inPoly(mx, my, P)); if (!R) { let bd = Infinity; pieces.forEach(P => P[0].forEach(([x, y]) => { const d = Math.hypot(x - mx, y - my); if (d < bd) { bd = d; R = P; } })); }
+            const Rset = [R], inR = (x, y) => inPoly(x, y, R);
+            // hachures (chaque couche, montants compris) : la partie hors du morceau retiré, en un ou plusieurs morceaux
+            const out = [], drop = new Set(G);
+            for (const h of H) { let D; try { D = PC.difference([ring(h.loops[0])], Rset); } catch (e) { D = [[ring(h.loops[0])]]; }
+                D.filter(P => area(P) > Math.pow(mmToWorld(0.5), 2)).forEach(P => { const n = Object.assign({}, h, { loops: P.map(r => r.slice(0, -1).map(([x, y]) => ({ x, y }))) }); delete n.wp;
+                    if (h.openings) n.openings = h.openings.filter(o => { if (!o.a || !o.b) return false; const Q = o.pts && o.pts.length ? o.pts : [o.a, o.b], cx = Q.reduce((v, q) => v + q.x, 0) / Q.length, cy = Q.reduce((v, q) => v + q.y, 0) / Q.length;   /* milieu de l'ouverture, dans l'épaisseur */ return !inR(cx, cy) && inPoly(cx, cy, P) || (!inR(cx, cy) && !inPoly(cx, cy, P) && D.length === 1); });
+                    if (n.openings && !n.openings.length) delete n.openings; out.push(n); }); }
+            // traits : coupés au bord du morceau retiré, on garde ce qui est dehors (un trait posé sur le bord du morceau retiré, sans mur de l'autre côté, part avec lui)
+            let rest; try { rest = PC.difference(WO, Rset).filter(P => area(P) > Math.pow(mmToWorld(2), 2)); } catch (e) { rest = []; }
+            const inRest = (x, y) => rest.some(P => inPoly(x, y, P)), nud = mmToWorld(1);
+            const Redges = []; R.forEach(r => { for (let i = 0; i + 1 < r.length; i++) Redges.push([r[i], r[i + 1]]); });
+            L.forEach(l => { const dx = l.x2 - l.x1, dy = l.y2 - l.y1, T = [0, 1]; Redges.forEach(([a, b]) => { const sx = b[0] - a[0], sy = b[1] - a[1], den = dx * sy - dy * sx; if (Math.abs(den) < 1e-18) return; const qx = a[0] - l.x1, qy = a[1] - l.y1, t = (qx * sy - qy * sx) / den, u = (qx * dy - qy * dx) / den; if (t > 1e-9 && t < 1 - 1e-9 && u >= -1e-9 && u <= 1 + 1e-9) T.push(t); });
+                T.sort((a, b) => a - b); for (let k = 0; k + 1 < T.length; k++) { if (T[k + 1] - T[k] < 1e-9) continue; const tm = (T[k] + T[k + 1]) / 2, qx = l.x1 + dx * tm, qy = l.y1 + dy * tm; if (inR(qx, qy)) continue;
+                    { const ll = Math.hypot(dx, dy) || 1, ox = -dy / ll * nud, oy = dx / ll * nud, a1 = inR(qx + ox, qy + oy), a2 = inR(qx - ox, qy - oy), b1 = inRest(qx + ox, qy + oy), b2 = inRest(qx - ox, qy - oy); if ((a1 || a2) && !b1 && !b2) continue; } const n = Object.assign({}, l, { x1: l.x1 + dx * T[k], y1: l.y1 + dy * T[k], x2: l.x1 + dx * T[k + 1], y2: l.y1 + dy * T[k + 1] }); delete n.wp; out.push(n); } });
+            // bouts refermés : les bords du mur restant posés sur la coupe (ni sur l'ancien contour)
+            const dSeg = (x, y, a, b) => { const sx = b[0] - a[0], sy = b[1] - a[1], l2 = sx * sx + sy * sy || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * sx + (y - a[1]) * sy) / l2)); return Math.hypot(a[0] + sx * t - x, a[1] + sy * t - y); };
+            const onWO = (x, y) => WO.some(P => P.some(r => { for (let i = 0; i + 1 < r.length; i++) if (dSeg(x, y, r[i], r[i + 1]) < eps * 3) return true; return false; }));
+            const L0 = L.slice().sort((a, b) => (b.wallMat === H[0].wallMat) - (a.wallMat === H[0].wallMat))[0] || { type: 'line', layerId: H[0].layerId, groupId: gid, wallMat: H[0].wallMat };
+            rest.forEach(P => P.forEach(r => { for (let i = 0; i + 1 < r.length; i++) { const a = r[i], b = r[i + 1], cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2; if (Math.hypot(b[0] - a[0], b[1] - a[1]) < eps * 4 || onWO(cx, cy)) continue;
+                const n = Object.assign({}, L0, { x1: a[0], y1: a[1], x2: b[0], y2: b[1], wallCut: 1 }); delete n.wp; out.push(n); } }));
+            // coupé au milieu : deux murs (chaque morceau son groupe)
+            if (rest.length > 1) { const ctr = (o) => o.type === 'line' ? { x: (o.x1 + o.x2) / 2, y: (o.y1 + o.y2) / 2 } : (() => { const Lp = o.loops[0]; let x = 0, y = 0; Lp.forEach(q => { x += q.x; y += q.y; }); return { x: x / Lp.length, y: y / Lp.length }; })();
+                const gids = rest.map((P, k) => k === 0 ? gid : 'grp-' + Date.now() + '-' + k + '-' + Math.floor(Math.random() * 1e5));
+                out.forEach(o => { const c = ctr(o); let k = rest.findIndex(P => inPoly(c.x, c.y, P)); if (k < 0) { let bd = Infinity; rest.forEach((P, j) => P[0].forEach(([x, y]) => { const d = Math.hypot(x - c.x, y - c.y); if (d < bd) { bd = d; k = j; } })); } o.groupId = gids[Math.max(0, k)]; }); }
+            const i0 = Math.min(...G.map(x => shapes.indexOf(x)).filter(i => i >= 0)); shapes = shapes.filter(x => !drop.has(x)); shapes.splice(Math.min(i0, shapes.length), 0, ...out); selectedShapes = selectedShapes.filter(x => !drop.has(x));
+            try { WALL_PATH_MEMO.clear(); WALL_PATHS_MEMO.clear(); } catch (e) {}
+            updateCommandMessageText('AJUSTER : mur coupé d\'un bloc le long du trait, toutes couches' + (rest.length > 1 ? ' (il reste deux murs).' : '.')); saveState(); draw(); if (is3DOpen()) { build3DScene(); render3D(); } }
         // Ajuster une hachure : la portion cliquée, délimitée par les traits qui la traversent et par son propre contour, est retirée.
         // découpe booléenne de polygones (chargée à la demande, ~30 Ko)
         function loadPolyClip() {
