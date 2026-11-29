@@ -14,7 +14,7 @@ async function launch() {
 
 // page prête : bibliothèques locales, tout autre accès réseau coupé (fonds de carte, IA…)
 async function openPage(browser, opts = {}) {
-    const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    const ctx = await browser.newContext(opts.phone ? Object.assign({ viewport: { width: 393, height: 851 }, screen: { width: 393, height: 851 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, opts.phone === true ? {} : opts.phone) : { viewport: { width: 1400, height: 900 } });   // phone : téléphone émulé (écran tactile, petit écran)
     const p = await ctx.newPage();
     const errs = [], alerts = [], cons = [];
     p.on('pageerror', e => errs.push(e.message));

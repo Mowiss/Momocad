@@ -104,7 +104,7 @@ float mcGrain(vec3 p) { p = mod(p, 512.0); float w = length(fwidth(p));
         }
         function place3D() {
             const el = document.getElementById('view3d'), r = canvas.getBoundingClientRect(), cb = document.getElementById('command-bar');
-            const h = Math.max(50, (cb ? cb.getBoundingClientRect().top : r.bottom) - r.top);   // la bande de commande (coordonnées, œil 3D) reste visible
+            const h = Math.max(50, (cb && cb.offsetParent ? cb.getBoundingClientRect().top : r.bottom) - r.top);   // (bande masquée — téléphone : toute la hauteur)   // la bande de commande (coordonnées, œil 3D) reste visible
             Object.assign(el.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: h + 'px' });
             // la rosace 3D se pose exactement à la place de la rosace du plan : rien ne saute à l'ouverture / fermeture
             const r2 = document.getElementById('rose-svg').getBoundingClientRect(), v3r = document.getElementById('v3-rose');

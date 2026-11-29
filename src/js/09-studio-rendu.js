@@ -457,7 +457,7 @@
         function init3D() {
             const host = document.getElementById('v3-host');
             const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-            renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); renderer.setClearColor(0x111827);
+            renderer.setPixelRatio(Math.min(document.body.classList.contains('mc-phone') ? 1.5 : 2, window.devicePixelRatio || 1));   // téléphone : un peu moins de pixels, balade fluide renderer.setClearColor(0x111827);
             host.appendChild(renderer.domElement);
             const scene = new THREE.Scene();
             const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 1e6); camera.up.set(0, 0, 1);

@@ -43,17 +43,21 @@
             const tn = tin ? tinZ(wx, wy, tin) : null, r = FM ? FM.at(wx, wy, hasZ(tn) ? tn : undefined) : null; let z = r && hasZ(r.z) ? r.z : hasZ(tn) ? tn : null;
             if (slabs) { let best = null; shapes.forEach(d => { if (!(d.solid && d.solid.kind === 'box' && d.type === 'poly' && hasZ(solidBaseZ(d)) && pointInPolygon(wx, wy, d.points))) return; const t = solidBaseZ(d) + (d.solid.H || 0); if ((!hasZ(z) || t < z + 3000) && (best === null || t > best)) best = t; }); if (best !== null) z = best; }
             return z; }
+        /* Momo posé sur le plan alors qu'un étage est affiché (dans ce bâtiment) : il se pose sur le plancher de cet étage, pas sur celui du dessous */
+        function fpsLevelZ(wx, wy) { try { const L = lvlCur(); if (!L || !hasZ(L.z)) return null; const Z = bldCur(); if (Z && !pointInPolygon(wx, wy, Z.points)) return null;
+            let best = null; shapes.forEach(d => { if (!(d.solid && d.solid.kind === 'box' && d.type === 'poly' && hasZ(solidBaseZ(d)) && pointInPolygon(wx, wy, d.points))) return; const t = solidBaseZ(d) + (d.solid.H || 0); if (Math.abs(t - L.z) < 450 && (best === null || Math.abs(t - L.z) < Math.abs(best - L.z))) best = t; });
+            return best !== null ? best : L.z; } catch (e) { return null; } }
         async function momoFPS(at) {   // at = { w: point du plan } ou { p: point de la scène 3D }
             const ownL = !mcLoad.on; if (ownL) await mcLoad.open('Balade Momo', ['Balade Momo'], { fun: true, min: 2400 });   // « Nouage des lacets… »
             try { await momoFPS_(at); } finally { if (ownL) mcLoad.close(); } }
         async function momoFPS_(at) { mcLoad.set(0, null);
             const from3D = is3DOpen() && !lp3D.live; if (!from3D) await open3D(); if (!V3 || !V3.root) return;
             V3.root.updateMatrixWorld(true); const rp = V3.root.position; let p;
-            if (at.w) { const z = groundZAt(at.w.x, at.w.y, true), x = worldToMm(at.w.x) / 1000 + rp.x, y = -worldToMm(at.w.y) / 1000 + rp.y; p = new THREE.Vector3(x, y, hasZ(z) ? (z / 1000 - (V3.zmin || 0)) * (V3.exag || 1) + rp.z : 0); }
+            if (at.w) { const z = fpsLevelZ(at.w.x, at.w.y) ?? groundZAt(at.w.x, at.w.y, true), x = worldToMm(at.w.x) / 1000 + rp.x, y = -worldToMm(at.w.y) / 1000 + rp.y; p = new THREE.Vector3(x, y, hasZ(z) ? (z / 1000 - (V3.zmin || 0)) * (V3.exag || 1) + rp.z : 0); }
             else p = at.p.clone();
             V3.fps = { pos: new THREE.Vector3(p.x, p.y, p.z + FPS_EYE), yaw: V3.az + Math.PI, pitch: -0.05, keys: {}, t: performance.now(), back: from3D ? { az: V3.az, el: V3.el, dist: V3.dist, t: V3.target.clone() } : null };
             V3.anim = null; const hud = document.getElementById('v3-fps'); if (hud) hud.style.display = 'block'; document.body.classList.add('v3fps'); try { window.getSelection().removeAllRanges(); } catch (e) {}
-            try { { const pl = V3.renderer.domElement.requestPointerLock(); if (pl && pl.catch) pl.catch(() => {}); } } catch (e) {}
+            if (!PHONE) try { { const pl = V3.renderer.domElement.requestPointerLock(); if (pl && pl.catch) pl.catch(() => {}); } } catch (e) {}   // téléphone : pas de capture du pointeur (le regard se fait au doigt)
             updateCommandMessageText('VUE MOMO : Z Q S D (ou flèches) = marcher · souris = regarder (clic dans la vue pour la capturer) · Maj = courir · Espace = sauter · E ou clic = ouvrir / fermer une porte · clic droit = pause et affichage · Échap = sortir.');
             render3D(); fpsLoop(); }
         function fpsStop() { const F = V3 && V3.fps; if (!F) return; V3.fps = null; try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {}
@@ -61,8 +65,9 @@
             if (F.back) { V3.az = F.back.az; V3.el = F.back.el; V3.dist = F.back.dist; V3.target.copy(F.back.t); render3D(); updateCommandMessageText('VUE MOMO terminée : retour à la vue 3D.'); }
             else { const rp = V3.root.position, wx = mmToWorld((F.pos.x - rp.x) * 1000), wy = -mmToWorld((F.pos.y - rp.y) * 1000); close3D(); camera.x = canvas.width / 2 - wx * camera.zoom; camera.y = canvas.height / 2 - wy * camera.zoom; draw(); updateCommandMessageText('VUE MOMO terminée : retour au plan, centré là où était Momo.'); } }
         function fpsLoop() { const F = V3 && V3.fps; if (!F) return; requestAnimationFrame(fpsLoop); const now = performance.now(), dt = Math.min(0.25, (now - F.t) / 1000); F.t = now; fpsStep(dt); }
-        function fpsStep(dt) { const F = V3.fps; if (!F) return; if (F.paused) { if (F.dirty) { F.dirty = false; render3D(); } return; } const K = F.keys, fw = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0), st = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0); let ch = F.dirty; F.dirty = false;
-            if (fw || st) { const v = (K.ShiftLeft || K.ShiftRight ? 9 : 3.4) * dt, sy = Math.sin(F.yaw), cy = Math.cos(F.yaw), dx = (sy * fw + cy * st), dy = (cy * fw - sy * st), n = Math.hypot(dx, dy) || 1, ux = dx / n, uy = dy / n, feet = F.pos.z - FPS_EYE;
+        function fpsStep(dt) { const F = V3.fps; if (!F) return; if (F.paused) { if (F.dirty) { F.dirty = false; render3D(); } return; } const K = F.keys, J = F.joy; let fw = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0), st = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0), jm = 1;   // joystick (téléphone) : direction et allure selon la poussée
+            if (J && Math.hypot(J.f, J.s) > 0.12 && !fw && !st) { fw = J.f; st = J.s; jm = Math.min(1.25, Math.hypot(J.f, J.s)); } let ch = F.dirty; F.dirty = false;
+            if (fw || st) { const v = (K.ShiftLeft || K.ShiftRight ? 9 : 3.4) * jm * dt, sy = Math.sin(F.yaw), cy = Math.cos(F.yaw), dx = (sy * fw + cy * st), dy = (cy * fw - sy * st), n = Math.hypot(dx, dy) || 1, ux = dx / n, uy = dy / n, feet = F.pos.z - FPS_EYE;
                 const tryMove = (mx, my) => { const l = Math.hypot(mx, my); if (l < 1e-6) return false; const d = { x: mx / l, y: my / l, z: 0 }; if ([FPS_STEP + 0.05, 1.1, 1.6].some(h => fpsBlocked({ x: F.pos.x, y: F.pos.y, z: feet + h }, d, l + 0.3))) return false;
                     const nf = fpsFloor(F.pos.x + mx, F.pos.y + my, feet + FPS_STEP + 0.2); if (nf !== null && nf > feet + FPS_STEP) return false; F.pos.x += mx; F.pos.y += my; return true; };
                 if (tryMove(ux * v, uy * v) || tryMove(ux * v, 0) || tryMove(0, uy * v)) ch = true; }   // contre un mur, il glisse le long
@@ -109,7 +114,7 @@
             if (V3 && V3.fps && !document.pointerLockElement && V3.fps.locked) fpsStop(); else if (V3 && V3.fps && document.pointerLockElement) V3.fps.locked = true; });
         // attraper Momo : clic maintenu puis glisser ; un simple clic garde son rôle (ouvrir sa bulle)
         (() => { let G = null, swallow = 0;
-            document.addEventListener('pointerdown', (e) => { const el = e.target.closest && e.target.closest('#mt-dock,#mc-momo'); if (!el || e.button !== 0) return; G = { el, x: e.clientX, y: e.clientY, on: false }; }, true);
+            document.addEventListener('pointerdown', (e) => { const el = e.target.closest && e.target.closest('#mt-dock,#mc-momo,#ph-momo'); if (!el || e.button !== 0) return; G = { el, x: e.clientX, y: e.clientY, on: false }; }, true);
             document.addEventListener('pointermove', (e) => { if (!G) return; if (!G.on) { if (Math.hypot(e.clientX - G.x, e.clientY - G.y) < 8) return; G.on = true; const src = G.el.querySelector('svg') || G.el, r = src.getBoundingClientRect(), g = src.cloneNode(true);
                     // le clone garde exactement ce qu'on voit (un seul chapeau, pas de bulle « … ») : styles calculés recopiés élément par élément
                     const A0 = [src, ...src.querySelectorAll('*')], B0 = [g, ...g.querySelectorAll('*')]; A0.forEach((a, k) => { const cs = getComputedStyle(a), b = B0[k]; if (!b) return; b.style.display = cs.display; b.style.visibility = cs.visibility; b.style.opacity = cs.opacity; if (cs.fill) b.style.fill = cs.fill; if (cs.stroke) b.style.stroke = cs.stroke; b.style.animation = 'none'; });

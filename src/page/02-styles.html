@@ -502,5 +502,45 @@ body.v3on #selparam-modal { z-index: 76 !important; } #lvl-box { z-index: 40; } 
 .vseg > button:hover { color: #fff; background: #1f2937; } .vseg > button.on { background: #2563eb; color: #fff; }
 #topo-modal > div { padding: 0 !important; } #topo-modal > div > div:first-child { padding: 14px 16px 12px; margin: 0 !important; border-bottom: 1px solid #374151; } #tm-body { padding: 12px 16px; } #tm-actions { margin: 0 !important; padding: 12px 16px; border-top: 1px solid #374151; }
 #selparam-modal > div:first-child { padding: 0 !important; } #topo-modal > div.sp-has-strip, #selparam-modal > div.sp-has-strip { padding-left: 62px !important; } #selparam-modal .sp-head { padding: 14px 16px 10px; border-bottom: 1px solid #374151; } #selparam-modal .sp-scroll { padding: 10px 16px 0; margin: 0 !important; } #selparam-modal .sp-foot { padding: 12px 16px; border-top: 1px solid #374151; }
+
+/* ---- MODE TÉLÉPHONE (visionneuse) ---- */
+body.mc-phone > header, body.mc-phone #tool-pal, body.mc-phone #command-bar, body.mc-phone #view-rose, body.mc-phone #cl2-chip, body.mc-phone #mc-root, body.mc-phone #mt-root,
+body.mc-phone #lvl-box, body.mc-phone #properties-popup, body.mc-phone #lp-tabs { display: none !important; }
+body.mc-phone #view3d > *:not(#v3-host):not(#v3-labels):not(#ph-fps) { display: none !important; }
+body.mc-phone { overscroll-behavior: none; }
+body.mc-phone #cadCanvas { touch-action: none; }
+#ph-top, #ph-lv, #ph-momo-w, #ph-empty, #ph-fps { display: none; }
+body.mc-phone #ph-top { display: flex; position: fixed; z-index: 70; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 10px; right: 10px; align-items: center; gap: 8px; pointer-events: none; }
+#ph-top > * { pointer-events: auto; }
+#ph-open { display: flex; align-items: center; gap: 7px; height: 46px; padding: 0 18px; border-radius: 23px; background: #1f2937ee; border: 1px solid #4b5563; color: #f9fafb; font: 700 16px system-ui, sans-serif; box-shadow: 0 6px 18px #0007; }
+#ph-open:active { background: #bef264; color: #1a2e05; }
+#ph-name { flex: 1; min-width: 0; color: #e5e7eb; font: 600 13px system-ui, sans-serif; text-shadow: 0 1px 3px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none !important; }
+#ph-more { width: 46px; height: 46px; border-radius: 23px; background: #1f2937cc; border: 1px solid #4b5563; color: #d1d5db; display: flex; align-items: center; justify-content: center; }
+body.mc-phone.ph-has #ph-lv { display: flex; position: fixed; z-index: 70; right: 10px; top: calc(env(safe-area-inset-top, 0px) + 66px); flex-direction: column; gap: 6px; }
+#ph-lv button { min-width: 64px; height: 40px; padding: 0 10px; border-radius: 10px; background: #1f2937ee; border: 1px solid #4b5563; color: #e5e7eb; font: 700 14px system-ui, sans-serif; box-shadow: 0 4px 12px #0006; }
+#ph-lv button.on { background: #bef264; color: #1a2e05; border: 3px solid #1a2e05; }
+body.mc-phone.ph-has #ph-momo-w { display: flex; position: fixed; z-index: 70; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); transform: translateX(-50%); flex-direction: column; align-items: center; pointer-events: none; }
+#ph-momo { pointer-events: auto; width: 74px; height: 90px; touch-action: none; -webkit-user-select: none; user-select: none; filter: drop-shadow(0 6px 10px #000a); }
+#ph-momo svg { width: 100%; height: 100%; }
+#ph-momo-t { margin-top: 2px; padding: 3px 10px; border-radius: 10px; background: #111827cc; color: #e5e7eb; font: 600 12px system-ui, sans-serif; }
+body.mc-phone.momo-drag #ph-momo-t { visibility: hidden; }
+body.mc-phone.v3on #ph-top, body.mc-phone.v3on #ph-lv, body.mc-phone.v3on #ph-momo-w { display: none !important; }
+body.mc-phone:not(.ph-has) #ph-empty { display: flex; position: fixed; z-index: 69; inset: 0; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 0 40px; text-align: center; color: #d1d5db; font: 15px/1.4 system-ui, sans-serif; pointer-events: none; }
+#ph-empty b { font-size: 22px; color: #f9fafb; }
+body.mc-phone.v3fps #ph-fps { display: block; position: absolute; inset: 0; z-index: 30; touch-action: none; -webkit-user-select: none; user-select: none; }
+#ph-look { position: absolute; inset: 0; }
+#ph-joy { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 34px); width: 128px; height: 128px; margin-left: -64px; border-radius: 50%; background: radial-gradient(circle, #ffffff22, #ffffff10 60%, #ffffff05); border: 2px solid #ffffff66; box-shadow: 0 0 0 1px #0005, inset 0 0 18px #0004; }
+#ph-joy.on { border-color: #bef264; }
+#ph-knob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: #f9fafbdd; border: 3px solid #1f2937; box-shadow: 0 4px 10px #0008; transition: transform .08s; }
+#ph-joy.on #ph-knob { transition: none; background: #bef264; border-color: #1a2e05; }
+#ph-x { position: absolute; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 12px); width: 48px; height: 48px; border-radius: 24px; background: #111827dd; border: 1px solid #6b7280; color: #f9fafb; font: 700 22px system-ui, sans-serif; }
+#ph-fps-t { position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 18px); transform: translateX(-50%); max-width: 62%; padding: 4px 10px; border-radius: 10px; background: #111827bb; color: #e5e7eb; font: 600 12px system-ui, sans-serif; text-align: center; pointer-events: none; animation: ph-fade 1s ease-in 6s forwards; }
+@keyframes ph-fade { to { opacity: 0; } }
+@media (orientation: landscape) {
+  #ph-joy { left: calc(env(safe-area-inset-left, 0px) + 40px); margin-left: 0; bottom: 26px; }
+  body.mc-phone.ph-has #ph-momo-w { left: auto; right: calc(env(safe-area-inset-right, 0px) + 14px); transform: none; }
+  body.mc-phone.ph-has #ph-lv { top: auto; bottom: 14px; left: calc(env(safe-area-inset-left, 0px) + 12px); right: auto; flex-direction: row; }
+}
+#ph-back { position: fixed; z-index: 90; left: 8px; bottom: 44px; padding: 6px 12px; border-radius: 16px; background: #1f2937; border: 1px solid #4b5563; color: #e5e7eb; font: 600 13px system-ui, sans-serif; }
 </style>
 </head>
