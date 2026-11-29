@@ -103,27 +103,19 @@
                 : ios ? 'Sur iPhone : touche <b>Partager</b> <span class="ph-k">⬆︎</span> en bas de Safari, puis <b>Sur l\'écran d\'accueil</b>.'
                 : 'Ouvre le menu du navigateur <span class="ph-k">⋮</span> puis <b>Installer l\'application</b> (ou <b>Ajouter à l\'écran d\'accueil</b>).'; }
         /* ---- TESTS depuis le téléphone, avec leur rapport PDF ----
-           ☀ Ensoleillement : les sondes du plan (ou une sonde posée au doigt), une journée au choix → note d'ensoleillement.
+           ☀ Soleil et lumière : l'étude annuelle (assiette, lumière du jour dans les pièces) → rapport PDF.
            💧 Pluvio : l'orage historique le plus défavorable du site (archives horaires des 10 dernières années au point du plan : les plus grosses pointes et les plus gros cumuls
               sont essayés, on garde celui qui laisse le plus d'eau sur le terrain) tombe sur le terrain fini (simulation complète, sans animation) → note pluviométrique avec le bilan et les cuvettes. */
-        let phSondeArm = false;
         function phSheet(html) { let m = document.getElementById('ph-menu'); if (m) m.remove(); m = document.createElement('div'); m.id = 'ph-menu'; m.addEventListener('click', (e) => { if (e.target === m) m.remove(); }); m.innerHTML = `<div class="ph-sheet">${html}<button type="button" class="ph-close" onclick="document.getElementById('ph-menu').remove()">Fermer</button></div>`; document.body.appendChild(m); return m; }
-        function phTests(tab) { const N = solCfg(), P = solProbes(), md = N.date.slice(5), DT = [['03-21', '21 mars'], ['06-21', '21 juin'], ['12-21', '21 déc.'], ['02-01', '1er fév.']];
+        function phTests() {
             phSheet(`<div class="ph-h">🧪 Tests <small>avec leur rapport PDF</small></div>
-                <div class="ph-card"><div class="ph-ct">☀️ Ensoleillement</div><div class="ph-chips">${DT.map(([d, l]) => `<button type="button" class="${d === md ? 'on' : ''}" onclick="solCfg().date=solCfg().date.slice(0,5)+'${d}';phTests('sol')">${l}</button>`).join('')}</div>
-                    <div class="ph-sub">${P.length ? P.length + ' sonde' + (P.length > 1 ? 's' : '') + ' : ' + P.map(s => phEsc(s.sonde.n)).join(', ') : 'Aucune sonde dans ce plan.'}</div>
-                    <div class="ph-btns"><button type="button" class="ph-b" onclick="phSondeArmGo()">📍 ${P.length ? 'Ajouter' : 'Poser'} une sonde</button>${P.length ? '<button type="button" class="ph-b pri" id="ph-sol-go" onclick="phSolGo()">☀️ Calculer + PDF</button>' : ''}</div>
-                    <div class="ph-sub">Ou sur toute l'année : l'extérieur (l'assiette) et l'intérieur (toutes les pièces, une étude par bâtiment).</div><div class="ph-btns"><button type="button" class="ph-b pri" id="ph-an-go" onclick="phAnGo()">📅 Étude annuelle + PDF</button></div><div id="ph-an-res" class="ph-res"></div><div id="ph-sol-res" class="ph-res"></div></div>
+                <div class="ph-card"><div class="ph-ct">☀️ Soleil et lumière</div><div class="ph-sub">Sur toute l'année. Dehors : les heures de soleil sur l'assiette. Dedans, pièce par pièce : la lumière du jour (ciel, soleil et reflets sur les murs blancs) et les heures où le soleil entre.</div>
+                    <div class="ph-btns"><button type="button" class="ph-b pri" id="ph-an-go" onclick="phAnGo()">📅 Étude annuelle + PDF</button></div><div id="ph-an-res" class="ph-res"></div></div>
                 <div class="ph-card"><div class="ph-ct">💧 Pluvio</div><div class="ph-sub">Les plus gros orages des 10 dernières années au point du plan (archives météo horaires) sont essayés sur le terrain fini ; le plus défavorable est gardé pour le rapport : ruissellement, infiltration, cuvettes.</div>
                     <div class="ph-btns"><button type="button" class="ph-b pri" id="ph-pv-go" onclick="phPluvioGo()">💧 Lancer le test + PDF</button></div><div id="ph-pv-res" class="ph-res"></div></div>`); }
-        function phSondeArmGo() { phSondeArm = true; const m = document.getElementById('ph-menu'); if (m) m.remove(); mcToast('Touche le plan à l\'endroit de la sonde (dans une pièce ou dehors). Elle se pose à l\'étage affiché.', null, 4000); }
         async function phAnGo() { const b = document.getElementById('ph-an-go'), el = document.getElementById('ph-an-res'); if (b) { b.disabled = true; b.textContent = '⏳ Calcul de l\'année…'; }
-            try { const R = await solAnRun('all'); if (R) { await solAnPDF(); if (el) el.innerHTML = (R.ext ? `<div>🌳 Assiette : <b>${solAnH(R.ext.y)}</b> de soleil par an</div>` : '') + (R.int || []).map(B => `<div>🏠 ${phEsc(B.nm)} : <b>${solAnH(B.y)}</b> par an en moyenne (${B.rooms.length} pièces)</div>`).join('') + '<div class="ph-ok">📄 Étude annuelle enregistrée (PDF).</div>'; } }
+            try { const R = await solAnRun('all'); if (R) { await solAnPDF(); if (el) el.innerHTML = (R.ext ? `<div>🌳 Assiette : <b>${solAnH(R.ext.y)}</b> de soleil par an</div>` : '') + (R.int || []).map(B => `<div>🏠 ${phEsc(B.nm)} : lumière du jour <b>${nfr(B.df, 1)} %</b>, autonome <b>${Math.round(B.aut)} %</b> du temps (${B.rooms.length} pièces)</div>`).join('') + '<div class="ph-ok">📄 Étude annuelle enregistrée (PDF).</div>'; } }
             catch (e) { if (el) el.innerHTML = '<div class="ph-err">' + phEsc(e.message || e) + '</div>'; } if (b) { b.disabled = false; b.textContent = '📅 Étude annuelle + PDF'; } }
-        async function phSolGo() { const b = document.getElementById('ph-sol-go'), el = document.getElementById('ph-sol-res'); if (b) { b.disabled = true; b.textContent = '⏳ Calcul…'; }
-            try { await solPDF(); const R = solCfg().res; if (el && R && R.probes) el.innerHTML = R.none ? 'Le soleil ne se lève pas ce jour-là.' : R.probes.map(p => `<div>☀ <b>${phEsc(p.n)}</b> · ${phEsc(p.where)} : <b>${solDur(p.mins)}</b> de soleil direct</div>`).join('') + '<div class="ph-ok">📄 Note d\'ensoleillement enregistrée (PDF).</div>'; }
-            catch (e) { if (el) el.innerHTML = '<div class="ph-err">Calcul impossible : ' + phEsc(e.message || e) + '</div>'; }
-            if (b) { b.disabled = false; b.textContent = '☀️ Calculer + PDF'; } }
         /* l'orage le plus défavorable POUR CE TERRAIN : les plus fortes pointes et les plus gros cumuls des 10 ans sont essayés sur le terrain fini,
            on garde celui qui laisse le plus d'eau sur le site (cuvettes, film d'eau), puis celui qui ruisselle le plus */
         const phCands = (S) => { const a = S.slice().sort((x, y) => y.peak - x.peak || y.tot - x.tot).slice(0, 3), b = S.slice().sort((x, y) => y.tot - x.tot).slice(0, 2); return a.concat(b.filter(x => !a.includes(x))); };
@@ -158,7 +150,6 @@
                 if (P.length === 1 && last) { const dx = P[0].x - last.x, dy = P[0].y - last.y; if (Math.abs(dx) + Math.abs(dy) > 1) moved = true; camera.x += dx; camera.y += dy; last = P[0]; draw(); } }, { passive: false });
             cv.addEventListener('touchend', (e) => { if (!PHONE || is3DOpen()) return; e.preventDefault(); const P = pts(e);
                 if (P.length === 1) { last = P[0]; phPinch = null; return; } if (P.length) return; const was = phPinch; phPinch = null;
-                if (!moved && !was && last && phSondeArm) { phSondeArm = false; try { sondePlace(screenToWorld(last.x, last.y)); } catch (er) {} last = null; phTests('sol'); return; }   // sonde posée au doigt
                 if (!moved && !was && last) { const now = performance.now(); if (now - tapT < 330 && Math.hypot(last.x - tapX, last.y - tapY) < 30) { phZoomAt(last.x, last.y, 2); tapT = 0; } else { tapT = now; tapX = last.x; tapY = last.y; } }
                 last = null; }, { passive: false }); }
         function phZoomAt(x, y, k) { camera.x = x - (x - camera.x) * k; camera.y = y - (y - camera.y) * k; camera.zoom *= k; draw(); }
