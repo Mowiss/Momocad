@@ -82,9 +82,9 @@ module.exports = { name: 'telephone', page: { phone: true }, run: async (H, t) =
     t.eq('Partager au téléphone : le plan ouvert (fichier d\'origine) et le lien de MomoCAD, ensemble', sh, { vis: true, nom: 'maison.mmc', taille: true, lien: true });
     // menu ⋯ : version complète et télécharger l'appli (sans proposition du navigateur : la marche à suivre s'affiche)
     await ev(() => document.getElementById('ph-more').click()); await H.wait(150);
-    const mn = await ev(() => { const B = [...document.querySelectorAll('#ph-menu .ph-mi b')].map(b => b.textContent); [...document.querySelectorAll('#ph-menu .ph-mi')][2].click(); return B; }); await H.wait(150);
+    const mn = await ev(() => { const B = [...document.querySelectorAll('#ph-menu .ph-mi b')].map(b => b.textContent); [...document.querySelectorAll('#ph-menu .ph-mi')][1].click(); return B; }); await H.wait(150);
     const how = await ev(() => document.getElementById('ph-howto').textContent); await ev(() => document.querySelector('#ph-menu .ph-close').click());
-    t.eq('menu ⋯ : « Mes plans », « Version complète » et « Télécharger l\'appli » ; sans installation possible ici, la marche à suivre s\'affiche', { mn, how: how.length > 30, ferme: await ev(() => !document.getElementById('ph-menu')) }, { mn: ['Mes plans', 'Version complète', 'Télécharger l\'appli'], how: true, ferme: true });
+    t.eq('menu Plus : « Mes plans » et « Télécharger l\'appli », pas de version complète sur téléphone ; sans installation possible ici, la marche à suivre s\'affiche', { mn, how: how.length > 30, ferme: await ev(() => !document.getElementById('ph-menu')) }, { mn: ['Mes plans', 'Télécharger l\'appli'], how: true, ferme: true });
     // 5) le téléphone tourné en paysage : tout reste utilisable (joystick à gauche, Momo à droite)
     await p.setViewportSize({ width: 851, height: 393 }); await H.wait(400); await p.waitForFunction(() => canvas.width === innerWidth, null, { timeout: 5000 }).catch(() => {});
     const l = await ev(() => { const m = document.getElementById('ph-momo').getBoundingClientRect(), o = document.getElementById('ph-open').getBoundingClientRect(); return { momo: m.left > innerWidth / 2 && m.bottom <= innerHeight + 1, ouvrir: o.top < 80, canvas: canvas.width === innerWidth && canvas.height === innerHeight }; });

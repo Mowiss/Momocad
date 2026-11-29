@@ -4,8 +4,8 @@
            Balade : joystick en bas pour marcher (plus on le pousse, plus on va vite), glisser ailleurs = regarder, toucher une porte = l'ouvrir, ✕ = retour au plan.
            Portrait par défaut ; le paysage marche aussi (le joystick passe en bas à gauche). Rien ne change sur ordinateur ou tablette. */
         function phoneDetect() { const q = location.search || '';
-            if (/[?&]tel(=|&|$)/.test(q)) return true; if (/[?&]pc(=|&|$)/.test(q)) return false;
-            let pref = null; try { pref = localStorage.getItem('momocad-ui'); } catch (e) {} if (pref === 'pc') return false;
+            if (/[?&]tel(=|&|$)/.test(q)) return true;   // sur téléphone, PAS de version complète : toujours la visionneuse
+            try { localStorage.removeItem('momocad-ui'); } catch (e) {}   // (ancien choix « version complète » oublié)
             const coarse = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches), small = Math.min(screen.width || 9999, screen.height || 9999) <= 600;
             return coarse && small; }
         const PHONE = phoneDetect();
@@ -65,13 +65,12 @@
             const B = phMainBld(), L = B ? B.bld.lvls.filter(x => !x.roofLv).slice().sort((a, b) => b.z - a.z) : [], act = lvlOn && B && bldCur() === B ? lvlAct : null, sig = L.map(x => x.id).join() + '|' + act;
             if (!force && sig === phSig) return; phSig = sig; const box = document.getElementById('ph-lv'); if (!box) return;
             box.innerHTML = L.length > 1 ? L.map(x => `<button type="button" class="${x.id === act ? 'on' : ''}" onclick="phLevel('${x.id}')">${bldLvlName(B, x.id)}</button>`).join('') : ''; }
-        /* menu ⋯ : version complète, installer l'appli (installation proposée par le navigateur, sinon la marche à suivre selon le téléphone) */
+        /* menu Plus : Mes plans, installer l'appli (installation proposée par le navigateur, sinon la marche à suivre selon le téléphone) */
         function phMore() { let m = document.getElementById('ph-menu'); if (m) { m.remove(); return; } m = document.createElement('div'); m.id = 'ph-menu';
-            const inst = phInstalled(); m.innerHTML = `<div class="ph-sheet"><button type="button" class="ph-mi" onclick="phPlans()"><span>📁</span><b>Mes plans</b><small>Les plans déjà ouverts sur ce téléphone : les rouvrir, faire le ménage</small></button><button type="button" class="ph-mi" onclick="phFull()"><span>🖥️</span><b>Version complète</b><small>Tous les outils de dessin (plus confortable sur ordinateur)</small></button>`
+            const inst = phInstalled(); m.innerHTML = `<div class="ph-sheet"><button type="button" class="ph-mi" onclick="phPlans()"><span>📁</span><b>Mes plans</b><small>Les plans déjà ouverts sur ce téléphone : les rouvrir, faire le ménage</small></button>`
                 + `<button type="button" class="ph-mi${inst ? ' off' : ''}" onclick="phInstall()"><span>📲</span><b>${inst ? 'Appli installée' : 'Télécharger l\'appli'}</b><small>${inst ? 'Tu l\'utilises déjà depuis l\'écran d\'accueil' : 'Une icône MomoCAD sur l\'écran d\'accueil, en plein écran, même sans réseau'}</small></button>`
                 + `<div id="ph-howto"></div><button type="button" class="ph-close" onclick="phMore()">Fermer</button></div>`;
             m.addEventListener('click', (e) => { if (e.target === m) m.remove(); }); document.body.appendChild(m); }
-        function phFull() { try { localStorage.setItem('momocad-ui', 'pc'); } catch (e) {} location.reload(); }
         const phInstalled = () => !!((window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches)) || navigator.standalone);
         async function phInstall() { if (phInstalled()) return; const how = document.getElementById('ph-howto');
             if (window.__installPrompt) { try { await installApp(); } catch (e) {} const m = document.getElementById('ph-menu'); if (m) m.remove(); return; }
@@ -150,6 +149,3 @@
             el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('contextmenu', (e) => e.preventDefault()); }
         function phFpsExit() { try { fpsStop(); } catch (e) {} setTimeout(() => phRefresh(true), 50); }
         if (PHONE) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', phoneInit); else phoneInit(); }
-        else if (!/[?&]pc(=|&|$)/.test(location.search || '')) {   // version complète choisie sur un téléphone : un petit bouton pour revenir à la visionneuse
-            let pref = null; try { pref = localStorage.getItem('momocad-ui'); } catch (e) {}
-            if (pref === 'pc' && window.matchMedia && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 600) window.addEventListener('load', () => { const b = document.createElement('button'); b.id = 'ph-back'; b.type = 'button'; b.textContent = '📱 Visionneuse'; b.onclick = () => { try { localStorage.removeItem('momocad-ui'); } catch (e) {} location.reload(); }; document.body.appendChild(b); }); }
