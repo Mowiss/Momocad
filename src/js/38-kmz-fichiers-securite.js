@@ -374,6 +374,7 @@
             if (typeof toggleLayout === 'function' && layoutOn) toggleLayout(false);
             lpResetAll((data.layout && Array.isArray(data.layout.vps)) ? Object.assign(lpNew(), data.layout) : lpNew());
             if (Array.isArray(data.layouts) && data.layouts.length > 1) { layouts = data.layouts.map(x => x && x.$cur ? layoutData : Object.assign(lpNew(), x)); if (!layouts.includes(layoutData)) layouts.unshift(layoutData); layoutIdx = layouts.indexOf(layoutData); }
+            try { setTimeout(() => { if (lpUpgradeAll()) { if (typeof lpTabsRender === 'function') lpTabsRender(); draw(); } }, 0); } catch (e) {}
             studio = Object.assign(studioNew(), data.studio || {});
             if (data.meshes) Object.keys(data.meshes).forEach(k => { try { meshStore[k] = b64ToF32(data.meshes[k]); delete meshPathCache[k]; } catch (e) {} });
             if (data.vecs) Object.keys(data.vecs).forEach(k => { try { vecStore[k] = vecUnpack(data.vecs[k]); delete vecCache[k]; } catch (e) {} });

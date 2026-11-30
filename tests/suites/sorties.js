@@ -251,7 +251,7 @@ module.exports = { name: 'sorties', timeout: 240, run: async (H, t) => {
     t.eq('PC et DP : situation et masse en pleine page, fenêtre fixée à la feuille (ni déplacée ni redimensionnée), une fenêtre ordinaire se déplace ; remplissage automatique du navigateur sans erreur', pin, { pc: [true, true], dp: [true, true], libre: true, saisieAuto: true });
     // notice (PCMI4) : traitement de texte sur la page ; photos (PCMI7, PCMI8) : cadre image pleine page fixé ; le contrôle fait par Momo (point topo coté = altitude NGF)
     const nt = await ev(async () => { lpResetAll(); if (!layoutOn) toggleLayout(true); lpAddSet('pc'); await new Promise(r => setTimeout(r, 300)); const R = {};
-        lpSwitch(layouts.findIndex(L => L.pcCode === 'PCMI4')); const v = layoutData.vps.find(x => x.kind === 'doc'); R.cadre = !!v && lpPinned(v) && /Notice descriptive/.test(docText(v.html)) && /État initial|état initial/.test(docText(v.html));
+        lpSwitch(layouts.findIndex(L => L.pcCode === 'PCMI4')); const v = layoutData.vps.find(x => x.kind === 'doc'); R.cadre = !!v && lpPinned(v) && /Notice décrivant/.test(docText(v.html)) && docPinkLeft(v.html) && /État initial|état initial/.test(docText(v.html));
         R.avant = dosCheck().find(x => x.code === 'PCMI4').st; docEdit(v); R.editeur = !!document.querySelector('#doc-ed .de-ed[contenteditable]') && document.querySelectorAll('#doc-ed button.de-b').length >= 12 && document.querySelectorAll('#doc-ed select.de-b').length === 3;
         const ed = docEd.ed; ed.innerHTML = '<h1>Ma notice</h1><p>Le terrain est en pente douce vers le sud, planté de trois noyers conservés. La maison s\'implante en haut de parcelle.</p>'; ed.focus(); const p = ed.querySelector('p'), rg = document.createRange(); rg.setStart(p.firstChild, 0); rg.setEnd(p.firstChild, 10); getSelection().removeAllRanges(); getSelection().addRange(rg);
         document.execCommand('bold'); document.execCommand('fontName', false, DOC_FAM('serif')); docSize(14); docState(); R.allume = document.querySelector('#doc-ed button[data-c=bold]').classList.contains('on');
@@ -295,5 +295,19 @@ module.exports = { name: 'sorties', timeout: 240, run: async (H, t) => {
         toggleLayout(false); return R; });
     t.eq('PCMI7/8 : choix photo / vue aérienne / plan OSM, mini-plan de prise de vue posé tout seul (œil au sud, regard au nord), réglé à la souris, dessiné ; outils manuels : texte mis en forme, 👁, ⛶ pleine page', pdv,
         { choix: 3, auto: true, drag: true, angle: true, dessin: true, osm: true, palette: true, texte: true, plein: true, libre: true, oeil: true });
+    // notice écrite directement dans le cadre de la feuille (page posée dessus, à son échelle), exemples [en rose] remplacés en tapant ; dossier d'une version plus ancienne remis à niveau
+    const nf = await ev(async () => { lpResetAll(); if (!layoutOn) toggleLayout(true); lpAddSet('pc'); await new Promise(r => setTimeout(r, 200)); const R = {};
+        lpSwitch(layouts.findIndex(L => L.pcCode === 'PCMI4')); lpFitView(); const v = layoutData.vps.find(x => x.kind === 'doc'); docEdit(v); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const pg = document.querySelector('#doc-ed .de-page').getBoundingClientRect(), cr = canvas.getBoundingClientRect(), r = lpRect(v); R.surLaFeuille = Math.abs(pg.left - cr.left - r.x) < 3 && Math.abs(pg.width - r.w) < 3 && Math.abs(pg.height - r.h) < 3;
+        const ed = docEd.ed, sp = [...ed.querySelectorAll('span')].find(e => /\[/.test(e.textContent)); ed.focus(); sp.dispatchEvent(new MouseEvent('click', { bubbles: true })); document.execCommand('insertText', false, 'Gap'); ed.dispatchEvent(new Event('input'));
+        R.noir = (() => { const n = [...ed.querySelectorAll('*')].find(e => e.childNodes.length === 1 && e.textContent === 'Gap'); return !n || !/219,\s*39,\s*119|#db2777/i.test(n.getAttribute('style') || ''); })() && ed.textContent.includes('Gap');
+        canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: cr.left + 5, clientY: cr.top + 5 })); R.horsCadre = !document.getElementById('doc-ed') && v.html.includes('Gap');
+        R.rose = dosCheck().find(x => x.code === 'PCMI4').items.some(x => x.st === 'warn' && /rose/.test(x.t));
+        // un dossier fait avant : pièces sans code, blocs « À FOURNIR », sans cadres
+        const old = layouts.filter(L => /^PCMI[4678]$/.test(L.pcCode)); old.forEach(L => { delete L.pcCode; delete L.upg; L.vps = []; L.paperShapes = [{ type: 'text', x: 10, y: 10, content: 'À FOURNIR', lpNeed: 'X' }]; });
+        R.ajout = lpDossierHasIns() && old.every(L => L.pcCode && L.vps.length === 1 && !L.paperShapes.length) && old.map(L => L.vps[0].kind).join(',') === 'doc,img,img,img';
+        toggleLayout(false); return R; });
+    t.eq('notice écrite dans le cadre même de la feuille, exemples [en rose] remplacés (le texte tapé redevient noir), clic hors du cadre = enregistré, contrôle « textes en rose » ; dossier ancien remis à niveau (bouton « Ajouter au PC » compris)', nf,
+        { surLaFeuille: true, noir: true, horsCadre: true, rose: true, ajout: true });
     await ev(() => { lpResetAll(); cartoucheData.site = ''; saveCartoucheData(); });
 } };

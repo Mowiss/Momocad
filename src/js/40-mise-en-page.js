@@ -30,7 +30,7 @@
             if (lp3D.id) lp3DLeave(); lpIELeave(); sitLeave(); if (lpActiveId) lpLeaveVp(); lpEndCartEdit(true);
             const paper = lpSpace === 'paper'; if (paper) lpUseModel();
             lpHistById[layoutData.id] = lpPaperHist;
-            layoutIdx = i; layoutData = layouts[i]; lpPaperHist = lpHistById[layoutData.id] || { hist: [], step: -1 };
+            layoutIdx = i; layoutData = layouts[i]; lpPaperHist = lpHistById[layoutData.id] || { hist: [], step: -1 }; try { lpUpgrade(layoutData); } catch (e) {}
             lpSelId = null; lpDrag = null; lpVpStart = null; selectedShapes = [];
             if (paper) lpUsePaper(); if (layoutOn) { lpFit(); lpApplyPaperCam(); }
             lpTabsRender(); if (lpMenuShown()) lpMenuRender();
@@ -101,11 +101,20 @@
         function lpFullToggle(v) { const P = lpPage(); if (lpPinned(v)) { v.pin = false; if (v.pre) { Object.assign(v, v.pre); delete v.pre; } updateCommandMessageText('FENÊTRE libérée : elle se déplace et se redimensionne de nouveau.'); }
             else { v.pre = { x: v.x, y: v.y, w: v.w, h: v.h }; const cb = lpIsDoc(v) && layoutData.cartouche ? CART_H + 5 : 0; Object.assign(v, { x: P.m, y: P.m, w: P.W - 2 * P.m, h: P.H - 2 * P.m - cb, pin: true }); if (v.round) v.round = false; updateCommandMessageText('FENÊTRE en pleine page, fixée à la feuille (⛶ pour la libérer).'); }
             saveState(); draw(); }
+        /* pièce de dossier faite avec une version plus ancienne : son code (PCMI4…), plus de bloc « À FOURNIR », et les cadres d'aujourd'hui (notice, insertion, photos) s'ils manquent */
+        function lpUpgrade(L) { if (!L || L.upg === 2) return false; const m0 = /^(PCMI\d|DP\d)(-[a-z])?\b/.exec(L.pcCode || L.name || ''); if (!m0) return false; let ch = false;
+            if (!L.pcCode) { L.pcCode = m0[1] + (m0[2] || ''); ch = true; }
+            if ((L.paperShapes || []).some(x => x.lpNeed)) { L.paperShapes = L.paperShapes.filter(x => !x.lpNeed); ch = true; }
+            const k = LP_ADV_MAP[m0[1]], sz = PAPER_SIZES[L.paper] || PAPER_SIZES.A3, land = L.orient === 'landscape', W = land ? sz[1] : sz[0], H = land ? sz[0] : sz[1], m = +L.margin || 10; L.vps = L.vps || [];
+            if (k === 'PC4' && !/^DP/.test(m0[1]) && !L.vps.some(v => v.kind === 'doc') && !(L.paperShapes || []).some(x => x.type === 'text' && String(x.content || '').trim().length > 40)) { L.vps.push({ id: 'dc' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), kind: 'doc', x: m, y: m, w: W - 2 * m, h: H - 2 * m - (L.cartouche ? CART_H + 5 : 0), html: DOC_TEMPLATE, title: '', noFrame: true, pin: true }); ch = true; }
+            if (/^PC[678]$/.test(k || '') && !L.vps.some(v => v.kind === 'img' || v.v3 || (v.kind === 'sit' && v.photo))) { L.vps.push(lpPhotoFrame(W, H, m, m0[1])); ch = true; }
+            L.upg = 2; return ch; }
+        function lpUpgradeAll() { const n = (layouts || []).filter(lpUpgrade).length; if (n) mcToast('Dossier mis à jour : ' + n + ' pièce' + (n > 1 ? 's' : '') + ' reçoi' + (n > 1 ? 'vent' : 't') + ' les outils d\'aujourd\'hui (notice à écrire dans la feuille, cadres photo avec prise de vue, insertion).'); return n; }
         function lpPhotoFrame(W, H, m, code) { const k = LP_ADV_MAP[String(code).replace(/-[a-z]$/, '')];
             return { id: 'im' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), kind: 'img', x: m, y: m, w: W - 2 * m, h: H - 2 * m, src: '', title: '', noFrame: true, pin: true, ph: k === 'PC6' ? 'l\'image d\'insertion (rendu 3D ou photomontage)' : k === 'PC7' ? 'la photo de l\'environnement proche' : 'la photo de l\'environnement lointain' }; }
         // une image (rendu photo…) posée dans le dossier : sur la feuille d'insertion encore vide, sinon sur une nouvelle (PCMI6-b, -c…)
-        function lpDossierHasIns() { return layouts.some(L => /^(PCMI6|DP6)$/.test(L.pcCode || '')); }
-        function lpAddToDossier(src) { if (!src) return null; lpSync(); const L0 = layouts.find(L => /^(PCMI6|DP6)$/.test(L.pcCode || '')); if (!L0) { mcToast('Pas de dossier PC ou DP : menu des présentations › + Nouveau PC ou + Nouvelle DP.'); return null; }
+        function lpDossierHasIns() { (layouts || []).forEach(L => { try { lpUpgrade(L); } catch (e) {} }); return layouts.some(L => /^(PCMI6|DP6)$/.test(L.pcCode || '')); }   /* un dossier d'une version plus ancienne compte aussi */
+        function lpAddToDossier(src) { if (!src) return null; lpSync(); lpDossierHasIns(); const L0 = layouts.find(L => /^(PCMI6|DP6)$/.test(L.pcCode || '')); if (!L0) { mcToast('Pas de dossier PC ou DP : menu des présentations › + Nouveau PC ou + Nouvelle DP.'); return null; }
             const base = L0.pcCode, grp = layouts.filter(x => new RegExp('^' + base + '(-[a-z])?$').test(x.pcCode || ''));
             let L = grp.find(x => (x.vps || []).some(v => v.kind === 'img' && !v.src)) || grp.find(x => !(x.vps || []).some(v => v.kind === 'img' && v.src) && !(x.vps || []).length);
             if (!layoutOn) toggleLayout(true); if (!L) L = lpPieceMore(grp[grp.length - 1]); else lpSwitch(layouts.indexOf(L));
@@ -450,7 +459,7 @@
                 if (im && im.complete && im.naturalWidth) { const r = Math.max(rw / im.naturalWidth, rh / im.naturalHeight), w = im.naturalWidth * r, h = im.naturalHeight * r; tctx.drawImage(im, rx + (rw - w) / 2, ry + (rh - h) / 2, w, h); }
                 tctx.restore(); return; }
             if (lpIsSit(v)) { camera.x = keep.x; camera.y = keep.y; camera.zoom = keep.zoom; sitRender(tctx, v, k, rx, ry, rw, rh); return; }
-            if (lpIsDoc(v)) { camera.x = keep.x; camera.y = keep.y; camera.zoom = keep.zoom; const R = docRender(tctx, v, k, rx, ry, rw, rh);
+            if (lpIsDoc(v)) { camera.x = keep.x; camera.y = keep.y; camera.zoom = keep.zoom; if (docEd && docEd.v === v && tctx.canvas === canvas) return;   /* en cours d'écriture : la page d'écriture est posée dessus */ const R = docRender(tctx, v, k, rx, ry, rw, rh);
                 if (R.over && tctx.canvas === canvas) { tctx.save(); tctx.fillStyle = '#b91c1c'; tctx.font = 'bold 12px sans-serif'; tctx.textAlign = 'right'; tctx.textBaseline = 'bottom'; tctx.fillText('⚠ texte trop long : la fin dépasse du cadre', rx + rw - 6, ry + rh - 4); tctx.restore(); } return; }
             if (lpIsImg(v) && !v.src) { camera.x = keep.x; camera.y = keep.y; camera.zoom = keep.zoom; if (tctx.canvas !== canvas) return;   /* cadre photo vide : invite à l'écran, rien à l'impression */
                 tctx.save(); tctx.fillStyle = 'rgba(190,242,100,0.07)'; tctx.fillRect(rx, ry, rw, rh); tctx.setLineDash([10, 7]); tctx.strokeStyle = '#65a30d'; tctx.lineWidth = 2; tctx.strokeRect(rx + 6, ry + 6, rw - 12, rh - 12); tctx.setLineDash([]);

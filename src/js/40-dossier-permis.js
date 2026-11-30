@@ -34,7 +34,7 @@
                 ok(shown.map(s => secLab(s.cutDef)).join(', ')); if (F.length < 4) warn(F.length + ' façade' + (F.length > 1 ? 's' : '') + ' dessinée' + (F.length > 1 ? 's' : '') + ' (en général toutes : 4)');
                 const stale = shown.filter(s => secStale(s)); if (stale.length) warn(stale.length + ' façade(s) à rafraîchir (pastille orange)'); return out; }
             if (kind === 'notice') { const D = (L.vps || []).filter(v => v.kind === 'doc');
-                if (D.some(docTouched) || paperTxt.length) ok('texte de la notice'); else if (D.length) warn('notice : les rubriques sont posées, le texte reste à écrire (double-clic dans le cadre)'); else bad('notice à rédiger (texte sur la feuille)'); return out; }
+                if (D.some(v => docPinkLeft(v.html))) warn('notice : des textes [en rose] restent à remplacer'); else if (D.some(docTouched) || paperTxt.length) ok('texte de la notice'); else if (D.length) warn('notice : les rubriques sont posées, le texte reste à écrire (double-clic dans le cadre)'); else bad('notice à rédiger (texte sur la feuille)'); return out; }
             const im = (L.vps || []).some(v => (v.kind === 'img' && v.src) || v.v3 || (v.kind === 'sit' && v.photo));   /* un cadre photo encore vide ne compte pas */ im ? ok(kind === 'photo' ? 'photo posée' : 'image posée') : bad(kind === 'photo' ? 'pas de photo (double-clic dans le cadre pour l\'importer)' : 'pas d\'image ni de vue 3D');
             if (kind === 'photo') { (L.vps || []).some(v => v.eye && v.eye.on) ? ok('angle de prise de vue (mini-plan)') : warn('angle de prise de vue à montrer : bouton 👁 au-dessus de la photo (mini-plan)'); } return out; }
         // le dossier : ses pièces, trouvées ou manquantes, et leurs contrôles

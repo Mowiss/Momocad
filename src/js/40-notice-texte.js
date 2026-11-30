@@ -5,14 +5,21 @@
         const DOC_FAM = (k) => (DOC_FONTS.find(f => f[0] === k) || DOC_FONTS[0])[2];
         const DOC_SIZES = [8, 9, 10, 10.5, 11, 12, 14, 16, 18, 20, 24, 28];
         const DOC_BLOCK = { H1: { size: 16, b: true, after: 0.6, before: 0.4 }, H2: { size: 13, b: true, after: 0.45, before: 0.55 }, H3: { size: 11.5, b: true, after: 0.35, before: 0.45 }, P: { size: 10.5, after: 0.45 }, DIV: { size: 10.5, after: 0.45 }, LI: { size: 10.5, after: 0.2 } };
-        const DOC_TEMPLATE = '<h1 style="text-align:center">Notice descriptive du projet</h1>'
-            + '<h2>1. L\'état initial du terrain et de ses abords</h2><p>Décrivez le terrain tel qu\'il est aujourd\'hui : sa situation dans la commune, sa forme et sa surface, sa pente, la végétation existante, les constructions déjà présentes, les voies et réseaux qui le desservent, et ce qui l\'entoure (maisons voisines, paysage).</p>'
-            + '<h2>2. Le projet</h2><h3>a) L\'aménagement prévu pour le terrain</h3><p>Ce qui est modifié ou supprimé (arbres, murs, terrassements) et ce qui est conservé.</p>'
-            + '<h3>b) L\'implantation, l\'organisation, la composition et le volume des constructions</h3><p>Où se place la construction, comment elle s\'inscrit par rapport aux voisins et au paysage, sa hauteur, sa forme.</p>'
-            + '<h3>c) Le traitement des constructions, clôtures, végétations ou aménagements en limite de terrain</h3><p>Clôtures, portail, haies, murets.</p>'
-            + '<h3>d) Les matériaux et les couleurs des constructions</h3><ul><li>Façades : …</li><li>Toiture : …</li><li>Menuiseries : …</li></ul>'
-            + '<h3>e) Le traitement des espaces libres, notamment les plantations</h3><p>Jardin, plantations, surfaces perméables.</p>'
-            + '<h3>f) L\'organisation et l\'aménagement des accès au terrain, aux constructions et aux aires de stationnement</h3><p>Accès depuis la voie, stationnement des véhicules.</p>';
+        // modèle de notice : la structure attendue, avec des exemples [EN ROSE] à remplacer (le rose disparaît dès qu'on écrit à la place)
+        const DOC_PINK = '#db2777', dk = (t) => '<span style="color:' + DOC_PINK + '">[' + t + ']</span>';
+        const DOC_TEMPLATE = '<h1 style="text-align:center">Notice décrivant le terrain et le projet</h1>'
+            + '<p><b>Projet :</b> ' + dk('construction d\'une maison individuelle / de deux garages accolés…') + '<br><b>Adresse :</b> ' + dk('n°, rue, code postal, commune') + '<br><b>Parcelle(s) :</b> ' + dk('section et numéro, ex. AB 123') + ' — <b>Surface du terrain :</b> ' + dk('xxx') + ' m²<br><b>Demandeur :</b> ' + dk('nom, prénom') + '</p>'
+            + '<h2>1. L\'état initial du terrain et de ses abords</h2>'
+            + '<p>Le terrain, d\'une surface de ' + dk('xxx') + ' m², est situé ' + dk('en entrée de village / dans un lotissement / en zone pavillonnaire') + '. Il présente une pente ' + dk('faible / moyenne / forte') + ' orientée vers le ' + dk('sud') + '. Il est aujourd\'hui ' + dk('nu / occupé par une maison et un abri de jardin') + '.</p>'
+            + '<p>La végétation existante se compose de ' + dk('une haie de thuyas en limite nord, deux noyers…') + '. Les constructions voisines sont ' + dk('des maisons individuelles en R+1, enduit clair, toitures en tuiles') + '. Le terrain est desservi par ' + dk('la rue / le chemin communal…') + ' et raccordé aux réseaux ' + dk('eau, électricité, assainissement collectif / individuel') + '.</p>'
+            + '<h2>2. Le projet</h2>'
+            + '<h3>a) L\'aménagement prévu pour le terrain</h3><p>Le projet consiste en ' + dk('la construction de…') + '. Les terrassements sont limités à ' + dk('l\'emprise de la construction et de l\'accès') + ' ; ' + dk('les arbres existants sont conservés / la haie est remplacée…') + '.</p>'
+            + '<h3>b) L\'implantation, l\'organisation, la composition et le volume des constructions</h3><p>La construction est implantée ' + dk('à x m de la voie et à x m de la limite séparative est') + ', ' + dk('dans le prolongement de l\'existant / en retrait de la rue') + '. D\'une emprise au sol de ' + dk('xx') + ' m², elle s\'élève à ' + dk('x,xx') + ' m au faîtage, en ' + dk('rez-de-chaussée / R+1') + ', avec une toiture ' + dk('à deux pans / terrasse') + '.</p>'
+            + '<h3>c) Le traitement des constructions, clôtures, végétations ou aménagements situés en limite de terrain</h3><p>' + dk('Clôture en grillage rigide vert de 1,50 m doublée d\'une haie d\'essences locales ; portail coulissant…') + '</p>'
+            + '<h3>d) Les matériaux et les couleurs des constructions</h3><ul><li>Façades : ' + dk('enduit gratté fin, teinte… (référence du nuancier)') + '</li><li>Toiture : ' + dk('tuiles… / bac acier… teinte…') + '</li><li>Menuiseries : ' + dk('aluminium gris anthracite RAL 7016') + '</li><li>Portes de garage : ' + dk('sectionnelles, teinte…') + '</li></ul>'
+            + '<h3>e) Le traitement des espaces libres, notamment les plantations</h3><p>' + dk('Les espaces libres sont engazonnés ; x arbres d\'essences locales sont plantés ; les surfaces de circulation sont en gravier / enrobé…') + '</p>'
+            + '<h3>f) L\'organisation et l\'aménagement des accès au terrain, aux constructions et aux aires de stationnement</h3><p>L\'accès se fait depuis ' + dk('la rue…') + ' par ' + dk('l\'accès existant / un nouvel accès de x m de large') + '. ' + dk('x') + ' places de stationnement sont prévues ' + dk('devant les garages / sur la parcelle') + '.</p>';
+        const docPinkLeft = (html) => /\[[^\]]{1,200}\]/.test(docText(html)) && /219,\s*39,\s*119|#db2777/i.test(html || '');
         const docText = (html) => { try { return (new DOMParser().parseFromString('<body>' + (html || '') + '</body>', 'text/html').body.textContent || '').replace(/\s+/g, ' ').trim(); } catch (e) { return ''; } };
         const docTouched = (v) => { const t = docText(v.html), t0 = docText(DOC_TEMPLATE); return t.length > 40 && t !== t0; };
         // nettoyage : seulement les balises et les styles du traitement de texte (rien d'actif, rien d'importé en trop d'un copier-coller)
@@ -67,16 +74,15 @@
         // ---- l'éditeur : la page à sa taille, barre d'outils, valider / annuler ----
         let docEd = null;
         function docEdit(v) { if (!v) return; docClose(); const ov = document.createElement('div'); ov.id = 'doc-ed'; const pxmm = 96 / 25.4;
-            ov.innerHTML = `<style>#doc-ed{position:fixed;inset:0;z-index:9000;background:rgba(10,14,22,.82);display:flex;flex-direction:column;align-items:center;font-family:system-ui,sans-serif}
-                #doc-ed .de-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;padding:10px 14px;background:#111827;border-bottom:1px solid #374151;width:100%;box-sizing:border-box}
+            ov.innerHTML = `<style>#doc-ed{position:absolute;inset:0;z-index:45;pointer-events:none;font-family:system-ui,sans-serif;overflow:hidden}#doc-ed>*{pointer-events:auto}
+                #doc-ed .de-bar{position:absolute;top:8px;left:50%;transform:translateX(-50%);max-width:96%;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;padding:8px 12px;background:#111827f2;border:1px solid #374151;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.45);box-sizing:border-box}
                 #doc-ed .de-b{min-width:34px;height:34px;padding:0 9px;border-radius:8px;border:2px solid #4b5563;background:#1f2937;color:#e5e7eb;font-size:14px;cursor:pointer}
                 #doc-ed .de-b.on{background:#bef264;color:#1a2e05;border-color:#1a2e05;outline:2px solid #bef264}
                 #doc-ed select.de-b{padding:0 6px}#doc-ed .de-sep{width:1px;height:26px;background:#374151;margin:0 3px}
-                #doc-ed .de-scroll{flex:1;overflow:auto;width:100%;display:flex;justify-content:center;padding:20px 0}
-                #doc-ed .de-page{background:#fff;color:#111;box-shadow:0 8px 40px rgba(0,0,0,.5);flex:none}
+                #doc-ed .de-page{position:absolute;left:0;top:0;transform-origin:0 0;background:#fff;color:#111;outline:3px solid #bef264;box-shadow:0 0 0 6px #1a2e0566}
                 #doc-ed .de-ed{outline:none;width:100%;height:100%;box-sizing:border-box;padding:${4 * pxmm}px;font-family:Helvetica,Arial,sans-serif;font-size:10.5pt;line-height:1.28;overflow:hidden}
                 #doc-ed .de-ed h1,#doc-ed .de-ed h2,#doc-ed .de-ed h3{font-weight:bold}#doc-ed .de-ed b,#doc-ed .de-ed strong{font-weight:bold}#doc-ed .de-ed ul{list-style:disc}#doc-ed .de-ed ol{list-style:decimal}#doc-ed .de-ed ul ul{list-style:circle}#doc-ed .de-ed h1{font-size:16pt;margin:.4em 0 .6em}#doc-ed .de-ed h2{font-size:13pt;margin:.55em 0 .45em}#doc-ed .de-ed h3{font-size:11.5pt;margin:.45em 0 .35em}#doc-ed .de-ed p{margin:0 0 .45em}#doc-ed .de-ed ul,#doc-ed .de-ed ol{margin:0 0 .45em;padding-left:${6 * pxmm}px}#doc-ed .de-ed li{margin:0 0 .2em}
-                #doc-ed .de-foot{display:flex;gap:10px;align-items:center;padding:10px 14px;background:#111827;border-top:1px solid #374151;width:100%;box-sizing:border-box;justify-content:flex-end;color:#9ca3af;font-size:12.5px}
+                #doc-ed .de-foot{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:center;padding:8px 12px;background:#111827f2;border:1px solid #374151;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.45);color:#9ca3af;font-size:12.5px;white-space:nowrap}
                 #doc-ed .de-ok{background:#2563eb;color:#fff;border:0;border-radius:8px;padding:8px 18px;font-weight:600;cursor:pointer}#doc-ed .de-no{background:#4b5563;color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}
                 #doc-ed .de-over{color:#fca5a5;font-weight:600;margin-right:auto}</style>
                 <div class="de-bar">
@@ -93,19 +99,23 @@
                   <span class="de-sep"></span>
                   <button class="de-b" data-c="undo" title="Annuler (Ctrl+Z)">↶</button><button class="de-b" data-c="redo" title="Rétablir (Ctrl+Y)">↷</button><button class="de-b" data-c="removeFormat" title="Effacer la mise en forme">⌫ forme</button>
                 </div>
-                <div class="de-scroll"><div class="de-page" style="width:${v.w * pxmm}px;height:${v.h * pxmm}px"><div class="de-ed" contenteditable="true" spellcheck="true" lang="fr"></div></div></div>
-                <div class="de-foot"><span class="de-over" hidden>⚠ Le texte dépasse le cadre : la fin ne sera pas imprimée. Raccourcis-le, ou baisse la taille.</span><span>La page est à sa taille réelle ; ce qui est écrit ici est imprimé tel quel.</span><button class="de-no">Annuler</button><button class="de-ok">Valider</button></div>`;
-            document.body.appendChild(ov); const ed = ov.querySelector('.de-ed'), page = ov.querySelector('.de-page'); ed.innerHTML = v.html || DOC_TEMPLATE;
-            const fit = () => { const sc = ov.querySelector('.de-scroll'), z = Math.min(1, (sc.clientWidth - 40) / (v.w * pxmm)); page.style.zoom = z > 0 ? z : 1; }; fit(); window.addEventListener('resize', fit);
+                <div class="de-page" style="width:${v.w * pxmm}px;height:${v.h * pxmm}px"><div class="de-ed" contenteditable="true" spellcheck="true" lang="fr"></div></div>
+                <div class="de-foot"><span class="de-over" hidden>⚠ Le texte dépasse le cadre : la fin ne sera pas imprimée. Raccourcis-le, ou baisse la taille.</span><span>Tu écris dans le cadre de la feuille ; un clic en dehors enregistre. Les textes <b style="color:#f472b6">[en rose]</b> sont à remplacer.</span><button class="de-no">Annuler</button><button class="de-ok">Valider</button></div>`;
+            (document.getElementById('canvas-container') || document.body).appendChild(ov); const ed = ov.querySelector('.de-ed'), page = ov.querySelector('.de-page'); ed.innerHTML = v.html || DOC_TEMPLATE;
+            /* la page d'écriture est posée pile sur le cadre de la feuille, à son échelle ; elle suit le zoom et le déplacement de la vue */
+            const fit = () => { if (!docEd) return; const r = lpRect(v); page.style.left = r.x + 'px'; page.style.top = r.y + 'px'; page.style.transform = 'scale(' + (r.w / (v.w * pxmm)) + ')'; docEd.raf = requestAnimationFrame(fit); };
+            const out = (e) => { if (docEd && e.target === canvas) { e.stopPropagation(); e.preventDefault(); docSave(); } }; canvas.addEventListener('mousedown', out, true);
             try { document.execCommand('styleWithCSS', false, true); document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) {}
-            docEd = { v, ov, ed, fit, html0: v.html };
-            ov.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); docClose(); } }); ov.addEventListener('keyup', (e) => { e.stopPropagation(); docState(); });
+            docEd = { v, ov, ed, fit, out, html0: v.html, raf: 0, momo: false }; try { const mr = document.getElementById('mt-root'); if (mr && mr.classList.contains('open') && window.MomoTuto && MomoTuto.setVisible) { MomoTuto.setVisible(false); docEd.momo = true; } } catch (e) {}   /* Momo se range le temps d'écrire */ fit(); draw();
+            ov.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); docSave(); } }); ov.addEventListener('keyup', (e) => { e.stopPropagation(); docState(); });
             ov.addEventListener('mousedown', (e) => { if (e.target.closest('button.de-b')) e.preventDefault(); });   // garder la sélection du texte
             ov.addEventListener('click', (e) => { const b = e.target.closest('button.de-b'); if (!b) return; ed.focus(); document.execCommand(b.dataset.c, false, null); docState(); });
             ov.querySelectorAll('select.de-b').forEach(s => s.addEventListener('change', () => { ed.focus(); const c = s.dataset.c, val = s.value;
                 if (c === 'block') document.execCommand('formatBlock', false, val); else if (c === 'font') document.execCommand('fontName', false, DOC_FAM(val)); else if (c === 'size' && val) docSize(+val); docState(); }));
             ov.querySelector('input[data-c=color]').addEventListener('input', (e) => { ed.focus(); document.execCommand('foreColor', false, e.target.value); });
-            ed.addEventListener('input', () => docState()); document.addEventListener('selectionchange', docState);
+            const pinks = () => [...ed.querySelectorAll('span')].filter(e => /219,\s*39,\s*119|#db2777/i.test(e.getAttribute('style') || ''));
+            ed.addEventListener('input', () => { pinks().forEach(e => { if (!/^\s*\[[^\]]*\]\s*$/.test(e.textContent)) { e.style.color = ''; if (!e.getAttribute('style') || !e.getAttribute('style').trim()) { while (e.firstChild) e.parentNode.insertBefore(e.firstChild, e); e.remove(); } } }); docState(); });   /* écrit à la place d'un exemple rose : le texte redevient noir */
+            ed.addEventListener('click', (e) => { const sp = e.target.closest && e.target.closest('span'); if (sp && pinks().includes(sp) && /^\s*\[/.test(sp.textContent)) { const r = document.createRange(); r.selectNodeContents(sp); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); } });   /* un clic sur un exemple rose le sélectionne en entier : on tape, il est remplacé */ document.addEventListener('selectionchange', docState);
             ed.addEventListener('paste', (e) => { const h = e.clipboardData && e.clipboardData.getData('text/html'), t = e.clipboardData && e.clipboardData.getData('text/plain'); if (!h && !t) return; e.preventDefault(); document.execCommand('insertHTML', false, h ? docClean(h) : t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n/g, '<br>')); });
             ov.querySelector('.de-ok').addEventListener('click', () => docSave()); ov.querySelector('.de-no').addEventListener('click', () => docClose());
             ed.focus(); docState(); }
@@ -116,4 +126,4 @@
             try { const bl = String(document.queryCommandValue('formatBlock') || 'p').toLowerCase().replace(/[<>]/g, ''); const s = ov.querySelector('select[data-c=block]'); if (s && ['p', 'h1', 'h2', 'h3'].includes(bl)) s.value = bl; } catch (e) {}
             const ed = docEd.ed, ovf = ed.scrollHeight > ed.clientHeight + 2; ov.querySelector('.de-over').hidden = !ovf; }
         function docSave() { if (!docEd) return; const { v, ed } = docEd; v.html = docClean(ed.innerHTML); docClose(); saveState(); draw(); updateCommandMessageText('NOTICE : texte enregistré sur la feuille (double-clic dans le cadre pour le reprendre).'); }
-        function docClose() { if (!docEd) return; document.removeEventListener('selectionchange', docState); window.removeEventListener('resize', docEd.fit); docEd.ov.remove(); docEd = null; }
+        function docClose() { if (!docEd) return; document.removeEventListener('selectionchange', docState); cancelAnimationFrame(docEd.raf); canvas.removeEventListener('mousedown', docEd.out, true); if (docEd.momo) { try { MomoTuto.setVisible(true); } catch (e) {} } docEd.ov.remove(); docEd = null; draw(); }
