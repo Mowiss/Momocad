@@ -3,6 +3,8 @@
         // 1) ce que chaque carreau reçoit directement par les baies (ciel, sol et obstacles du dehors, soleil) — les rayons sortants suivent la maquette 3D (tableaux, menuiseries, débords, voisins, relief) ;
         // 2) les rebonds : chaque carreau renvoie 80 % de ce qu'il reçoit vers les autres (radiosité, résolue d'un coup) ;
         // 3) au plan de travail (85 cm) : facteur de lumière du jour (ciel couvert normalisé) et autonomie en lumière naturelle (part des heures de jour à 300 lux ou plus).
+        // ce qui laisse entrer le jour : fenêtres (ouvrantes ou châssis fixes), baies libres, portes vitrées
+        const lumOpLights = (o) => !o.kind || o.kind === 'fen' || o.kind === 'baie' || (o.kind === 'porte' && !!o.vit);
         const LUM = { tau: 0.7, rho: 0.8, rhoWin: 0.08, rhoExt: 0.2, clair: 0.6, lux: 300, NB: 20 };
         // point dans une zone (anneaux en [x, y], trous compris)
         function lumPip(x, y, R) { let c = false; for (const L of R) for (let i = 0, j = L.length - 1; i < L.length; j = i++) { const a = L[i], b = L[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
@@ -88,7 +90,7 @@
         async function lumRooms(SC, rooms, P3, suns, prog) { const out = []; let t0 = performance.now();
             for (let i = 0; i < rooms.length; i++) { const Rm = rooms[i], L = (Rm.bld.lvls || []).find(x => x.id === Rm.lvl), Ws = shapes.filter(x => x.type === 'hatch' && x.wallMat && (x.lvl || 'rdc') === Rm.lvl);
                 const Hh = (L && L.h) || (Ws.length ? Math.max(...Ws.map(x => x.wz ? x.wz.t - x.wz.b : 0)) : 0) || 2500;
-                const ops = []; Ws.forEach(x => (x.openings || []).forEach(o => { if (o.kind !== 'fen' && o.kind !== 'baie' && o.kind) return; const a = P3(o.a.x, o.a.y, 0), b = P3(o.b.x, o.b.y, 0); ops.push({ a: [a[0], a[1]], b: [b[0], b[1]], sill: (o.sill || 0) / 1000, h: (o.h || 1250) / 1000, tau: o.kind === 'baie' ? 1 : LUM.tau }); }));
+                const ops = []; Ws.forEach(x => (x.openings || []).forEach(o => { if (!lumOpLights(o)) return; const a = P3(o.a.x, o.a.y, 0), b = P3(o.b.x, o.b.y, 0); ops.push({ a: [a[0], a[1]], b: [b[0], b[1]], sill: (o.sill || 0) / 1000, h: (o.h || 1250) / 1000, tau: o.kind === 'baie' ? 1 : LUM.tau }); }));
                 const B = lumBox(Rm, Hh / 1000, P3, ops), tick = async (f) => { if (performance.now() - t0 > 100) { t0 = performance.now(); if (prog && prog((i + f) / rooms.length) === false) throw new Error('calcul interrompu'); await new Promise(r => setTimeout(r, 0)); } };
                 out.push(await lumRoomStudy(SC, B, suns, tick)); }
             return out; }

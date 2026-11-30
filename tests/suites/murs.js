@@ -95,4 +95,15 @@ module.exports = { name: 'murs', run: async (H, t) => {
         const avg = (L) => L.reduce((a, b) => a + b, 0) / L.length, dTop = avg(top) - avg(bot), want = -2.6 * Math.tan(10 * Math.PI / 180);
         close3D(); return { cotes: cotes.length, poign, glisse, tous, plan: fl > 0 && c.t === '10°', haut: Math.abs(dTop - want) < 0.02, fenetre: fen.length > 0 && Math.abs(avg(fen) - avg(bot) - (-2.0 * Math.tan(10 * Math.PI / 180))) < 0.12 }; })()`));
     t.eq('mur penché : réglé au dessin (poignée) ou en degrés, toutes les couches penchent ensemble (haut décalé de 2,6 m × tan 10°), la fenêtre penche avec le mur, flèche « 10° » au plan', tl, { cotes: 2, poign: true, glisse: true, tous: true, plan: true, haut: true, fenetre: true });
+    // 8) châssis fixe sans montant et porte vitrée : choisis dans la fenêtre de l'ouverture, une seule glace pour le châssis, une glace dans le vantail de la porte (qui tourne avec lui), porte vitrée = lumière du jour
+    const cv = await ev(new Function(`return (async () => { ${mk}
+        const O = (x0, x1, kind, sill, h) => ({ a: pt(x0, 0), b: pt(x1, 0), kind, sill, h, pts: openingPts(host, pt(x0, 0), pt(x1, 0)), layerId: host.layerId, hinge: 'a', side: 1 });
+        host.openings = [O(1, 3, 'fen', 900, 1200), O(5, 6, 'porte', 0, 2150)]; invalidateCache(); saveState(); const R = {};
+        const pick = (o, name, val) => { openingDialog(host, o, false); const vis = (id) => getComputedStyle(document.getElementById(id)).display !== 'none'; const r = [vis('op-var-fen'), vis('op-var-porte')]; document.querySelector('input[name=' + name + '][value="' + val + '"]').click(); [...document.querySelectorAll('#tm-actions button')].find(b => b.textContent === 'Valider').click(); return r; };
+        R.choixFen = pick(host.openings[0], 'op-vf', '1').join(); R.choixPorte = pick(host.openings[1], 'op-vp', '1').join(); R.marques = [!!host.openings[0].fixe, !!host.openings[1].vit].join();
+        draw(); await loadThree(); await open3D(); await new Promise(r => setTimeout(r, 400)); let gF = 0, slide = 0, gP = 0, leafGlass = false;
+        V3.root.traverse(m => { const o = m.userData && m.userData.opening, gl = m.isMesh && m.material && m.material.transparent; if (o === host.openings[0]) { if (gl) gF++; } if (o === host.openings[1] && gl) { gP++; if (m.userData.leaf && m.parent && m.parent.userData.door) leafGlass = true; } if (m.userData && m.userData.door && m.userData.door.slide && m.userData.door.op === host.openings[0]) slide++; });
+        close3D(); R.fixe = gF === 1 && slide === 0; R.porte = gP === 1 && leafGlass;
+        R.lumiere = lumOpLights(host.openings[0]) && lumOpLights(host.openings[1]) && !lumOpLights({ kind: 'porte' }) && !lumOpLights({ kind: 'garage' }); return R; })()`));
+    t.eq('châssis fixe sans montant (une glace, pas de vantail) et porte vitrée (glace dans le vantail, elle fait entrer le jour) : choisis dans la fenêtre de l\'ouverture', cv, { choixFen: 'true,false', choixPorte: 'false,true', marques: 'true,true', fixe: true, porte: true, lumiere: true });
 } };
