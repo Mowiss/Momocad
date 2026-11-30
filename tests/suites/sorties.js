@@ -71,7 +71,7 @@ module.exports = { name: 'sorties', timeout: 240, run: async (H, t) => {
         const c2 = document.createElement('canvas'); c2.width = 300; c2.height = 300; const tc = c2.getContext('2d'); v.iz = 5; lpRenderVp(tc, v, 1, 100, 100, 100, 100); const px2 = (x, y) => tc.getImageData(x, y, 1, 1).data[0]; r.clip = { inside: px2(150, 150) > 200, outside: px2(50, 150) === 0 && px2(250, 150) === 0 };
         layoutData.vps.splice(layoutData.vps.indexOf(v), 1); draw(); return r; });
     t.eq('présentation : image redimensionnée et placée dans sa fenêtre (bouton ⤢, double-clic, glisser, molette), recadrée par le cadre', imv,
-        { btn: 'name,lock,frame,img', btnPlan: false, fit: [0, 25, 100, 50], cover: [-50, 0, 200, 100], z2: [-50, 0, 200, 100], fixed: true, edit: true, dx: 10, zoomed: true, moved: true, left: true, clip: { inside: true, outside: true } });
+        { btn: 'name,lock,frame,img,eye,full', btnPlan: false, fit: [0, 25, 100, 50], cover: [-50, 0, 200, 100], z2: [-50, 0, 200, 100], fixed: true, edit: true, dx: 10, zoomed: true, moved: true, left: true, clip: { inside: true, outside: true } });
     // plan de situation : carte du lieu dans une fenêtre, doigt posé au clic, boussole et échelle graphique déplaçables, molette = échelle normalisée, carte déplacée au glisser
     const sit = await ev(async () => { const e = { preventDefault() {} }, r = {}, n0 = layoutData.vps.length; setMode('lpsit'); const s = (mx, my) => ({ x: lpCam.x + mx * lpCam.k, y: lpCam.y + my * lpCam.k });
         let a = s(30, 30), b = s(160, 130); lpMouseDown(e, a.x, a.y); lpMouseDown(e, b.x, b.y); const v = layoutData.vps.find(x => x.kind === 'sit'); r.made = !!v && layoutData.vps.length === n0 + 1 && mode === 'select-box';
@@ -88,7 +88,7 @@ module.exports = { name: 'sorties', timeout: 240, run: async (H, t) => {
         r.cart = !layoutData.vps.filter(x => !lpFlat(x) && !x.v3).includes(v); await sitReadyAll(1500); r.ready = true;
         layoutData.vps.splice(layoutData.vps.indexOf(v), 1); draw(); return r; });
     t.eq('présentation : plan de situation (photo avec parcelles et routes, carte du lieu, doigt au clic, carte glissée, boussole déplaçable, échelle graphique, molette = échelle normalisée)', sit,
-        { made: true, def: true, layers: true, btn: 'name,lock,frame,sit', bar: 500, z: 14, round: true, edit: true, pin: true, pan: true, cmp: true, out: 50000, in: 25000, left: true, draw: null, ink: true, cart: true, ready: true });
+        { made: true, def: true, layers: true, btn: 'name,lock,frame,sit,eye,full', bar: 500, z: 14, round: true, edit: true, pin: true, pan: true, cmp: true, out: 50000, in: 25000, left: true, draw: null, ink: true, cart: true, ready: true });
     // fenêtre en vue 3D, pilotée : la vraie vue 3D (bandeau d'affichage, mêmes gestes : glisser = tourner, clic droit = déplacer, molette = zoom) posée dans le cadre ; Échap la fige
     const v3a = await ev(async () => { const v = layoutData.vps[layoutData.vps.length - 1]; await lp3DSnap(v); await lp3DEnter(v); const r = lpRect(v), c = canvas.getBoundingClientRect(), el = document.getElementById('view3d'), b = el.getBoundingClientRect(), band = document.getElementById('v3-band');
         return { ok: !!(v.v3 && v.v3.img), active: lp3D.id === v.id, live: el.style.display === 'block' && el.classList.contains('v3-lp'), fit: Math.abs(b.left - c.left - r.x) < 2 && Math.abs(b.width - r.w) < 2 && Math.abs(b.height - r.h) < 2, band: !band.classList.contains('v3-up') && band.parentElement === document.body, az: V3.az, dist: V3.dist, tx: V3.target.x, cx: c.left + r.x + r.w / 2, cy: c.top + r.y + r.h / 2 + 30 }; });
@@ -280,5 +280,20 @@ module.exports = { name: 'sorties', timeout: 240, run: async (H, t) => {
         R.ordre = layouts.indexOf(G[2]) < layouts.findIndex(L => L.pcCode === 'PCMI7'); R.bouton = typeof lpDossierHasIns === 'function' && lpDossierHasIns();
         toggleLayout(false); return R; });
     t.eq('insertion PCMI6 : image pleine page fixée, Momo propose PCMI6-b, « Ajouter au PC » depuis le rendu remplit la feuille vide puis en ajoute une à chaque image', ins, { cadre: true, momo: true, un: true, feuilles: 'PCMI6:1,PCMI6-b:1,PCMI6-c:1', ordre: true, bouton: true });
+    // PCMI7/8 : photo importée ou vue aérienne / plan OSM, mini-plan de prise de vue (œil) posé tout seul et réglable à la souris ; outils à la main dans la palette (texte mis en forme, 👁, ⛶ pleine page)
+    const pdv = await ev(async () => { lpResetAll(); if (!layoutOn) toggleLayout(true); lpAddSet('pc'); await new Promise(r => setTimeout(r, 200)); const R = {}; lpSwitch(0); const S = layoutData.vps[0]; S.sit.lat = 44.56; S.sit.lon = 6.08; S.sit.parcels = [];
+        lpSwitch(layouts.findIndex(L => L.pcCode === 'PCMI7')); let v = layoutData.vps[0]; lpFitView(); const r = lpRect(v); lpDblClick(r.x + r.w / 2, r.y + r.h / 2);
+        R.choix = [...document.querySelectorAll('.mf-btn')].filter(b => /Importer une photo|Vue aérienne|Plan OpenStreetMap/.test(b.textContent)).length; closeTopoModal();
+        const c = document.createElement('canvas'); c.width = 40; c.height = 30; v.src = c.toDataURL('image/jpeg'); eyeAfterImport(v); R.auto = !!v.eye && v.eye.on && v.eye.a === 0 && v.eye.lat < 44.56 && dosCheck().find(x => x.code === 'PCMI7').items.some(x => x.st === 'ok' && /prise de vue/.test(x.t));
+        const R2 = lpRect(v), er = eyeRect(v, R2.x, R2.y, R2.w, R2.h, lpCam.k), x0 = er.x + er.w * 0.3, y0 = er.y + er.h * 0.7; lpMouseDown({ preventDefault() {}, button: 0, clientX: x0, clientY: y0 }, x0, y0); R.drag = !!lpDrag && lpDrag.kind === 'eye'; lpMouseMoveDrag(x0 + 40, y0); lpDrag = null; R.angle = Math.round(v.eye.a) === 90 && v.eye.man === true && v.x === 10;
+        const cv = document.createElement('canvas'); cv.width = 800; cv.height = 560; const g = cv.getContext('2d'); const D0 = () => { g.fillStyle = '#fff'; g.fillRect(0, 0, 800, 560); eyeRender(g, v, 2, 0, 0, 780, 540); const d = g.getImageData(560, 0, 240, 200).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 60) n++; return n; }; R.dessin = D0() > 80;
+        lpSwitch(layouts.findIndex(L => L.pcCode === 'PCMI8')); v = layoutData.vps[0]; eyeMapView(v.id, 'osm'); R.osm = v.kind === 'sit' && v.photo && v.sit.base === 'osm' && v.pin && v.eye.on && v.eye.S === 5000 && dosCheck().find(x => x.code === 'PCMI8').st === 'ok';
+        R.palette = !!document.getElementById('btn-lpdoc'); setMode('lpdoc'); const a = lpToMm(0, 0), P = lpPage(); lpMouseDown({ preventDefault() {}, button: 0 }, lpCam.x + 30 * lpCam.k, lpCam.y + 30 * lpCam.k); lpMouseDown({ preventDefault() {}, button: 0 }, lpCam.x + 150 * lpCam.k, lpCam.y + 120 * lpCam.k);
+        const d = layoutData.vps.find(x => x.kind === 'doc'); R.texte = !!d && Math.round(d.w) === 120 && !!document.getElementById('doc-ed'); docClose();
+        const ids = lpBtnRects(d).map(b => b.id).join(','); lpFullToggle(d); R.plein = ids === 'doc,frame,full' && d.x === P.m && d.pin === true && lpPinned(d); lpFullToggle(d); R.libre = Math.round(d.w) === 120 && !lpPinned(d);
+        R.oeil = lpBtnRects({ kind: 'img', x: 10, y: 10, w: 100, h: 80 }).some(b => b.id === 'eye');
+        toggleLayout(false); return R; });
+    t.eq('PCMI7/8 : choix photo / vue aérienne / plan OSM, mini-plan de prise de vue posé tout seul (œil au sud, regard au nord), réglé à la souris, dessiné ; outils manuels : texte mis en forme, 👁, ⛶ pleine page', pdv,
+        { choix: 3, auto: true, drag: true, angle: true, dessin: true, osm: true, palette: true, texte: true, plein: true, libre: true, oeil: true });
     await ev(() => { lpResetAll(); cartoucheData.site = ''; saveCartoucheData(); });
 } };

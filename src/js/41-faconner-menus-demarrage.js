@@ -556,7 +556,7 @@
             if (layoutOn && lp3D.drag) { lp3DUp(); return; }
             if (layoutOn && lpIE.drag) { lpIEUp(); return; }
             if (layoutOn && lpSE.drag) { const r = canvas.getBoundingClientRect(); sitUp(e.clientX - r.left, e.clientY - r.top); return; }
-            if (layoutOn && lpDrag) { lpDrag = null; draw(); return; }
+            if (layoutOn && lpDrag) { const ek = lpDrag.kind === 'eye'; lpDrag = null; if (ek) { saveState(); updateCommandMessageText('PRISE DE VUE : réglée (pressez ailleurs dans le mini-plan pour la reprendre).'); } draw(); return; }
             if (mode === 'pen' && e.button === 0) penUp();
             if (gripDrag && e.button === 0) { const moved = Math.hypot(currentX - gripDrag.x0, currentY - gripDrag.y0) * camera.zoom > 3; if (moved) endGrip(false); return; }
             if (e.button === 1) { midUpT = !midMoved && performance.now() - midClickT < 300 ? performance.now() : 0; isPanning = false; if (NAV.snap) draw(); canvas.style.cursor = mode === 'select-box' ? 'default' : 'crosshair'; }
@@ -737,7 +737,7 @@
             }
             if (gripDrag && e.key === 'Escape') { e.preventDefault(); endGrip(true); return; }
             if (layoutOn) {
-                if (e.key === 'Escape' && (mode === 'lpvp' || mode === 'lpvpc' || mode === 'lpimg' || mode === 'lpsit')) { e.preventDefault(); lpVpStart = null; setMode('select-box'); draw(); return; }
+                if (e.key === 'Escape' && (mode === 'lpvp' || mode === 'lpvpc' || mode === 'lpimg' || mode === 'lpsit' || mode === 'lpdoc')) { e.preventDefault(); lpVpStart = null; setMode('select-box'); draw(); return; }
                 if (e.key === 'Escape' && layoutOn && lp3D.id) { e.preventDefault(); lp3DLeave(); return; }
                 if (e.key === 'Escape' && lpIE.id) { e.preventDefault(); lpIELeave(); return; }
                 if (e.key === 'Escape' && lpSE.id) { e.preventDefault(); sitLeave(); return; }
@@ -899,7 +899,7 @@
         });
 
         // Règle générale : Espace valide et garde l'outil ; Entrée valide et revient en mode Sélection, sans rien de sélectionné.
-        const ENTER_KEEP = new Set(['select-box', 'preview', 'print', 'text', 'array', 'divide', 'lpvp', 'lpvpc', 'lpimg', 'lpsit', 'calibrate', 'blkbase', 'cubpick', 'sweeppick']);
+        const ENTER_KEEP = new Set(['select-box', 'preview', 'print', 'text', 'array', 'divide', 'lpvp', 'lpvpc', 'lpimg', 'lpsit', 'lpdoc', 'calibrate', 'blkbase', 'cubpick', 'sweeppick']);
         document.addEventListener('keydown', (e) => {
             if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.altKey) return;
             const ae = document.activeElement; if (ae && (/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(ae.tagName) || ae.isContentEditable)) return;

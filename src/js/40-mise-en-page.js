@@ -91,11 +91,16 @@
             /* coupes et façades : tout sur une feuille, ou une feuille de plus (PCMI3-b, -c…) */
             if (LP_ADV_MAP[m[1]] === 'PC6' && L) { const nx = lpPieceNext(m[1]); R.ask = { q: 'Une seule image par feuille, en pleine page. Tu en as une autre (autre point de vue) ? On fait un <b>' + nx + '</b>. Astuce : à la fin d\'un rendu photo, « Ajouter au dossier » la pose toute seule.', acts: [{ label: '🖼 Une seule image', fn: () => true }, { label: '➕ Faire le ' + nx, fn: () => { lpPieceMore(L); return true; } }] }; }
             const kind = { PC3: 'coupes', PC5: 'façades' }[LP_ADV_MAP[m[1]]]; if (kind && L) { const nx = lpPieceNext(m[1]); R.ask = { q: 'Toutes tes ' + kind + ' tiennent sur cette feuille, ou on fait un <b>' + nx + '</b> ?', acts: [{ label: '📄 Tout sur cette feuille', fn: () => true }, { label: '➕ Faire le ' + nx, fn: () => { lpPieceMore(L); return true; } }] }; }
-            const dv = L && (L.vps || []).find(x => x.kind === 'doc'); R.btns = (dv ? [{ ico: '✍', label: 'Écrire la notice', sub: 'Le traitement de texte s\'ouvre sur la page, rubriques déjà posées', fn: () => docEdit(dv) }] : []).concat([{ ico: '✔', label: 'Momo, contrôle cette pièce', sub: 'Je lis la feuille et je te dis ce qui manque', fn: () => dosMomo(false) }]);
+            const pv = L && /^PC[78]$/.test(LP_ADV_MAP[m[1]] || '') ? (L.vps || []).find(x => x.kind === 'img' && !x.src) : null;
+            const dv = L && (L.vps || []).find(x => x.kind === 'doc'); R.btns = (pv ? [{ ico: '📷', label: 'Importer une photo', sub: 'Puis place l\'œil sur le mini-plan', fn: () => { lpSwitch(layouts.indexOf(L)); eyeImport(pv.id); } }, { ico: '🛰', label: 'Prendre la vue aérienne', sub: 'Ou le plan OSM ; la prise de vue se pose toute seule', fn: () => { lpSwitch(layouts.indexOf(L)); eyeChoose(pv); } }] : []).concat(dv ? [{ ico: '✍', label: 'Écrire la notice', sub: 'Le traitement de texte s\'ouvre sur la page, rubriques déjà posées', fn: () => docEdit(dv) }] : []).concat([{ ico: '✔', label: 'Momo, contrôle cette pièce', sub: 'Je lis la feuille et je te dis ce qui manque', fn: () => dosMomo(false) }]);
             return R; }
         // feuille de plus pour une pièce (coupes, façades) : PCMI3-b, PCMI3-c… juste après les siennes, même format, cartouche suivi, une fenêtre de plan à recadrer
         function lpPieceNext(code) { const n = layouts.filter(x => new RegExp('^' + code + '(-[a-z])?$').test(x.pcCode || '')).length; return code + '-' + String.fromCharCode(97 + Math.max(1, n)); }
         // cadre image pleine page d'une pièce (insertion PCMI6, photos PCMI7 et PCMI8)
+        // pleine page fixée (bouton ⛶) : la fenêtre prend la feuille (au-dessus du cartouche pour un texte) et ne bouge plus ; re-clic : elle reprend sa place et se libère
+        function lpFullToggle(v) { const P = lpPage(); if (lpPinned(v)) { v.pin = false; if (v.pre) { Object.assign(v, v.pre); delete v.pre; } updateCommandMessageText('FENÊTRE libérée : elle se déplace et se redimensionne de nouveau.'); }
+            else { v.pre = { x: v.x, y: v.y, w: v.w, h: v.h }; const cb = lpIsDoc(v) && layoutData.cartouche ? CART_H + 5 : 0; Object.assign(v, { x: P.m, y: P.m, w: P.W - 2 * P.m, h: P.H - 2 * P.m - cb, pin: true }); if (v.round) v.round = false; updateCommandMessageText('FENÊTRE en pleine page, fixée à la feuille (⛶ pour la libérer).'); }
+            saveState(); draw(); }
         function lpPhotoFrame(W, H, m, code) { const k = LP_ADV_MAP[String(code).replace(/-[a-z]$/, '')];
             return { id: 'im' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), kind: 'img', x: m, y: m, w: W - 2 * m, h: H - 2 * m, src: '', title: '', noFrame: true, pin: true, ph: k === 'PC6' ? 'l\'image d\'insertion (rendu 3D ou photomontage)' : k === 'PC7' ? 'la photo de l\'environnement proche' : 'la photo de l\'environnement lointain' }; }
         // une image (rendu photo…) posée dans le dossier : sur la feuille d'insertion encore vide, sinon sur une nouvelle (PCMI6-b, -c…)
@@ -322,7 +327,7 @@
         function lpFitView() { if (!layoutOn) return; lpFit(); const A = lpVp(lpActiveId); if (A) lpApplyCam(A); else lpApplyPaperCam(); draw(); }
         function lpTitlePt() { const P = lpPage(); return Math.round(10 * Math.max(1, Math.pow(Math.max(P.W, P.H) / 297, 0.8))); }   // 10 pt en A4 … ≈ 23 pt en A1
         /* pièce de dossier en pleine page (situation, masse…) : la fenêtre est fixée à la feuille — ni déplacée ni redimensionnée ; son contenu (échelle, cadrage, carte) reste réglable */
-        function lpPinned(v) { if (!v) return false; if (v.pin) return true; if (!layoutData || !layoutData.pcCode || lpIsImg(v)) return false; const P = lpPage(), e = 1.5; return v.x <= P.m + e && v.y <= P.m + e && v.x + v.w >= P.W - P.m - e && v.y + v.h >= P.H - P.m - e; }
+        function lpPinned(v) { if (!v) return false; if (v.pin) return true; if (v.pin === false) return false; if (!layoutData || !layoutData.pcCode || lpIsImg(v)) return false; const P = lpPage(), e = 1.5; return v.x <= P.m + e && v.y <= P.m + e && v.x + v.w >= P.W - P.m - e && v.y + v.h >= P.H - P.m - e; }
         const lpFixed = (v) => !!(v && (v.locked || lpPinned(v)));
         function lpPage() { const sz = PAPER_SIZES[layoutData.paper] || PAPER_SIZES.A1, land = layoutData.orient === 'landscape'; return { W: land ? sz[1] : sz[0], H: land ? sz[0] : sz[1], m: +layoutData.margin || 10 }; }
         function lpFit() { const P = lpPage(), k = Math.min((canvas.width - 60) / P.W, (canvas.height - 100) / P.H); lpCam = { k, x: (canvas.width - P.W * k) / 2, y: (canvas.height - P.H * k) / 2 + 14 }; }
@@ -450,7 +455,7 @@
             if (lpIsImg(v) && !v.src) { camera.x = keep.x; camera.y = keep.y; camera.zoom = keep.zoom; if (tctx.canvas !== canvas) return;   /* cadre photo vide : invite à l'écran, rien à l'impression */
                 tctx.save(); tctx.fillStyle = 'rgba(190,242,100,0.07)'; tctx.fillRect(rx, ry, rw, rh); tctx.setLineDash([10, 7]); tctx.strokeStyle = '#65a30d'; tctx.lineWidth = 2; tctx.strokeRect(rx + 6, ry + 6, rw - 12, rh - 12); tctx.setLineDash([]);
                 const f = Math.max(10, Math.min(24, rw / 46)); tctx.fillStyle = '#3f6212'; tctx.textAlign = 'center'; tctx.textBaseline = 'middle'; tctx.font = Math.round(f * 2.2) + 'px sans-serif'; tctx.fillText('📷', rx + rw / 2, ry + rh / 2 - f * 1.8);
-                tctx.font = 'bold ' + Math.round(f) + 'px sans-serif'; tctx.fillText('Double-clic ici pour importer ' + (v.ph || 'la photo'), rx + rw / 2, ry + rh / 2 + f * 0.2); tctx.font = Math.round(f * 0.7) + 'px sans-serif'; tctx.fillStyle = '#4d7c0f'; tctx.fillText('Elle remplit la page ; le cadre reste fixé à la feuille.', rx + rw / 2, ry + rh / 2 + f * 1.6); tctx.fillText('Repère l\'angle de prise de vue sur la situation et la masse.', rx + rw / 2, ry + rh / 2 + f * 2.5); tctx.restore(); return; }
+                tctx.font = 'bold ' + Math.round(f) + 'px sans-serif'; tctx.fillText(/^(PCMI[78]|DP[78])/.test(String(layoutData.pcCode || '')) ? 'Double-clic : importer ' + (v.ph || 'la photo') + ', ou prendre la vue aérienne ou le plan' : 'Double-clic ici pour importer ' + (v.ph || 'la photo'), rx + rw / 2, ry + rh / 2 + f * 0.2); tctx.font = Math.round(f * 0.7) + 'px sans-serif'; tctx.fillStyle = '#4d7c0f'; tctx.fillText('Elle remplit la page ; le cadre reste fixé à la feuille.', rx + rw / 2, ry + rh / 2 + f * 1.6); tctx.fillText('Repère l\'angle de prise de vue sur la situation et la masse.', rx + rw / 2, ry + rh / 2 + f * 2.5); tctx.restore(); return; }
             if (lpIsImg(v)) { camera.x = keep.x; camera.y = keep.y; camera.zoom = keep.zoom; const im = lpImg(v); if (im) { const B = lpImgBox(v, im, rx, ry, rw, rh, k); tctx.save(); lpPath(tctx, v, rx, ry, rw, rh); tctx.clip(); tctx.drawImage(im, B.x, B.y, B.w, B.h); tctx.restore(); } return; }
             const kS = shapes, kT = tinCache, kU = printSettings.unit; if (lpSpace === 'paper') { shapes = lpModelStore.shapes; tinCache = lpVpTin; if (lpModelStore.unit && lpModelStore.unit !== kU) { printSettings.unit = lpModelStore.unit; applyUnitSettings(); } }   /* cotes du plan dans l'unité du plan (la feuille, elle, est en mm) */
             tctx.save(); lpPath(tctx, v, rx, ry, rw, rh); tctx.clip();
@@ -509,6 +514,7 @@
         function lpSheetVp(tctx, v, ox, oy, k, printing) { const pt = (q) => q * 0.3528 * k; {
                 const rx = ox + v.x * k, ry = oy + v.y * k, rw = v.w * k, rh = v.h * k;
                 if (printing || v.id !== lpActiveId) lpRenderVp(tctx, v, k, rx, ry, rw, rh);
+                if (v.eye && v.eye.on) { try { eyeRender(tctx, v, k, rx, ry, rw, rh); } catch (e) {} }   /* prise de vue : mini-plan et œil */
                 tctx.save(); tctx.setLineDash([]); tctx.strokeStyle = '#000'; tctx.lineWidth = Math.max(0.8, 0.25 * k);
                 if (!v.noFrame) { lpPath(tctx, v, rx, ry, rw, rh); tctx.stroke(); }
                 else if (!printing) { tctx.strokeStyle = 'rgba(37,99,235,.35)'; tctx.lineWidth = 1; tctx.setLineDash([4, 4]); lpPath(tctx, v, rx, ry, rw, rh); tctx.stroke(); tctx.setLineDash([]); }
@@ -570,7 +576,7 @@
             { const Hv = lpHov && lpHov.v; if (Hv && Hv !== Sv && Hv !== A) { const r = lpRect(Hv); c.save(); c.strokeStyle = 'rgba(29,116,245,.6)'; c.lineWidth = 1.5; lpPath(c, Hv, r.x, r.y, r.w, r.h); c.stroke(); c.restore(); lpDrawHandles(c, Hv, false, lpHov.c); } }
             { const Hc = (lpCartEd && lpCartEd.cell) || (lpHov && lpHov.cell); if (Hc && !A) { const x = lpCam.x + Hc.x * k, y = lpCam.y + Hc.y * k, w = Hc.w * k, h = Hc.h * k; c.save(); c.fillStyle = 'rgba(37,99,235,.12)'; c.fillRect(x, y, w, h); c.strokeStyle = '#2563eb'; c.lineWidth = 1.5; c.setLineDash([]); c.strokeRect(x, y, w, h);
                 if (!lpCartEd) { const t = Hc.lab + (Hc.key === 'logo' ? '' : ' — clic pour écrire'); c.font = '12px sans-serif'; const tw = c.measureText(t).width; c.fillStyle = 'rgba(17,24,39,.92)'; c.fillRect(x, y - 22, tw + 12, 19); c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.fillText(t, x + 6, y - 12.5); } c.restore(); } }
-            if ((mode === 'lpvp' || mode === 'lpimg' || mode === 'lpsit') && lpVpStart) { const a = { x: lpCam.x + lpVpStart.x * k, y: lpCam.y + lpVpStart.y * k }; c.save(); c.strokeStyle = '#2563eb'; c.lineWidth = 1.5; c.setLineDash([6, 4]); c.strokeRect(a.x, a.y, currentX_screen - a.x, currentY_screen - a.y); c.restore(); }
+            if ((mode === 'lpvp' || mode === 'lpimg' || mode === 'lpsit' || mode === 'lpdoc') && lpVpStart) { const a = { x: lpCam.x + lpVpStart.x * k, y: lpCam.y + lpVpStart.y * k }; c.save(); c.strokeStyle = '#2563eb'; c.lineWidth = 1.5; c.setLineDash([6, 4]); c.strokeRect(a.x, a.y, currentX_screen - a.x, currentY_screen - a.y); c.restore(); }
             if (mode === 'lpvpc' && lpVpStart) { const a = { x: lpCam.x + lpVpStart.x * k, y: lpCam.y + lpVpStart.y * k }; c.save(); c.strokeStyle = '#2563eb'; c.lineWidth = 1.5; c.setLineDash([6, 4]); c.beginPath(); c.arc(a.x, a.y, Math.hypot(currentX_screen - a.x, currentY_screen - a.y), 0, 7); c.stroke(); c.restore(); }
             lpDrawButtons(c);
             // rosace : vue de la fenêtre active / sélectionnée
@@ -601,8 +607,8 @@
             draw();
         }
         // 3 boutons flottants par fenêtre (écran seulement) : nommer, verrouiller, cadre visible
-        const LP_BTNS = [['doc', '✍', 'Écrire ou modifier le texte (traitement de texte : titres, gras, italique, polices, tailles, couleurs, listes, alignement)'], ['lay', '☰', 'Calques de cette fenêtre : choisir ceux qu\'elle affiche (sans toucher aux autres fenêtres ni au plan)'], ['plat', 'Z', 'Plateformes : masque les points cotés sous les plateformes et écrit la cote de chaque plateforme'], ['v3d', '3D', 'Vue 3D / plan 2D : la fenêtre part du point de vue de la vue 3D ; double-clic dedans pour la piloter (tourner, déplacer, zoomer)'], ['name', '✎', 'Nommer la fenêtre (titre écrit avant l\'échelle)'], ['lock', '🔒', 'Verrouiller / déverrouiller (ni déplacement, ni taille, ni échelle, ni cadrage)'], ['frame', '▢', 'Afficher / masquer le cadre (à l\'impression)'], ['grid', '#', 'Carroyage : croix aux coordonnées rondes (Lambert / CC) et coordonnées écrites au bord de la fenêtre — afficher / masquer'], ['north', 'N', 'Flèche du nord dans cette fenêtre (plan de masse : obligatoire) ; elle suit la rotation de la vue'], ['sit', '⌖', 'Plan de situation : adresse, échelle, fond, doigt, boussole, échelle graphique ; double-clic dans la carte pour la régler à la souris'], ['img', '⤢', 'Taille et place de l\'image dans son cadre (entière ou remplie, agrandir, recentrer) ; double-clic dans l\'image pour la placer à la souris']];
-        function lpBtnRects(v) { if (lpIsDoc(v)) return lpBtnRects0(v, ['doc', 'frame']); if (lpIsSit(v)) return lpBtnRects0(v, ['name', 'lock', 'frame', 'sit']); if (lpIsImg(v)) return lpBtnRects0(v, ['img', 'name', 'lock', 'frame']); if (v.v3) return lpBtnRects0(v, ['v3d', 'name', 'lock', 'frame']); return lpBtnRects0(v, ['lay', 'plat', 'v3d', 'name', 'lock', 'frame'].concat(lpNorthOk(v) ? ['grid', 'north'] : [])); }
+        const LP_BTNS = [['doc', '✍', 'Écrire ou modifier le texte (traitement de texte : titres, gras, italique, polices, tailles, couleurs, listes, alignement)'], ['lay', '☰', 'Calques de cette fenêtre : choisir ceux qu\'elle affiche (sans toucher aux autres fenêtres ni au plan)'], ['plat', 'Z', 'Plateformes : masque les points cotés sous les plateformes et écrit la cote de chaque plateforme'], ['v3d', '3D', 'Vue 3D / plan 2D : la fenêtre part du point de vue de la vue 3D ; double-clic dedans pour la piloter (tourner, déplacer, zoomer)'], ['name', '✎', 'Nommer la fenêtre (titre écrit avant l\'échelle)'], ['lock', '🔒', 'Verrouiller / déverrouiller (ni déplacement, ni taille, ni échelle, ni cadrage)'], ['frame', '▢', 'Afficher / masquer le cadre (à l\'impression)'], ['grid', '#', 'Carroyage : croix aux coordonnées rondes (Lambert / CC) et coordonnées écrites au bord de la fenêtre — afficher / masquer'], ['north', 'N', 'Flèche du nord dans cette fenêtre (plan de masse : obligatoire) ; elle suit la rotation de la vue'], ['sit', '⌖', 'Plan de situation : adresse, échelle, fond, doigt, boussole, échelle graphique ; double-clic dans la carte pour la régler à la souris'], ['img', '⤢', 'Taille et place de l\'image dans son cadre (entière ou remplie, agrandir, recentrer) ; double-clic dans l\'image pour la placer à la souris'], ['eye', '👁', 'Prise de vue : petit plan de situation en haut à droite, avec l\'œil et l\'angle de la photo (posé tout seul ; dans le mini-plan, presser puis glisser pour le régler) ; re-clic pour le retirer'], ['full', '⛶', 'Pleine page fixée : la fenêtre prend toute la feuille et ne bouge plus ; re-clic pour la libérer']];
+        function lpBtnRects(v) { if (lpIsDoc(v)) return lpBtnRects0(v, ['doc', 'frame', 'full']); if (lpIsSit(v)) return lpBtnRects0(v, ['name', 'lock', 'frame', 'sit', 'eye', 'full']); if (lpIsImg(v)) return lpBtnRects0(v, ['img', 'name', 'lock', 'frame', 'eye', 'full']); if (v.v3) return lpBtnRects0(v, ['v3d', 'name', 'lock', 'frame', 'full']); return lpBtnRects0(v, ['lay', 'plat', 'v3d', 'name', 'lock', 'frame', 'full'].concat(lpNorthOk(v) ? ['grid', 'north'] : [])); }
         const lpNorthOk = (v) => !lpFlat(v) && !v.v3 && Math.abs((v.e === undefined ? 90 : v.e) - 90) < 1e-6;   /* vue de dessus seulement */
         function lpBtnRects0(v, ids) { const B = ids ? LP_BTNS.filter(b => ids.includes(b[0])) : LP_BTNS, r = lpRect(v), s = 20, g = 3, x0 = r.x + r.w - B.length * s - (B.length - 1) * g, y0 = r.y - s - 4; return B.map((b, i) => ({ id: b[0], ico: b[1], tip: b[2], x: x0 + i * (s + g), y: y0, s })); }
         function lpDrawButtons(c) {
@@ -614,7 +620,7 @@
                 if (v.id === lpIE.id) { const r = lpRect(v); c.save(); c.strokeStyle = '#22d3ee'; c.lineWidth = 2.5; c.setLineDash([]); c.strokeRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4);   // image en cadrage
                     const t = 'Image : glisser = déplacer · molette = agrandir / réduire · Échap = finir'; c.font = '12px sans-serif'; const tw = c.measureText(t).width; c.fillStyle = 'rgba(8,145,178,.92)'; c.fillRect(r.x, r.y + r.h + 4, tw + 12, 20); c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.fillText(t, r.x + 6, r.y + r.h + 14); c.restore(); }
                 lpBtnRects(v).forEach(b => {
-                    const on = (b.id === 'lay' && v.lv && Object.keys(v.lv).length > 0) || (b.id === 'lock' && v.locked) || (b.id === 'frame' && !v.noFrame) || (b.id === 'name' && v.title) || (b.id === 'v3d' && v.v3) || (b.id === 'plat' && v.plat) || (b.id === 'north' && !!v.north) || (b.id === 'grid' && !!v.grid) || (b.id === 'sit' && lpSE.id === v.id) || (b.id === 'img' && (lpIE.id === v.id || v.ifit === 'cover' || (+v.iz || 1) !== 1 || !!v.ix || !!v.iy));
+                    const on = (b.id === 'lay' && v.lv && Object.keys(v.lv).length > 0) || (b.id === 'lock' && v.locked) || (b.id === 'eye' && v.eye && v.eye.on) || (b.id === 'full' && lpPinned(v)) || (b.id === 'frame' && !v.noFrame) || (b.id === 'name' && v.title) || (b.id === 'v3d' && v.v3) || (b.id === 'plat' && v.plat) || (b.id === 'north' && !!v.north) || (b.id === 'grid' && !!v.grid) || (b.id === 'sit' && lpSE.id === v.id) || (b.id === 'img' && (lpIE.id === v.id || v.ifit === 'cover' || (+v.iz || 1) !== 1 || !!v.ix || !!v.iy));
                     c.save(); c.fillStyle = on ? (b.id === 'lock' ? '#b45309' : '#1d4ed8') : 'rgba(31,41,55,.88)'; c.strokeStyle = '#6b7280'; c.lineWidth = 1;
                     c.beginPath(); c.roundRect ? c.roundRect(b.x, b.y, b.s, b.s, 4) : c.rect(b.x, b.y, b.s, b.s); c.fill(); c.stroke();
                     c.fillStyle = '#fff'; c.font = '12px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -704,6 +710,8 @@
             else if (id === 'img') { if (v.locked) { updateCommandMessageText('IMAGE verrouillée (cadenas au-dessus pour la libérer).'); return; } lpSelId = v.id; draw(); lpImgPanel(v); return; }
             else if (id === 'plat') { v.plat = !v.plat; updateCommandMessageText(v.plat ? 'FENÊTRE : plateformes — points cotés sous les plateformes masqués, cote de chaque plateforme écrite.' : 'FENÊTRE : tous les points cotés affichés.'); }
             else if (id === 'v3d') { if (v.v3) { delete v.v3; updateCommandMessageText('FENÊTRE : retour au plan 2D, à l\'échelle ' + lpScaleTxt(v.scale) + '.'); } else lp3DSnap(v); }
+            else if (id === 'eye') { lpSelId = v.id; eyeToggle(v); return; }
+            else if (id === 'full') { lpSelId = v.id; lpFullToggle(v); return; }
             else if (id === 'lock') { v.locked = !v.locked; updateCommandMessageText((lpIsImg(v) ? 'IMAGE ' : 'FENÊTRE ') + (v.locked ? 'verrouillée : ni déplacement, ni taille, ni échelle, ni cadrage.' : 'déverrouillée.')); }
             else if (id === 'frame') { v.noFrame = !v.noFrame; updateCommandMessageText('Cadre ' + (v.noFrame ? 'masqué (pointillé bleu à l\'écran, rien à l\'impression).' : 'affiché.')); }
             lpSelId = v.id; draw();
@@ -716,7 +724,7 @@
                 const im = new Image(); im.onload = () => {
                     let src = rd.result; const M = 2400, sc = Math.min(1, M / Math.max(im.naturalWidth, im.naturalHeight));
                     if (sc < 1 || f.size > 1.5e6) { const cv = document.createElement('canvas'); cv.width = Math.round(im.naturalWidth * sc); cv.height = Math.round(im.naturalHeight * sc); const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(im, 0, 0, cv.width, cv.height); src = cv.toDataURL('image/jpeg', 0.9); }
-                    if (fr.into) { const v0 = layoutData.vps.find(x => x.id === fr.into); if (v0) { v0.src = src; v0.ifit = 'cover'; lpSelId = v0.id; saveState(); updateCommandMessageText('IMAGE : ' + f.name + ' posée en pleine page (elle remplit le cadre ; double-clic dedans pour la recadrer ou la zoomer).'); draw(); } return; }
+                    if (fr.into) { const v0 = layoutData.vps.find(x => x.id === fr.into); if (v0) { v0.src = src; v0.ifit = 'cover'; lpSelId = v0.id; try { eyeAfterImport(v0); } catch (e) {} saveState(); updateCommandMessageText('IMAGE : ' + f.name + ' posée en pleine page (elle remplit le cadre ; double-clic dedans pour la recadrer ou la zoomer).'); draw(); } return; }
                     const v = { id: 'im' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), kind: 'img', x: fr.x, y: fr.y, w: fr.w, h: fr.h, src, title: '', noFrame: true };
                     layoutData.vps.push(v); lpSelId = v.id; updateCommandMessageText('IMAGE : ' + f.name + ' posée (' + Math.round(fr.w) + ' × ' + Math.round(fr.h) + ' mm). Glissez pour la déplacer, coins = taille ; boutons au-dessus : nommer, verrouiller, cadre.'); draw();
                 }; im.src = rd.result;
@@ -764,6 +772,10 @@
                     const a = lpVpStart; lpVpStart = null; setMode('select-box'); const w = Math.abs(pm.x - a.x), h = Math.abs(pm.y - a.y);
                     if (w < 5 || h < 5) updateCommandMessageText('IMAGE : cadre trop petit.'); else { lpImgFrame = { x: Math.min(a.x, pm.x), y: Math.min(a.y, pm.y), w, h }; updateCommandMessageText('IMAGE : choisissez le fichier…'); document.getElementById('lp-img-input').click(); } }
                 draw(); return true; }
+            if (mode === 'lpdoc') { const pm = lpToMm(sx, sy); if (!lpVpStart) { lpVpStart = pm; updateCommandMessageText('TEXTE MIS EN FORME : cliquez le coin opposé du cadre.'); } else {
+                    const a = lpVpStart; lpVpStart = null; setMode('select-box'); const w = Math.abs(pm.x - a.x), h = Math.abs(pm.y - a.y);
+                    if (w < 10 || h < 10) updateCommandMessageText('TEXTE : cadre trop petit.'); else { const v = { id: 'dc' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), kind: 'doc', x: Math.min(a.x, pm.x), y: Math.min(a.y, pm.y), w, h, html: '<p></p>', title: '', noFrame: true }; layoutData.vps.push(v); lpSelId = v.id; saveState(); draw(); docEdit(v); } }
+                draw(); return true; }
             if (mode === 'lpsit') { const pm = lpToMm(sx, sy); if (!lpVpStart) { lpVpStart = pm; updateCommandMessageText('SITUATION : cliquez le coin opposé du cadre.'); } else {
                     const a = lpVpStart; lpVpStart = null; setMode('select-box'); const w = Math.abs(pm.x - a.x), h = Math.abs(pm.y - a.y);
                     if (w < 10 || h < 10) updateCommandMessageText('SITUATION : cadre trop petit.'); else sitCreate({ x: Math.min(a.x, pm.x), y: Math.min(a.y, pm.y), w, h }); }
@@ -785,6 +797,7 @@
             const v = lpVpAt(sx, sy);
             if (hit || !v || gripAt(sx, sy)) { if (lpSelId) { lpSelId = null; } return false; }   // objets de la feuille : sélection normale
             lpSelId = v.id; selectedShapes = []; const ci = -1;
+            if (!v.locked && eyeHit(v, sx, sy)) { eyeDown(v, sx, sy); return true; }   /* le mini-plan de prise de vue se règle à la souris */
             if (!v.locked && lpPinned(v) && lpIsDoc(v)) { updateCommandMessageText('NOTICE : double-clic dans le cadre (ou bouton ✍ au-dessus) pour écrire le texte ; le cadre est fixé à la feuille.'); draw(); return true; }
             if (!v.locked && lpPinned(v) && lpIsImg(v)) { updateCommandMessageText(v.src ? 'IMAGE fixée à la feuille (pièce en pleine page) : double-clic dedans pour la recadrer ou la zoomer.' : 'CADRE PHOTO : double-clic dedans pour importer ' + (v.ph || 'la photo') + '.'); draw(); return true; }
             if (!v.locked && lpPinned(v)) { updateCommandMessageText('FENÊTRE fixée à la feuille (pièce en pleine page) : ni déplacement ni taille. Double-clic dedans pour régler le cadrage ; l\'échelle et la carte se règlent dans son volet.'); draw(); return true; }
@@ -796,7 +809,8 @@
         function lpEnterVp(v) { lpUseModel(); lpActiveId = v.id; lpSelId = null; selectedShapes = []; lpApplyCam(v); }
         function lpLeaveVp() { lpActiveId = null; lpUsePaper(); lpApplyPaperCam(); }
         function lpMouseMoveDrag(sx, sy) {
-            const D = lpDrag, v = lpVp(D.id); if (!v) return; const pm = lpToMm(sx, sy), dx = pm.x - D.s.x, dy = pm.y - D.s.y, o = D.o;
+            const D = lpDrag, v = lpVp(D.id); if (!v) return; if (D.kind === 'eye') { eyeDrag(v, sx, sy); return; }
+            const pm = lpToMm(sx, sy), dx = pm.x - D.s.x, dy = pm.y - D.s.y, o = D.o;
             if (D.kind === 'move') { v.x = o.x + dx; v.y = o.y + dy; }
             else if (v.round || D.c === 8) { const cx = o.x + o.w / 2, cy = o.y + o.h / 2, d = Math.max(10, 2 * Math.hypot(pm.x - cx, pm.y - cy)); v.w = v.h = d; v.x = cx - d / 2; v.y = cy - d / 2; }
             else { const c = D.c; let x0 = o.x, y0 = o.y, x1 = o.x + o.w, y1 = o.y + o.h;
@@ -812,6 +826,7 @@
             if (lpSE.id && !(v && v.id === lpSE.id)) { sitLeave(); return true; }
             if (lpIsSit(v)) { if (lpSE.id !== v.id) sitEnter(v); return true; }
             if (lpIsDoc(v)) { docEdit(v); return true; }   /* notice : le traitement de texte */
+            if (lpIsImg(v) && !v.src && /^(PCMI[78]|DP[78])/.test(String(layoutData.pcCode || ''))) { eyeChoose(v); return true; }   /* photo : importer, ou vue aérienne / plan */
             if (lpIsImg(v) && !v.src) { lpImgFrame = { into: v.id }; const inp = document.getElementById('lp-img-input'); if (inp) inp.click(); return true; }   /* cadre photo vide : on choisit le fichier */
             if (lpIsImg(v)) { if (lpIE.id !== v.id) lpIEEnter(v); return true; }
             if (lp3D.id && !(v && v.id === lp3D.id)) { lp3DLeave(); return true; }
@@ -1110,6 +1125,7 @@
             else if (mode === 'lpvp') msg = 'FENÊTRE : ' + (lpVpStart ? 'cliquez le coin opposé.' : 'cliquez le 1er coin sur la feuille.');
             else if (mode === 'lpvpc') msg = 'FENÊTRE RONDE : ' + (lpVpStart ? 'cliquez pour le rayon.' : 'cliquez le centre sur la feuille.');
             else if (mode === 'lpsit') msg = 'SITUATION : ' + (lpVpStart ? 'cliquez le coin opposé du cadre.' : 'cliquez le 1er coin du cadre de la carte (elle se centre sur le projet, doigt posé dessus).');
+            else if (mode === 'lpdoc') msg = 'TEXTE MIS EN FORME : ' + (lpVpStart ? 'cliquez le coin opposé du cadre.' : 'cliquez le 1er coin du cadre sur la feuille.');
             else if (mode === 'lpimg') msg = 'IMAGE : ' + (lpVpStart ? 'cliquez le coin opposé du cadre.' : 'cliquez le 1er coin du cadre, puis choisissez l\'image.');
             else if (mode === 'mirror') msg = 'COPIE MIROIR (' + selectedShapes.length + ' objet(s)) : ' + (!mirrorA ? 'cliquez le 1er point de l\'axe.' : !mirrorB ? 'cliquez le 2e point de l\'axe (Maj / ortho = axe H ou V).' : 'Espace = copie miroir (garde l\'original) · Suppr = miroir sans l\'original · Échap = annuler.');
             else if (mode === 'paintzone' && brushTool) msg = 'PEINDRE — zone : cliquez dans un contour fermé pour le peindre, ou dans une zone peinte pour la repeindre ; Échap pour finir.';

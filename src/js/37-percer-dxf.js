@@ -63,7 +63,7 @@
             closeTextModal(); closeLayerModal(); closeCartoucheModal(); closeSnapModal(); closeHelpModal();
             document.querySelectorAll('.tool-btn').forEach(btn => btn.classList.remove('active'));
             const btn = document.getElementById('btn-' + (newMode === 'wall' && blkParois ? 'paroi' : newMode)); if (btn) btn.classList.add('active'); markActivePal();
-            if (newMode !== 'lpvp' && newMode !== 'lpvpc' && newMode !== 'lpimg' && newMode !== 'lpsit') lpVpStart = null;
+            if (newMode !== 'lpvp' && newMode !== 'lpvpc' && newMode !== 'lpimg' && newMode !== 'lpsit' && newMode !== 'lpdoc') lpVpStart = null;
             canvas.style.cursor = (['move', 'rotate', 'scale-up', 'scale-down', 'select-box', 'text', 'print', 'preview', 'trim', 'extend', 'paste', 'offset'].includes(mode)) ? 'default' : 'crosshair';
             previewPin = null;
             if (newMode === 'print' || newMode === 'preview') {

@@ -35,8 +35,8 @@
                 const stale = shown.filter(s => secStale(s)); if (stale.length) warn(stale.length + ' façade(s) à rafraîchir (pastille orange)'); return out; }
             if (kind === 'notice') { const D = (L.vps || []).filter(v => v.kind === 'doc');
                 if (D.some(docTouched) || paperTxt.length) ok('texte de la notice'); else if (D.length) warn('notice : les rubriques sont posées, le texte reste à écrire (double-clic dans le cadre)'); else bad('notice à rédiger (texte sur la feuille)'); return out; }
-            const im = (L.vps || []).some(v => (v.kind === 'img' && v.src) || v.v3);   /* un cadre photo encore vide ne compte pas */ im ? ok(kind === 'photo' ? 'photo posée' : 'image posée') : bad(kind === 'photo' ? 'pas de photo (double-clic dans le cadre pour l\'importer)' : 'pas d\'image ni de vue 3D');
-            if (kind === 'photo') warn('angle de prise de vue à repérer sur le plan de situation et le plan de masse'); return out; }
+            const im = (L.vps || []).some(v => (v.kind === 'img' && v.src) || v.v3 || (v.kind === 'sit' && v.photo));   /* un cadre photo encore vide ne compte pas */ im ? ok(kind === 'photo' ? 'photo posée' : 'image posée') : bad(kind === 'photo' ? 'pas de photo (double-clic dans le cadre pour l\'importer)' : 'pas d\'image ni de vue 3D');
+            if (kind === 'photo') { (L.vps || []).some(v => v.eye && v.eye.on) ? ok('angle de prise de vue (mini-plan)') : warn('angle de prise de vue à montrer : bouton 👁 au-dessus de la photo (mini-plan)'); } return out; }
         // le dossier : ses pièces, trouvées ou manquantes, et leurs contrôles
         function dosCheck() { const M = typeof lpModelShapes === 'function' && layoutOn ? lpModelShapes() : shapes, res = [];
             Object.keys(LP_SETS).forEach(k => { const K = LP_SETS[k], idx = K.P.map(p => layouts.findIndex(L => new RegExp('^' + p[0] + '(\\b|\\s|$)').test(String(L.name || '')))); if (idx.every(i => i < 0)) return;
