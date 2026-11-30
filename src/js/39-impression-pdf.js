@@ -509,6 +509,7 @@
                     else drawSingleShape(targetCtx, s, isPrinting, sel, ddx, ddy);
                 }
                 drawOpenings2D(targetCtx, isPrinting);
+                try { drawWallTilt2D(targetCtx, isPrinting); } catch (e) {}
                 targetCtx = realCtx;
                 if (bigDraw) { targetCtx.save(); targetCtx.setTransform(1, 0, 0, 1, 0, 0); targetCtx.drawImage(off, 0, 0); targetCtx.restore();
                     drawCache = Object.assign(drawCache, { key: dcKey, rest: dcRest, cam: { x: camera.x, y: camera.y, zoom: camera.zoom }, cv: off, shapesRef: shapes, dims: dimensionTextsToDraw.slice(d0), texts: screenTextsToDraw.slice(t0) }); }

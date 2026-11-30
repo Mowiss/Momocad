@@ -677,6 +677,7 @@
             updateCommandMessageText(selectedShapes.length ? 'TOUT SÉLECTIONNÉ : ' + selectedShapes.length + ' objet(s)' + (layerOnly ? ' du calque « ' + ln + ' »' : ' (calques affichés, sans les fonds de plan)') + '. Échap pour désélectionner.' : (layerOnly ? 'Aucun objet sur le calque « ' + ln + ' ».' : 'Aucun objet à sélectionner.'));
             try { updatePropertiesPopup(); } catch (e) {} draw(); }
         document.addEventListener('keydown', (e) => {
+            if (typeof e.key !== 'string') return;   // remplissage automatique du navigateur (adresse, ville…) : un « keydown » sans touche, rien à faire
             if ((e.ctrlKey || e.metaKey) && (e.code === 'KeyA' || e.key.toLowerCase() === 'a') && !e.shiftKey && !is3DOpen()) {   // Ctrl+A : tout le dessin ; Ctrl+Alt+A : tout le calque actif
                 const ae = document.activeElement, typing = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable);
                 const modal = ['topo-modal', 'bgimg-modal', 'basemap-modal', 'crop-modal', 'help-modal', 'selparam-modal', 'layer-modal'].some(id => { const m = document.getElementById(id); return m && !m.classList.contains('hidden') && m.style.display !== 'none' && m.offsetParent !== null; });

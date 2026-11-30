@@ -109,10 +109,10 @@
             K.P.forEach(([code, title, paper, orient, sc]) => { const L = lpNew(); Object.assign(L, { paper, orient, cartouche: true, cartType: 'mini', margin: 10, folds: false, name: code + ' ' + title, cart: { planName: code + ' — ' + title, phase: K.ph, indice: 'A' } });
                 const sz = PAPER_SIZES[paper], W = orient === 'landscape' ? sz[1] : sz[0], H = orient === 'landscape' ? sz[0] : sz[1], m = 10; L.pcCode = code; L.paperShapes = [];
                 if (sc && code === K.P[0][0]) {   /* plan de situation : la carte du lieu, doigt, nord et échelle graphique */
-                    const vw = W - 2 * m, vh = H - 2 * m, o = sitPcDefaults(vw, vh, W - m - CART_W / 2 - m, CART_H + 5); L.vps.push({ id: 'st' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), kind: 'sit', x: m, y: m, w: vw, h: vh, title: 'Plan de situation', sit: o }); sitAddr(o, L.vps[L.vps.length - 1].id); }
+                    const vw = W - 2 * m, vh = H - 2 * m, o = sitPcDefaults(vw, vh, W - m - CART_W / 2 - m, CART_H + 5); L.vps.push({ id: 'st' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), kind: 'sit', x: m, y: m, w: vw, h: vh, title: 'Plan de situation', sit: o, pin: true }); sitAddr(o, L.vps[L.vps.length - 1].id); }
                 else if (sc) {
                     const fc = lpProjFrame();   /* cadré sur le projet (parcelle, sinon bâtiments), pas sur tout le dessin ; échelle agrandie si la parcelle ne tient pas */
-                    const full = code === K.P[1][0];   /* plan de masse : pleine page, comme la situation */ L.vps.push({ id: 'vp' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), x: full ? m : m + 5, y: full ? m : m + 5, w: full ? W - 2 * m : W - 2 * m - 10, h: full ? H - 2 * m : H - 2 * m - 10 - (CART_H + 5), cx: fc ? fc.x : bb ? bb.centerX : 0, cy: fc ? fc.y : bb ? bb.centerY : 0, scale: fc && fc.w ? (LP_SCALES.find(t => t >= sc * 0.999 && fc.w * 1000 / t <= (W - 2 * m) * 0.92 && fc.h * 1000 / t <= (H - 2 * m) * 0.92) || sc) : (LP_SCALES.find(t => t >= sc * 0.999) || sc), a: 0, e: 90, round: false, ...(sc <= 500 ? { north: true } : {}) }); }   /* plan de masse : nord affiché d'office */
+                    const full = code === K.P[1][0];   /* plan de masse : pleine page, comme la situation */ L.vps.push({ id: 'vp' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), pin: full, x: full ? m : m + 5, y: full ? m : m + 5, w: full ? W - 2 * m : W - 2 * m - 10, h: full ? H - 2 * m : H - 2 * m - 10 - (CART_H + 5), cx: fc ? fc.x : bb ? bb.centerX : 0, cy: fc ? fc.y : bb ? bb.centerY : 0, scale: fc && fc.w ? (LP_SCALES.find(t => t >= sc * 0.999 && fc.w * 1000 / t <= (W - 2 * m) * 0.92 && fc.h * 1000 / t <= (H - 2 * m) * 0.92) || sc) : (LP_SCALES.find(t => t >= sc * 0.999) || sc), a: 0, e: 90, round: false, ...(sc <= 500 ? { north: true } : {}) }); }   /* plan de masse : nord affiché d'office */
                 layouts.push(L); last = L; });
             layoutIdx = layouts.indexOf(layoutData); if (!layoutOn) toggleLayout(true); lpSwitch(first); if (lpMenuShown()) lpMenuRender();
             /* les mises en page de base (hors pièces de dossier) ne restent pas : le dossier les remplace ; « Annuler » les remet */
@@ -253,7 +253,7 @@
             return [[r.x, r.y, 0], [r.x + r.w, r.y, 1], [r.x + r.w, r.y + r.h, 2], [r.x, r.y + r.h, 3], [r.x + r.w / 2, r.y, 4], [r.x + r.w, r.y + r.h / 2, 5], [r.x + r.w / 2, r.y + r.h, 6], [r.x, r.y + r.h / 2, 7]]; }
         function lpHandleAt(sx, sy) {
             if (!layoutOn) return null; const sel = lpVp(lpSelId), list = layoutData.vps.slice().reverse(); if (sel) { list.splice(list.indexOf(sel), 1); list.unshift(sel); }
-            for (const v of list) { if (v.locked || v.id === lpActiveId || v.id === lp3D.id) continue; const r = lpRect(v), T = v.id === lpSelId ? 13 : 10;
+            for (const v of list) { if (lpFixed(v) || v.id === lpActiveId || v.id === lp3D.id) continue; const r = lpRect(v), T = v.id === lpSelId ? 13 : 10;
                 if (v.round) { const cx = r.x + r.w / 2, cy = r.y + r.h / 2, d = Math.hypot(sx - cx, sy - cy); if (Math.abs(d - r.w / 2) <= T * 0.75) return { v, c: 8 }; continue; }
                 const ci = lpHandlePts(v).slice(0, 4).find(([x, y]) => Math.hypot(sx - x, sy - y) <= T); if (ci) return { v, c: ci[2] };
                 const E = T * 0.6, inX = sx > r.x && sx < r.x + r.w, inY = sy > r.y && sy < r.y + r.h;
@@ -303,6 +303,9 @@
         function lpApplyPaperCam() { camera.zoom = lpCam.k / mmToWorld(1); camera.x = lpCam.x; camera.y = lpCam.y; }
         function lpFitView() { if (!layoutOn) return; lpFit(); const A = lpVp(lpActiveId); if (A) lpApplyCam(A); else lpApplyPaperCam(); draw(); }
         function lpTitlePt() { const P = lpPage(); return Math.round(10 * Math.max(1, Math.pow(Math.max(P.W, P.H) / 297, 0.8))); }   // 10 pt en A4 … ≈ 23 pt en A1
+        /* pièce de dossier en pleine page (situation, masse…) : la fenêtre est fixée à la feuille — ni déplacée ni redimensionnée ; son contenu (échelle, cadrage, carte) reste réglable */
+        function lpPinned(v) { if (!v) return false; if (v.pin) return true; if (!layoutData || !layoutData.pcCode || lpIsImg(v)) return false; const P = lpPage(), e = 1.5; return v.x <= P.m + e && v.y <= P.m + e && v.x + v.w >= P.W - P.m - e && v.y + v.h >= P.H - P.m - e; }
+        const lpFixed = (v) => !!(v && (v.locked || lpPinned(v)));
         function lpPage() { const sz = PAPER_SIZES[layoutData.paper] || PAPER_SIZES.A1, land = layoutData.orient === 'landscape'; return { W: land ? sz[1] : sz[0], H: land ? sz[0] : sz[1], m: +layoutData.margin || 10 }; }
         function lpFit() { const P = lpPage(), k = Math.min((canvas.width - 60) / P.W, (canvas.height - 100) / P.H); lpCam = { k, x: (canvas.width - P.W * k) / 2, y: (canvas.height - P.H * k) / 2 + 14 }; }
         const lpToMm = (sx, sy) => ({ x: (sx - lpCam.x) / lpCam.k, y: (sy - lpCam.y) / lpCam.k });
@@ -539,7 +542,7 @@
             }
             const Sv = lpVp(lpSelId);
             if (Sv && Sv !== A) { const r = lpRect(Sv); c.save(); c.strokeStyle = Sv.locked ? '#f59e0b' : '#ec4899'; c.lineWidth = 2; c.setLineDash([6, 4]); lpPath(c, Sv, r.x, r.y, r.w, r.h); c.stroke(); c.restore();
-                if (!Sv.locked && Sv.id !== lp3D.id) lpDrawHandles(c, Sv, true, lpHov && lpHov.v === Sv ? lpHov.c : -1); }
+                if (!lpFixed(Sv) && Sv.id !== lp3D.id) lpDrawHandles(c, Sv, true, lpHov && lpHov.v === Sv ? lpHov.c : -1); }
             { const Hv = lpHov && lpHov.v; if (Hv && Hv !== Sv && Hv !== A) { const r = lpRect(Hv); c.save(); c.strokeStyle = 'rgba(29,116,245,.6)'; c.lineWidth = 1.5; lpPath(c, Hv, r.x, r.y, r.w, r.h); c.stroke(); c.restore(); lpDrawHandles(c, Hv, false, lpHov.c); } }
             { const Hc = (lpCartEd && lpCartEd.cell) || (lpHov && lpHov.cell); if (Hc && !A) { const x = lpCam.x + Hc.x * k, y = lpCam.y + Hc.y * k, w = Hc.w * k, h = Hc.h * k; c.save(); c.fillStyle = 'rgba(37,99,235,.12)'; c.fillRect(x, y, w, h); c.strokeStyle = '#2563eb'; c.lineWidth = 1.5; c.setLineDash([]); c.strokeRect(x, y, w, h);
                 if (!lpCartEd) { const t = Hc.lab + (Hc.key === 'logo' ? '' : ' — clic pour écrire'); c.font = '12px sans-serif'; const tw = c.measureText(t).width; c.fillStyle = 'rgba(17,24,39,.92)'; c.fillRect(x, y - 22, tw + 12, 19); c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.fillText(t, x + 6, y - 12.5); } c.restore(); } }
@@ -756,6 +759,7 @@
             const v = lpVpAt(sx, sy);
             if (hit || !v || gripAt(sx, sy)) { if (lpSelId) { lpSelId = null; } return false; }   // objets de la feuille : sélection normale
             lpSelId = v.id; selectedShapes = []; const ci = -1;
+            if (!v.locked && lpPinned(v)) { updateCommandMessageText('FENÊTRE fixée à la feuille (pièce en pleine page) : ni déplacement ni taille. Double-clic dedans pour régler le cadrage ; l\'échelle et la carte se règlent dans son volet.'); draw(); return true; }
             if (v.locked) { updateCommandMessageText((lpIsImg(v) ? 'IMAGE' : 'FENÊTRE') + ' verrouillée (cadenas au-dessus pour la libérer)' + (lpIsImg(v) ? '.' : ' ; double-clic pour dessiner dedans.')); draw(); return true; }
             lpDrag = { id: v.id, kind: ci >= 0 ? 'size' : 'move', c: ci, s: lpToMm(sx, sy), o: { x: v.x, y: v.y, w: v.w, h: v.h } };
             updateCommandMessageText(lpIsSit(v) ? 'SITUATION : glissez pour la déplacer (coins = taille), Suppr pour la retirer ; double-clic dedans pour poser le doigt, déplacer la carte, changer l\'échelle ; bouton ⌖ : adresse, fond, réglages.' : lpIsImg(v) ? 'IMAGE : glissez pour la déplacer (coins = taille), Suppr pour la retirer ; boutons au-dessus : nommer, verrouiller, cadre.' : 'FENÊTRE ' + lpScaleTxt(v.scale) + ' : glissez pour la déplacer (coins = taille), double-clic pour y travailler, tapez 200 + Entrée pour 1:200, Suppr pour la retirer.');

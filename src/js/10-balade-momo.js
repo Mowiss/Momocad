@@ -378,20 +378,23 @@
                 let m = tm ? new THREE.Mesh(texGeometry(g, TX.tile), tm) : new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: new THREE.Color(col), side: THREE.DoubleSide }));
                 if ((o.ftex && Object.keys(o.ftex).length || (o.fte && o.fte.length)) && faceable(o)) { try { m = wallFaceMesh(o, g, m.material, P); } catch (e) {} }
                 if (tm && selectedShapes.includes(o)) tm.emissive = new THREE.Color(0x5b1840); return wallBack(m); };
+            const SHC = new Map(), SH = (h) => { if (!h || !wallTilt(h)) return null; const k = h.groupId || h; if (!SHC.has(k)) SHC.set(k, wallShear3D(h, Zm, exag)); return SHC.get(k); };   // mur penché : son cisaillement
+            const SHG = new Map(), shRoot = (h) => { const S = SH(h); if (!S) return root; const k = h.groupId || h; let g = SHG.get(k); if (!g) { g = new THREE.Group(); g.matrixAutoUpdate = false; g.matrix.copy(S); root.add(g); SHG.set(k, g); } return g; };   // menuiseries d'un mur penché : penchées avec lui
             const merged = new Set(), wallParts = []; try { wallMergeGroups(vis).forEach(H => { try { const R = wallMerged3D(H, P, Zm, exag, ext); if (!R) return; const { G, own } = wallMergeOwners(H, R.g, P), p = G.attributes.position.array;
-                H.forEach((h, i) => { const out = []; for (let t = 0; t < own.length; t++) if (own[t] === i) for (let j = 0; j < 9; j++) out.push(p[t * 9 + j]); if (!out.length) return; wallParts.push({ h, gid: H[0].groupId, tri: out }); });
+                H.forEach((h, i) => { const out = []; for (let t = 0; t < own.length; t++) if (own[t] === i) for (let j = 0; j < 9; j++) out.push(p[t * 9 + j]); if (!out.length) return; wallParts.push({ h, gid: H[0].groupId, tri: out, sk: wallTilt(h) ? (h.groupId || '') + '|' + wallTilt(h) : '' }); });
                 const so = { type: 'hatch', wallMat: H[0].wallMat, wz: H[0].wz, loops: [R.U[0][0].slice(0, -1).map(([x, y]) => ({ x, y }))] }; let eg = R.U.length === 1 && R.U[0].length === 1 ? wallEdges3D(so, P, Zm, exag) : null; if (!eg) eg = flatEdgesClean(R.g, new THREE.EdgesGeometry(R.g, 30));
+                { const S = SH(H[0]); if (S) eg.applyMatrix4(S); }
                 const ls = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x111827, transparent: true, opacity: 0.55 })); ls.userData.edgeOf = H[0]; root.add(ls);
                 { const a = eg.attributes.position.array; if (a.length < 60000) for (let i = 0; i < a.length; i += 6) { snap(a[i], a[i + 1], a[i + 2], 'end'); snap(a[i + 3], a[i + 4], a[i + 5], 'end'); snap((a[i] + a[i + 3]) / 2, (a[i + 1] + a[i + 4]) / 2, (a[i + 2] + a[i + 5]) / 2, 'mid'); } }
                 H.forEach(h => merged.add(h)); } catch (e) { mcIncident(e, '3D : paroi'); } }); } catch (e) {}
             /* deux parois qui se touchent (béton et doublage dessinés à part) ou se chevauchent : leurs faces confondues scintillent (rayures dans les tableaux) ;
                les faces dos à dos sont retirées des deux côtés, et là où deux faces se superposent dans le même sens, la finition (plaque, enduit) l'emporte */
             try { V3.wallDedupe = wallPartsDedupe(wallParts); } catch (e) { mcIncident(e, '3D : parois qui se touchent'); }
-            wallParts.forEach(({ h, gid, tri }) => { if (!tri.length) return; const gi = new THREE.BufferGeometry(); gi.setAttribute('position', new THREE.Float32BufferAttribute(tri, 3)); gi.computeVertexNormals();
+            wallParts.forEach(({ h, gid, tri }) => { if (!tri.length) return; const gi = new THREE.BufferGeometry(); gi.setAttribute('position', new THREE.Float32BufferAttribute(tri, 3)); { const S = SH(h); if (S) gi.applyMatrix4(S); } gi.computeVertexNormals();
                 const m = wallMatMesh(h, gi); m.userData.shape = h; m.userData.wallMerged = gid; root.add(m); });
             // volumes : maillages, solides, balayages, murs (géométrie commune objGeom3D)
             vis.filter(x => is3DObj(x) && !merged.has(x)).forEach(o => { try {   /* un objet abîmé n'empêche pas la vue 3D */
-                const g = objGeom3D(o, P, Zm, exag, ext); if (!g) return;
+                const Sx = o.wallMat ? SH(o) : null; let g = objGeom3D(o, P, Zm, exag, ext); if (!g) return; if (Sx) { g = g.clone(); g.applyMatrix4(Sx); g.computeVertexNormals(); }
                 const col = o.wallMat ? ((WALL_MATS[o.wallMat] || {}).fill || effectiveColor(o, false)) : effectiveColor(o, false);
                 const TX = o.tex && TEX_LIB.find(t => t.id === o.tex), tm = TX ? texMaterial(o.tex) : null;
                 let m = tm ? new THREE.Mesh(texGeometry(g, TX.tile), tm) : new THREE.Mesh(g, new THREE.MeshLambertMaterial(Object.assign({ color: new THREE.Color(col), side: THREE.DoubleSide }, o.solid ? { transparent: true, opacity: 0.92 } : {})));
@@ -402,12 +405,12 @@
                 if (verIsGlass(o)) { m = new THREE.Mesh(m.geometry, verGlass()); m.renderOrder = 2; try { (verIsWall(o) ? verWallFrame(o, g, P) : verIsRoof(o) ? verRoofFrame(o, m, P) : []).forEach(f => { f.userData.shape = o; root.add(f); }); } catch (e) { mcIncident(e, '3D : véranda'); } }   /* véranda : vitrage + ossature alu */
                 if (tm && selectedShapes.includes(o)) tm.emissive = new THREE.Color(0x5b1840);
                 if (o.wallMat) wallBack(m); m.userData.shape = o; root.add(m);
-                let eg = o.wallMat ? wallEdges3D(o, P, Zm, exag) : null; if (!eg) { eg = new THREE.EdgesGeometry(g, 30); if (o.wallMat || o.csg || o.type === 'mesh') eg = flatEdgesClean(g, eg); }
+                let eg = o.wallMat ? wallEdges3D(o, P, Zm, exag) : null; if (eg && Sx) eg.applyMatrix4(Sx); if (!eg) { eg = new THREE.EdgesGeometry(g, 30); if (o.wallMat || o.csg || o.type === 'mesh') eg = flatEdgesClean(g, eg); }
                 if (o.type !== 'mesh') { const ls = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x111827, transparent: true, opacity: o.sweep ? 0.45 : 0.55 })); ls.userData.edgeOf = o; root.add(ls); }
                 { const a = eg.attributes.position.array; if (a.length < 60000) for (let i = 0; i < a.length; i += 6) { snap(a[i], a[i + 1], a[i + 2], 'end'); snap(a[i + 3], a[i + 4], a[i + 5], 'end'); snap((a[i] + a[i + 3]) / 2, (a[i + 1] + a[i + 4]) / 2, (a[i + 2] + a[i + 5]) / 2, 'mid'); } }
             } catch (e) { mcIncident(e, '3D : ' + (o.name || o.type)); } });
             // menuiseries : cadre, vitrage des fenêtres, vantail des portes, dans chaque ouverture
-            try { const seen = new Set(); vis.filter(x => isWallHatch(x) && is3DObj(x)).forEach(w => wallOpeningsFor(w).forEach(o => { if (seen.has(o) || !o.pts || opHidden(o)) return; seen.add(o); joinery3D(root, w, o, P, Zm, exag); })); } catch (e) { console.error(e); }
+            try { const seen = new Set(); vis.filter(x => isWallHatch(x) && is3DObj(x)).forEach(w => wallOpeningsFor(w).forEach(o => { if (seen.has(o) || !o.pts || opHidden(o)) return; seen.add(o); joinery3D(shRoot(w), w, o, P, Zm, exag); })); } catch (e) { console.error(e); }
             // plateformes : dalle plane à leur cote (bord net)
             zones.forEach(Zo => {
                 let gm;

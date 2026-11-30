@@ -80,4 +80,19 @@ module.exports = { name: 'murs', run: async (H, t) => {
         const n = wallPartsDedupe(P), dos = (k, s) => area(P[k].tri, (N, q) => N.y * s > .99 && Math.abs(q.y - 470.2) < 1e-3);
         return { n: n > 0, betonDos: dos(0, 1), placoDos: dos(1, -1), placoFace: area(P[1].tri, (N, q) => N.y > .99), betonFace: area(P[2].tri, (N, q) => N.y > .99 && Math.abs(q.y - 470.3) < 1e-3), loin: Math.round(P[0].tri[0]) === P[0].tri[0] || P[0].tri[0] > 700 }; });
     t.eq('béton + doublage collés : faces dos à dos retirées, face commune laissée à la plaque (plus de rayures dans les tableaux ni de lignes au plafond)', dd, { n: true, betonDos: 0, placoDos: 0, placoFace: 10, betonFace: 0, loin: true });
+    // 7) mur penché : angle réglé dans le volet (dessin + champ en degrés), toutes les couches penchent d'un bloc, la fenêtre aussi ; flèche et angle au plan
+    const tl = await ev(new Function(`return (async () => { ${mk}
+        host.openings = [{ a: pt(3, 0), b: pt(4, 0), kind: 'fen', sill: 900, h: 1200, pts: openingPts(host, pt(3, 0), pt(4, 0)), layerId: host.layerId }]; invalidateCache(); saveState();
+        selectedShapes = expandGroups([host]); openSelectionParamModal(); spTabGo('walltilt'); const ch = document.querySelector('#selparam-modal details[data-k=walltilt]');
+        const dia = ch && ch.querySelector('.sp-dia'), poign = !!(dia && dia.querySelector('.sp-tilt-h')), cotes = dia ? (dia.textContent.match(/côté/g) || []) : [];
+        const svg = dia.querySelector('svg'), b = svg.getBoundingClientRect(); svg.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: b.left + b.width * 0.62, clientY: b.top + b.height * 0.25, pointerId: 1 })); svg.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 }));
+        const glisse = spTiltVal() > 5; spTiltSet(10); applySelectionLayer();
+        const tilts = shapes.filter(x => x.groupId === gid && x.type === 'hatch').map(x => x.wz.tilt), tous = tilts.length > 1 && tilts.every(v => v === 10);
+        let fl = 0; const c = { save() {}, restore() {}, setLineDash() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, stroke() { fl++; }, fill() {}, strokeText() {}, fillText(t) { c.t = t; } }; drawWallTilt2D(c, false);
+        await loadThree(); await open3D(); await new Promise(r => setTimeout(r, 400)); const rp = V3.root.position, v = new THREE.Vector3(); let top = [], bot = [], fen = [];
+        V3.root.updateMatrixWorld(true); V3.root.traverse(o => { if (!o.isMesh) return; const sh = o.userData.shape; const P = o.geometry.attributes.position;
+            for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); const z = v.z - rp.z, y = v.y - rp.y; if (sh && sh.wallMat && sh.groupId === gid) { if (z > 2.59) top.push(y); if (z < 0.01) bot.push(y); } if (o.userData.opening && !o.userData.leaf && z > 1.9) fen.push(y); } });
+        const avg = (L) => L.reduce((a, b) => a + b, 0) / L.length, dTop = avg(top) - avg(bot), want = -2.6 * Math.tan(10 * Math.PI / 180);
+        close3D(); return { cotes: cotes.length, poign, glisse, tous, plan: fl > 0 && c.t === '10°', haut: Math.abs(dTop - want) < 0.02, fenetre: fen.length > 0 && Math.abs(avg(fen) - avg(bot) - (-2.0 * Math.tan(10 * Math.PI / 180))) < 0.12 }; })()`));
+    t.eq('mur penché : réglé au dessin (poignée) ou en degrés, toutes les couches penchent ensemble (haut décalé de 2,6 m × tan 10°), la fenêtre penche avec le mur, flèche « 10° » au plan', tl, { cotes: 2, poign: true, glisse: true, tous: true, plan: true, haut: true, fenetre: true });
 } };

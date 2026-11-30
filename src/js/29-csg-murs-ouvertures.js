@@ -185,7 +185,7 @@
                 const to2 = (t, j) => [t[j] * ux + t[j + 1] * uy + t[j + 2] * uz, t[j] * vx + t[j + 1] * vy + t[j + 2] * vz], G = new Map();   // (pièce, sens) → triangles en 2D
                 b.L.forEach(x => { const k = x.pi + '|' + x.sg; let g = G.get(k); if (!g) G.set(k, g = { pi: x.pi, sg: x.sg, T: [], idx: [] }); const t = parts[x.pi].tri; g.T.push([[to2(t, x.i), to2(t, x.i + 3), to2(t, x.i + 6), to2(t, x.i)]]); g.idx.push(x.i); });
                 const Gs = [...G.values()]; Gs.forEach(g => { try { g.U = PC.union(...g.T.map(q => [q])); } catch (e) { g.U = null; } });
-                Gs.forEach(g => { if (!g.U) return; let cut = []; Gs.forEach(o => { if (o === g || !o.U || o.pi === g.pi) return; const back = o.sg !== g.sg, lose = !back && (prio(parts[o.pi].h) > prio(parts[g.pi].h) || (prio(parts[o.pi].h) === prio(parts[g.pi].h) && o.pi < g.pi)); if (back || lose) cut.push(o.U); });
+                Gs.forEach(g => { if (!g.U) return; let cut = []; Gs.forEach(o => { if (o === g || !o.U || o.pi === g.pi || (parts[o.pi].sk || '') !== (parts[g.pi].sk || '')) return;   /* un mur penché ne partage pas ses faces avec un mur droit : elles se séparent en penchant */ const back = o.sg !== g.sg, lose = !back && (prio(parts[o.pi].h) > prio(parts[g.pi].h) || (prio(parts[o.pi].h) === prio(parts[g.pi].h) && o.pi < g.pi)); if (back || lose) cut.push(o.U); });
                     if (!cut.length) return; let R; try { R = PC.difference(g.U, ...cut); } catch (e) { return; } const a0 = (M) => M.reduce((s, pg) => s + pg.reduce((s2, r, k) => { let A = 0; for (let j = 0; j + 1 < r.length; j++) A += r[j][0] * r[j + 1][1] - r[j + 1][0] * r[j][1]; return s2 + (k ? -1 : 1) * Math.abs(A) / 2; }, 0), 0);
                     if (Math.abs(a0(R) - a0(g.U)) < 1e-7) return; n++; g.idx.forEach(i => drop[g.pi].add(i)); const sn = [nx * g.sg, ny * g.sg, nz * g.sg], P3 = (q) => [nx * b.d + ux * q[0] + vx * q[1], ny * b.d + uy * q[0] + vy * q[1], nz * b.d + uz * q[0] + vz * q[1]];
                     R.forEach(pg => { const rings = pg.map(r => r.slice(0, -1).map(([x, y]) => new THREE.Vector2(x, y))); if (rings[0].length < 3) return; const pts = rings.flat(), F = THREE.ShapeUtils.triangulateShape(rings[0], rings.slice(1));
@@ -387,6 +387,26 @@
             side.innerHTML = f;
         }
         // en plan : l'ouverture efface le mur, jambages et symbole (vitrage ou battant de porte)
+        // ---- mur penché : tout le mur (couches, ouvertures, menuiseries) penche d'un bloc, d'un angle en degrés depuis la verticale ----
+        // wz.tilt > 0 : vers le côté « n » (à gauche de l'axe du mur, axe pris dans un sens fixe) ; l'axe est relu sur le dessin, il suit donc le mur déplacé ou tourné
+        const wallTilt = (h) => { const t = h && h.wz ? +h.wz.tilt : 0; return isFinite(t) && Math.abs(t) >= 0.05 ? Math.max(-60, Math.min(60, t)) : 0; };
+        function wallTiltAxis(h) { const G = h.groupId ? shapes.filter(x => isWallHatch(x) && x.groupId === h.groupId) : [h], pts = [];
+            G.forEach(x => (x.loops || []).forEach(L => L.forEach(q => pts.push(q)))); if (pts.length < 2) return null;
+            let cx = 0, cy = 0; pts.forEach(q => { cx += q.x; cy += q.y; }); cx /= pts.length; cy /= pts.length; let a = 0, b = 0, c = 0; pts.forEach(q => { const dx = q.x - cx, dy = q.y - cy; a += dx * dx; b += dx * dy; c += dy * dy; });
+            const th = 0.5 * Math.atan2(2 * b, a - c); let ux = Math.cos(th), uy = Math.sin(th); if (ux < -1e-9 || (Math.abs(ux) <= 1e-9 && uy < 0)) { ux = -ux; uy = -uy; }
+            return { c: { x: cx, y: cy }, u: { x: ux, y: uy }, n: { x: -uy, y: ux }, G }; }
+        // cisaillement 3D : chaque point monte de (Z − pied) et glisse de cette hauteur × tan(angle) vers le côté choisi (vue 3D : x = est, y = nord, z exagéré)
+        function wallShear3D(h, Zm, exag) { const t = wallTilt(h); if (!t || !h.wz || !hasZ(h.wz.b)) return null; const A = wallTiltAxis(h); if (!A) return null;
+            const k = Math.tan(t * Math.PI / 180) / (exag || 1), nx = A.n.x, ny = -A.n.y, l = Math.hypot(nx, ny) || 1, ax = k * nx / l, ay = k * ny / l, zb = Zm(h.wz.b);
+            return new THREE.Matrix4().set(1, 0, ax, -ax * zb, 0, 1, ay, -ay * zb, 0, 0, 1, 0, 0, 0, 0, 1); }
+        // repère au plan : une flèche vers le côté où le mur penche, avec l'angle
+        function drawWallTilt2D(ctx, isPrinting) { const seen = new Set(), ls = camera.zoom;
+            shapes.forEach(h => { if (!isWallHatch(h) || !wallTilt(h)) return; const k = h.groupId || h; if (seen.has(k)) return; seen.add(k); const l = layers.find(x => x.id === (h.layerId || 'layer-0')); if ((l && l.visible === false) || lvlHidden(h)) return;
+                const A = wallTiltAxis(h); if (!A) return; const t = wallTilt(h), s = Math.sign(t), nx = A.n.x * s, ny = A.n.y * s, L = 34 / ls, x0 = A.c.x, y0 = A.c.y, x1 = x0 + nx * L, y1 = y0 + ny * L, hw = 7 / ls;
+                ctx.save(); ctx.setLineDash([]); ctx.strokeStyle = ctx.fillStyle = isPrinting ? '#000' : '#bef264'; ctx.lineWidth = 2 / ls; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(x1 + nx * hw, y1 + ny * hw); ctx.lineTo(x1 - ny * hw * 0.7, y1 + nx * hw * 0.7); ctx.lineTo(x1 + ny * hw * 0.7, y1 - nx * hw * 0.7); ctx.closePath(); ctx.fill();
+                ctx.font = `bold ${12 / ls}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const tx = x1 + nx * 18 / ls, ty = y1 + ny * 18 / ls, txt = nfr(Math.abs(t), Math.abs(t) % 1 ? 1 : 0) + '°';
+                if (!isPrinting) { ctx.lineWidth = 3 / ls; ctx.strokeStyle = '#1a2e05'; ctx.strokeText(txt, tx, ty); } ctx.fillText(txt, tx, ty); ctx.restore(); }); }
         function drawOpenings2D(ctx, isPrinting) {
             const bg = isPrinting ? '#ffffff' : '#1e1e1e', ls = camera.zoom;
             shapes.forEach(h => { if (!h.openings || !h.openings.length) return; const l = layers.find(x => x.id === (h.layerId || 'layer-0')); if ((l && l.visible === false) || lvlHidden(h)) return; const dim = !isPrinting && lvlOn && lvlBelow(h); if (dim) { ctx.save(); ctx.globalAlpha *= 0.3; }   /* ouverture d'un étage du dessous : translucide comme son mur */
