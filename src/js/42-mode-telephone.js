@@ -120,23 +120,46 @@
            on garde celui qui laisse le plus d'eau sur le site (cuvettes, film d'eau), puis celui qui ruisselle le plus */
         const phCands = (S) => { const a = S.slice().sort((x, y) => y.peak - x.peak || y.tot - x.tot).slice(0, 3), b = S.slice().sort((x, y) => y.tot - x.tot).slice(0, 2); return a.concat(b.filter(x => !a.includes(x))); };
         function phRain(E, W) { E.d.fill(0); E.dmax.fill(0); E.out = 0; E.rainV = 0; E.infV = 0; E.t = 0; if (E.spill) E.spill.length = 0; E.hyeto = W.hyeto; E.I = W.peak; E.Tr = W.h * 60; E.Td = 30; ecRun(E, undefined, undefined, 30); let held = 0; for (let k = 0; k < E.n; k++) held += E.d[k] * E.c * E.c; return held; }
+        // écran d'attente du test pluvio : une maison au fond d'une vallée, un nuage la traverse de gauche à droite, il pleut, l'eau monte jusqu'à engloutir la maison puis redescend
+        function phPvAnim(onStop) { const el = document.createElement('div'); el.id = 'ph-pv-wait';
+            el.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(3,7,18,.72);display:flex;align-items:center;justify-content:center;padding:16px';
+            el.innerHTML = `<div style="background:#0f172a;border:1px solid #334155;border-radius:16px;padding:14px 14px 16px;width:min(340px,100%);text-align:center;color:#e5e7eb;font:14px system-ui,sans-serif;box-shadow:0 12px 40px #0008">
+                <svg viewBox="0 0 300 170" style="width:100%;display:block;border-radius:10px" aria-hidden="true"><style>.pvr{stroke:#93c5fd;stroke-width:1.6;stroke-linecap:round;stroke-dasharray:5 9;animation:pvr .45s linear infinite}@keyframes pvr{to{stroke-dashoffset:-14}}</style>
+                <defs><linearGradient id="pvw-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#475569"/><stop offset="1" stop-color="#94a3b8"/></linearGradient><clipPath id="pvw-val"><path d="M0 0H300V42Q238 58 192 140H108Q62 58 0 42Z"/></clipPath></defs>
+                <rect width="300" height="170" fill="url(#pvw-sky)"/>
+                <g id="pvw-rain" opacity="0">${Array.from({ length: 9 }, (_, i) => `<line class="pvr" x1="${-32 + i * 8}" y1="18" x2="${-38 + i * 8}" y2="150" style="animation-delay:-${(i * 0.07).toFixed(2)}s"/>`).join('')}</g>
+                <path d="M0 42Q62 58 108 140H192Q238 58 300 42V170H0Z" fill="#3f6212"/><path d="M0 60Q70 76 112 146H188Q230 76 300 60V170H0Z" fill="#4d7c0f"/>
+                <g transform="translate(131,113)"><rect x="2" y="12" width="34" height="18" fill="#f5f5f4"/><polygon points="-3,14 19,-2 41,14" fill="#b91c1c"/><rect x="7" y="18" width="8" height="12" fill="#78350f"/><rect x="21" y="16" width="9" height="7" fill="#7dd3fc" stroke="#e7e5e4" stroke-width="1"/></g>
+                <rect id="pvw-water" x="0" y="170" width="300" height="60" fill="#2563eb" opacity=".78" clip-path="url(#pvw-val)"/>
+                <g id="pvw-cloud"><ellipse cx="0" cy="22" rx="34" ry="12" fill="#e2e8f0"/><circle cx="-14" cy="14" r="13" fill="#e2e8f0"/><circle cx="8" cy="10" r="16" fill="#f1f5f9"/><circle cx="24" cy="17" r="10" fill="#e2e8f0"/></g></svg>
+                <div style="margin-top:10px;font-weight:600">Test pluviométrique</div><div id="pvw-sub" style="color:#94a3b8;font-size:12px;margin-top:2px">Archives météo…</div>
+                <div style="height:8px;background:#1e293b;border-radius:4px;margin:10px 4px 4px;overflow:hidden"><div id="pvw-bar" style="height:100%;width:0;background:#bef264;transition:width .2s"></div></div><div id="pvw-pc" style="font-size:12px;color:#cbd5e1">0 %</div>
+                <button type="button" id="pvw-stop" style="margin-top:10px;padding:9px 22px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:#e5e7eb;font-size:14px">Arrêter</button></div>`;
+            document.body.appendChild(el); el.querySelector('#pvw-stop').onclick = () => { onStop(); el.querySelector('#pvw-pc').textContent = 'Arrêt…'; };
+            const set = (f, sub) => { f = Math.max(0, Math.min(1, f)); const q = (s) => el.querySelector(s); if (!q('#pvw-cloud')) return; const x = -45 + 390 * f;
+                q('#pvw-cloud').setAttribute('transform', `translate(${x.toFixed(1)},0)`); q('#pvw-rain').setAttribute('transform', `translate(${x.toFixed(1)},0)`);
+                q('#pvw-rain').setAttribute('opacity', x > 40 && x < 270 ? '1' : '0');   // il pleut tant que le nuage est au-dessus de la vallée
+                const lv = Math.pow(Math.sin(Math.PI * Math.max(0, Math.min(1, (f - 0.12) / 0.8))), 1.3); q('#pvw-water').setAttribute('y', (142 - 46 * lv).toFixed(1));   // l'eau monte, engloutit la maison, redescend
+                q('#pvw-bar').style.width = Math.round(f * 100) + '%'; if (!/Arrêt/.test(q('#pvw-pc').textContent)) q('#pvw-pc').textContent = Math.round(f * 100) + ' %'; if (sub) q('#pvw-sub').textContent = sub; };
+            set(0); return { set, close: () => el.remove() }; }
         async function phPluvioGo() { const b = document.getElementById('ph-pv-go'), el = document.getElementById('ph-pv-res'), say = (h) => { if (el) el.innerHTML = h; };
             const busy = (on, t) => { if (b) { b.disabled = on; b.textContent = t || '💧 Lancer le test + PDF'; } };
             let E = null; try { E = ecGrid(15000); } catch (e) {} if (!E) { say('<div class="ph-err">Il faut un terrain (au moins 3 points cotés) pour faire pleuvoir.</div>'); return; }
             const ll = ecLatLon(E); if (!ll) { say('<div class="ph-err">Le plan n\'est pas géoréférencé : impossible de savoir où chercher les orages.</div>'); return; }
+            let stop = false; const A = phPvAnim(() => { stop = true; }), fin = (h) => { A.close(); busy(false); if (h != null) say(h); }; A.set(0.03, 'Lecture des archives météo (10 ans)…');
             busy(true, '⏳ Archives météo…'); say('Lecture des pluies horaires des 10 dernières années au point ' + nfr(ll.lat, 4) + ' N, ' + nfr(ll.lon, 4) + ' E…');
             let S = null; try { const end = new Date(Date.now() - 7 * 864e5), st = new Date(end.getTime() - 10 * 365.25 * 864e5), d = (x) => x.toISOString().slice(0, 10);
                 const r = await fetch('https://archive-api.open-meteo.com/v1/archive?latitude=' + ll.lat.toFixed(4) + '&longitude=' + ll.lon.toFixed(4) + '&start_date=' + d(st) + '&end_date=' + d(end) + '&hourly=precipitation&timezone=Europe%2FParis');
                 if (!r.ok) throw new Error('service météo : ' + r.status); const J = await r.json(), H = J.hourly || {}; if (!H.time || !H.precipitation) throw new Error('réponse vide'); S = ecStorms(H.time, H.precipitation, 8); }
-            catch (e) { busy(false); say('<div class="ph-err">Archives météo injoignables (' + phEsc(e.message || e) + '). Il faut une connexion Internet.</div>'); return; }
-            const C = phCands(S); if (!C.length) { busy(false); say('Aucun épisode de plus de 5 mm sur 10 ans à ce point.'); return; }
-            let W = C[0], best = -1; for (let i = 0; i < C.length; i++) { busy(true, '⏳ Orage ' + (i + 1) + ' / ' + C.length + '…'); say('Essai des ' + C.length + ' plus gros orages sur le terrain fini, pour garder le plus défavorable…'); await new Promise(r => setTimeout(r, 20));
+            catch (e) { fin('<div class="ph-err">Archives météo injoignables (' + phEsc(e.message || e) + '). Il faut une connexion Internet.</div>'); return; }
+            if (stop) { fin('Test arrêté.'); return; } const C = phCands(S); if (!C.length) { fin('Aucun épisode de plus de 5 mm sur 10 ans à ce point.'); return; }
+            let W = C[0], best = -1; for (let i = 0; i < C.length; i++) { busy(true, '⏳ Orage ' + (i + 1) + ' / ' + C.length + '…'); say('Essai des ' + C.length + ' plus gros orages sur le terrain fini, pour garder le plus défavorable…'); A.set(0.15 + 0.7 * i / C.length, 'Orage ' + (i + 1) + ' sur ' + C.length + ' essayé sur le terrain…'); await new Promise(r => setTimeout(r, 60)); if (stop) { fin('Test arrêté.'); return; }
                 const h = phRain(E, C[i]), sc = h * 1e3 + E.out; if (sc > best + 1e-9) { best = sc; W = C[i]; } }
-            const dl = new Date(W.start).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); busy(true, '⏳ Il pleut…'); say(`Orage le plus défavorable : <b>${dl}</b>, ${nfr(W.tot, 0)} mm en ${W.h} h, pointe ${nfr(W.peak, 0)} mm/h. Simulation sur le terrain fini…`); await new Promise(r => setTimeout(r, 30));
+            const dl = new Date(W.start).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); busy(true, '⏳ Il pleut…'); say(`Orage le plus défavorable : <b>${dl}</b>, ${nfr(W.tot, 0)} mm en ${W.h} h, pointe ${nfr(W.peak, 0)} mm/h. Simulation sur le terrain fini…`); A.set(0.88, 'Le plus défavorable : ' + dl); await new Promise(r => setTimeout(r, 60)); if (stop) { fin('Test arrêté.'); return; }
             try { const held = phRain(E, W); E.storm = { start: W.start, tot: W.tot, h: W.h, peak: W.peak, hyeto: W.hyeto, ll, n: S.length, tried: C.length }; pluvioSaveTest(E, held); const N = pluvioCfg(); N.I = Math.round(W.peak); N.Tr = 60; N.S = pluvioSurf();   // pluie de projet de la note : l'heure la plus forte de l'orage
                 pluvioPDF(); const ov = (E.ret || []).filter(z => z.pct >= 0.98).length;
                 say(`<div>Orage du <b>${dl}</b> : ${nfr(W.tot, 0)} mm en ${W.h} h, pointe ${nfr(W.peak, 0)} mm/h.</div><div>Pluie ${nfr(E.rainV, 1)} m³ · infiltrée ${nfr(E.infV, 1)} m³ · sortie ${nfr(E.out, 1)} m³ · <b>retenue ${nfr(held, 2)} m³</b></div><div>${E.ret.length ? E.ret.length + ' cuvette(s)' + (ov ? ', dont <b>' + ov + ' pleine(s)</b>' : '') : '✓ Aucune cuvette : l\'eau a partout une pente pour partir.'}</div><div class="ph-ok">📄 Note pluviométrique enregistrée (PDF).</div>`); }
-            catch (e) { say('<div class="ph-err">Test impossible : ' + phEsc(e.message || e) + '</div>'); } busy(false); }
+            catch (e) { say('<div class="ph-err">Test impossible : ' + phEsc(e.message || e) + '</div>'); } A.set(1); await new Promise(r => setTimeout(r, 250)); fin(); }
         // ---- plan au doigt : glisser, pincer, double touche
         function phPlanTouch() { const cv = canvas; let last = null, tapT = 0, tapX = 0, tapY = 0, moved = false;
             const pts = (e) => Array.from(e.touches).map(t => { const r = cv.getBoundingClientRect(); return { x: t.clientX - r.left, y: t.clientY - r.top }; });

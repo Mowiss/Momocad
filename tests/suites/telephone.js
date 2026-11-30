@@ -100,4 +100,9 @@ module.exports = { name: 'telephone', page: { phone: true }, run: async (H, t) =
     await p.setViewportSize({ width: 851, height: 393 }); await H.wait(400); await p.waitForFunction(() => canvas.width === innerWidth, null, { timeout: 5000 }).catch(() => {});
     const l = await ev(() => { const m = document.getElementById('ph-momo').getBoundingClientRect(), o = document.getElementById('ph-open').getBoundingClientRect(); return { momo: m.left > innerWidth / 2 && m.bottom <= innerHeight + 1, ouvrir: o.top < 80, canvas: canvas.width === innerWidth && canvas.height === innerHeight }; });
     t.eq('paysage : Ouvrir en haut, Momo à droite, le plan occupe tout l\'écran', l, { momo: true, ouvrir: true, canvas: true });
+    // 6) attente du test pluvio : le nuage traverse la vallée, il pleut au-dessus d'elle, l'eau monte jusqu'à engloutir la maison puis redescend ; « Arrêter » prévient
+    const pv = await ev(() => { let st = false; const A = phPvAnim(() => { st = true; }), q = (s) => document.querySelector(s), X = () => +/translate\(([-\d.]+)/.exec(q('#pvw-cloud').getAttribute('transform'))[1], Wy = () => +q('#pvw-water').getAttribute('y');
+        const r = []; [0.05, 0.5, 0.97].forEach(f => { A.set(f); r.push({ x: X(), w: Wy(), pluie: q('#pvw-rain').getAttribute('opacity') === '1' }); }); q('#pvw-stop').click(); A.close();
+        return { traverse: r[0].x < r[1].x && r[1].x < r[2].x, monte: r[1].w < 113 && r[0].w > 135 && r[2].w > 135, pluie: !r[0].pluie && r[1].pluie && !r[2].pluie, arret: st, parti: !q('#ph-pv-wait') }; });
+    t.eq('Test pluvio au téléphone : écran d\'attente — nuage qui traverse la vallée, pluie au-dessus, l\'eau engloutit la maison puis redescend ; Arrêter', pv, { traverse: true, monte: true, pluie: true, arret: true, parti: true });
 } };
