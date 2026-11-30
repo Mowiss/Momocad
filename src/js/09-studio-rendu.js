@@ -203,6 +203,9 @@
         function rdLightAt(L, C, d, rr) { L.position.set(C.x + d.x * rr * 2.5, C.y + d.y * rr * 2.5, C.z + d.z * rr * 2.5); L.target.updateMatrixWorld(); }
         function rdShadowsOff() { [V3.sun, V3.rdSky].forEach(L => { if (!L) return; L.castShadow = false; if (L.shadow && L.shadow.map) { L.shadow.map.dispose(); L.shadow.map = null; } });
             if (V3.rdSky) { V3.scene.remove(V3.rdSky); V3.scene.remove(V3.rdSky.target); V3.rdSky = null; } if (V3.sun.target.parent) V3.sun.target.parent.remove(V3.sun.target); V3.sun.target.position.set(0, 0, 0); V3.sun.target.updateMatrixWorld(); }
+        function rdFreeGpu(scene) { const seen = new Set(); scene.traverse(o => { if (o.geometry && !seen.has(o.geometry)) { seen.add(o.geometry); try { o.geometry.dispose(); } catch (e) {} }
+                (Array.isArray(o.material) ? o.material : o.material ? [o.material] : []).forEach(m => { Object.keys(m).forEach(k => { const t = m[k]; if (t && t.isTexture && !t.isRenderTargetTexture && !seen.has(t)) { seen.add(t); try { t.dispose(); } catch (e) {} } }); }); });
+            if (scene.background && scene.background.isTexture) try { scene.background.dispose(); } catch (e) {} return seen.size; }
         async function studioRender() {
             if (!V3 || !V3.root || RD) return; const Q = RD_Q[studio.q] || RD_Q.standard, [aw, ah] = ST_FMT[studio.fmt] || ST_FMT['16:9'];
             let [W, H] = stResWH(); const mx = Math.min(8192, V3.renderer.capabilities.maxTextureSize || 4096); if (W > mx || H > mx) { const k = mx / Math.max(W, H); W = Math.round(W * k); H = Math.round(H * k); }
@@ -222,6 +225,9 @@
                 V3.hq = { tree: studio.tree ? Q.tree : 1, terr: Q.terr, grass: studio.grass ? Q.grass : 0, earth: !!studio.earth, riv: !!studio.riv, wave: !!studio.wave, bed: !!studio.bed, realHD: !!studio.realHD, leaf: studio.leaf !== false, rc };
                 try { build3DScene(); } finally { V3.hq = null; }
                 rdStep('Préparation de la lumière…', 0); await rdWait();
+                /* mémoire de la carte graphique : le rendu a son propre contexte, qui recharge toutes les textures et tous les maillages. Les copies de la vue 3D sont libérées d'abord
+                   (elles se rechargent toutes seules ensuite) : sans cela, sur une grosse scène (arbres HD, relief réel HD), la carte graphique sature et les grandes photos du relief lointain ne passent plus */
+                rdFreeGpu(V3.scene);
                 R = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true }); R.setPixelRatio(1); R.setSize(W, H, false); R.setClearColor(V3.renderer.getClearColor(new THREE.Color()), 1); if ('outputColorSpace' in R) R.outputColorSpace = V3.renderer.outputColorSpace; else R.outputEncoding = V3.renderer.outputEncoding; R.clippingPlanes = v3CutPlanes();
                 const sh = !!studio.sh; R.shadowMap.enabled = sh; R.shadowMap.type = THREE.PCFSoftShadowMap;
                 V3.root.updateMatrixWorld(true); V3.root.traverse(o => { if (!o.isMesh) return; const tr = o.material && o.material.transparent; o.castShadow = sh && !o.userData.grass && !o.userData.water && !(o.userData.grain && stGranD() < 0.03) && !o.userData.drape && !(tr && o.material.opacity < 0.7); o.receiveShadow = sh; });
