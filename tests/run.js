@@ -26,7 +26,7 @@ async function runSuite0(browser, file) {
         if (S.tuto) { await H.ev(t => startTuto(t), S.tuto); await H.wait(1200); }
         await Promise.race([S.run(H, rec), new Promise((_, rj) => setTimeout(() => rj(new Error('délai dépassé (' + (S.timeout || 180) + ' s)')), (S.timeout || 180) * 1000))]);
         await H.shot(name);
-    } catch (e) { res.fatal = e.message.split('\n').slice(0, 4).join(' | ') + (pg && pg.navs && pg.navs.length ? ' | page partie vers : ' + pg.navs.join(' , ') : ''); try { pg && await pg.p.screenshot({ path: path.join(OUT, name + '.png') }); } catch (e2) {} }
+    } catch (e) { await new Promise(r => setTimeout(r, 600)); res.fatal = e.message.split('\n').slice(0, 4).join(' | ') + (pg && pg.navs && pg.navs.length ? ' | page partie : ' + pg.navs.join(' , ') : ''); try { pg && await pg.p.screenshot({ path: path.join(OUT, name + '.png') }); } catch (e2) {} }
     if (pg) {
         rec.ok('aucune erreur JavaScript', !pg.errs.length, pg.errs.slice(0, 3).join(' | '));
         const unexpected = pg.alerts.filter(a => !(S.alertsOk || []).some(r => r.test(a)));

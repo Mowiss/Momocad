@@ -34,6 +34,8 @@ async function openPage(browser, opts = {}) {
     await p.waitForFunction(() => typeof shapes !== 'undefined' && typeof draw === 'function', null, { timeout: 15000 });
     await p.evaluate(() => { const s = document.getElementById('mc-splash'); if (s) s.remove(); });
     await p.waitForTimeout(400); navs.started = true;
+    /* d'où vient une navigation imprévue : la raison donnée par le navigateur (lien, formulaire, script, rechargement…) et l'adresse */
+    try { const cdp = await ctx.newCDPSession(p); await cdp.send('Page.enable'); cdp.on('Page.frameRequestedNavigation', e => navs.push('demandée (' + e.reason + (e.disposition ? ', ' + e.disposition : '') + ') vers ' + String(e.url).slice(0, 100))); } catch (e) {}
     return { p, ctx, errs, alerts, cons, navs };
 }
 
