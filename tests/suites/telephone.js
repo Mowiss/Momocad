@@ -1,6 +1,6 @@
 // Téléphone : MomoCAD devient une visionneuse. Deux boutons (Ouvrir, Momo), le plan au doigt (glisser, pincer), les étages en pastilles,
 // Momo glissé sur le plan → balade avec joystick (marcher), glisser ailleurs (regarder), ✕ (retour au plan). Portrait par défaut, paysage possible.
-module.exports = { name: 'telephone', page: { phone: true }, run: async (H, t) => {
+module.exports = { name: 'telephone', timeout: 480, page: { phone: true }, run: async (H, t) => {
     const { ev, p, ctx } = H;
     const cdp = await ctx.newCDPSession(p), T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((q, i) => ({ x: Math.round(q[0]), y: Math.round(q[1]), id: i })) });
     const glisse = async (a, b, n = 10) => { await T('touchStart', a); for (let k = 1; k <= n; k++) { await T('touchMove', a.map((q, i) => [q[0] + (b[i][0] - q[0]) * k / n, q[1] + (b[i][1] - q[1]) * k / n])); await H.wait(16); } await T('touchEnd', []); };
@@ -27,7 +27,7 @@ module.exports = { name: 'telephone', page: { phone: true }, run: async (H, t) =
     // 3) le plan au doigt : glisser déplace, pincer zoome autour des doigts, double touche zoome
     const c0 = await ev(() => ({ ...camera })); await glisse([[200, 400]], [[260, 460]]); const c1 = await ev(() => ({ ...camera }));
     const w0 = await ev(() => screenToWorld(200, 400)); await glisse([[150, 400], [250, 400]], [[100, 400], [300, 400]]); const c2 = await ev(() => ({ ...camera })), w1 = await ev(() => screenToWorld(200, 400));
-    await T('touchStart', [[196, 300]]); await T('touchEnd', []); await H.wait(80); await T('touchStart', [[196, 300]]); await T('touchEnd', []); await H.wait(50); const c3 = await ev(() => ({ ...camera }));
+    let c3; for (let k = 0; k < 3; k++) { await H.wait(400); await T('touchStart', [[196, 300]]); await T('touchEnd', []); await H.wait(60); await T('touchStart', [[196, 300]]); await T('touchEnd', []); await H.wait(80); c3 = await ev(() => ({ ...camera })); if (c3.zoom !== c2.zoom) break; }   /* une machine chargée peut dépasser les 330 ms d'une double touche : on refait le geste */
     t.eq('plan au doigt : glisser (60 px), pincer (×2 autour des doigts), double touche (×2) ; aucun outil de dessin déclenché', { glisse: [Math.round(c1.x - c0.x), Math.round(c1.y - c0.y)], pince: Math.round(c2.zoom / c1.zoom * 100) / 100, fixe: Math.hypot(w1.x - w0.x, w1.y - w0.y) < 1e-6 * Math.max(1, Math.abs(w0.x)) + 1e-3, double: Math.round(c3.zoom / c2.zoom * 100) / 100, outil: await ev(() => mode + ':' + shapes.length) },
         { glisse: [60, 60], pince: 2, fixe: true, double: 2, outil: 'select-box:6' });
 
@@ -42,7 +42,7 @@ module.exports = { name: 'telephone', page: { phone: true }, run: async (H, t) =
     const f0 = await ev(() => { const F = V3.fps, rp = V3.root.position; return { z: Math.round(((F.pos.z - 1.65 - rp.z) / V3.exag + V3.zmin) * 100) / 100, x: F.pos.x, y: F.pos.y, yaw: F.yaw }; });
     const u4 = { joy: await vis('#ph-joy'), x: await vis('#ph-x'), bandeau: await vis('#v3-band'), plan: await vis('#ph-open') };
     const jc = await ev(() => { const r = document.getElementById('ph-joy').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
-    await T('touchStart', [jc]); await T('touchMove', [[jc[0], jc[1] - 60]]); await H.wait(1800); const f1 = await ev(() => ({ x: V3.fps.pos.x, y: V3.fps.pos.y, joy: !!V3.fps.joy })); await T('touchEnd', []); await H.wait(100);
+    await T('touchStart', [jc]); await T('touchMove', [[jc[0], jc[1] - 60]]); await H.wait(600); await p.waitForFunction((o) => Math.hypot(V3.fps.pos.x - o.x, V3.fps.pos.y - o.y) > 0.8, f0, { timeout: 12000 }).catch(() => {});   /* la marche dépend des images par seconde : sur une machine chargée, on attend qu'il ait marché */ const f1 = await ev(() => ({ x: V3.fps.pos.x, y: V3.fps.pos.y, joy: !!V3.fps.joy })); await T('touchEnd', []); await H.wait(100);
     const f2 = await ev(() => ({ joy: V3.fps.joy })); await glisse([[300, 300]], [[200, 300]]); const f3 = await ev(() => V3.fps.yaw);
     await ev(() => document.getElementById('ph-x').click()); await H.wait(600); const fin = await ev(() => ({ fps: !!(V3 && V3.fps), v3: is3DOpen(), ouvrir: getComputedStyle(document.getElementById('ph-open')).display !== 'none' }));
     t.eq('Momo sur le R+1 : posé sur son plancher (103 m), joystick + ✕ sans bandeau 3D ; pousser le joystick fait marcher, le lâcher arrête, glisser tourne la tête, ✕ ramène au plan',

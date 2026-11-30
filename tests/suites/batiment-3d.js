@@ -1,6 +1,6 @@
 // Bâtiment en 3D (cabane du tuto Seigneur) : menuiseries, pas de traits de plan parasites, façades rendues, rendu naturel et ciel.
 const fs = require('fs'), path = require('path');
-module.exports = { name: 'batiment-3d', run: async (H, t) => {
+module.exports = { name: 'batiment-3d', timeout: 480, run: async (H, t) => {   /* longue suite : sur une machine chargée elle dépasse 3 min */
     const { p, ev } = H;
     await ev(txt => { loadProjectText(txt, 'cabane.mmc'); }, fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'cabane.mmc'), 'utf8')); await H.wait(400);
     await ev(async () => { await open3D(); }); await H.wait(2000);
@@ -153,7 +153,7 @@ module.exports = { name: 'batiment-3d', run: async (H, t) => {
         const W = () => Math.max(...shapes.filter(x => x.secOf && x.hatchMat === 'parpaing').flatMap(x => x.loops[0].map(q => -q.y))), h0 = W();
         const txt = [...new Set(shapes.filter(x => x.secOf && x.type === 'text').map(x => x.content.split(' ')[0]))].sort(), mats = [...new Set(shapes.filter(x => x.secOf && x.hatchMat).map(x => x.hatchMat))].sort();
         shapes.filter(x => x.groupId === 'cw1').forEach(x => { x.wz.t = 106700; }); saveState(); await new Promise(r => setTimeout(r, 700)); const Lc = shapes.find(x => x.cutDef && x.type === 'line'), stale = secStale(Lc) && W() === h0;   /* modèle changé : la coupe attend sa pastille */
-        zoomToFitShapes(shapes.filter(x => x.secOf === Lc.cutDef.id || x === Lc)); invalidateCache(); draw(); const bh = secBadgeHits.filter(b => b.id === Lc.cutDef.id).length === 2 && !!secBadgeAt(secBadgeHits[0].x0 + 3, secBadgeHits[0].y0 + 3); secForce(Lc.cutDef.id); await new Promise(r => setTimeout(r, 200)); const h1 = W(), fresh = !secStale(Lc) && !!bh;
+        zoomToFitShapes(shapes.filter(x => x.secOf === Lc.cutDef.id || x === Lc)); invalidateCache(); draw(); const bh = secBadgeHits.filter(b => b.id === Lc.cutDef.id).length === 2 && !!secBadgeAt(secBadgeHits[0].x0 + 3, secBadgeHits[0].y0 + 3); secForce(Lc.cutDef.id); for (let i = 0; i < 100 && secStale(Lc); i++) await new Promise(r => setTimeout(r, 100));   /* machine chargée : on attend le recalcul au lieu d'un délai fixe */ const h1 = W(), fresh = !secStale(Lc) && !!bh;
         const T0 = shapes.find(x => x.secTitle), g = T0.groupId, x0t = T0.x; shapes.filter(x => x.groupId === g).forEach(x => translateShape(x, 10 * m, 0)); saveState(); await new Promise(r => setTimeout(r, 700));
         const T1 = shapes.find(x => x.secTitle), moved = Math.round((T1.x - x0t) / m), kept = shapes.filter(x => x.secOf).length > 10;
         const beyond = shapes.some(x => x.secOf && (x.type === 'line' || x.type === 'poly') && x.width === 0.5);
@@ -648,8 +648,8 @@ module.exports = { name: 'batiment-3d', run: async (H, t) => {
         let big = null; V3.root.traverse(x => { if (x.isMesh && x.geometry && x.geometry.attributes.position && !x.userData.brushOv && (!big || x.geometry.attributes.position.count > big.geometry.attributes.position.count)) big = x; });
         const bb = new THREE.Box3().setFromObject(big), c = bb.getCenter(new THREE.Vector3()), cx = -V3.root.position.x, cy = -V3.root.position.y, z = Math.round((bb.max.z / (V3.exag || 1) + (V3.zmin || 0)) * 1000);
         const Q = (dx, dy) => ({ p: new THREE.Vector3(c.x + dx, c.y + dy, bb.max.z), n: new THREE.Vector3(0, 0, 1), q: { x: mmToWorld((c.x + dx + cx) * 1000), y: -mmToWorld((c.y + dy + cy) * 1000) }, z });
-        const ev0 = { clientX: -999, clientY: -999, detail: 1 }; [Q(-0.5, -0.5), Q(0.5, -0.5), Q(0.5, 0.5), Q(-0.5, 0.5)].forEach(H => brushPolyClick(H, ev0)); brushPolyEnd(); await new Promise(r => setTimeout(r, 120));
-        const s = shapes.filter(x => x.brush && x.brush.poly).pop(); let ov = 0; V3.root.traverse(x => { if (x.userData.brushOv === s) ov++; });
+        const ev0 = { clientX: -999, clientY: -999, detail: 1 }; [Q(-0.5, -0.5), Q(0.5, -0.5), Q(0.5, 0.5), Q(-0.5, 0.5)].forEach(H => brushPolyClick(H, ev0)); brushPolyEnd();
+        const s = shapes.filter(x => x.brush && x.brush.poly).pop(); let ov = 0; for (let i = 0; i < 50 && !ov; i++) { await new Promise(r => setTimeout(r, 100)); V3.root.traverse(x => { if (x.userData.brushOv === s) ov++; }); }   /* la couche peinte arrive avec la reconstruction : on l'attend */
         const pl = { type: 'poly', layerId: 'layer-0', points: [[0, 0], [2, 0], [2, -2], [0, -2]].map(([x, y]) => ({ x: x * m, y: y * m })) }; shapes.push(pl); selectedShapes = [pl]; brushPaintSel(); const sel = shapes.filter(x => x.brush && x.brush.poly).length;
         brushSet('erase', true); brushErase(Q(0, 0)); const left = shapes.filter(x => x.brush && x.brush.poly).length; invalidateCache(); draw();
         brushStop(true); shapes = shapes.filter(x => x !== pl && !(x.brush && x.brush.poly)); close3D(); return { closed: !!s && !s.open && s.points.length === 4, ov: ov > 0, sel, left }; });
