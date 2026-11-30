@@ -14,7 +14,8 @@
             const seen = (pred) => P.some(v => { const r = dosVpRect(v); return r && M.some(s => pred(s) && dosIn(r, s)); });
             if (kind === 'sit') { const S = (L.vps || []).filter(v => v.kind === 'sit'); if (!S.length) { bad('pas de plan de situation : palette Présentation › Plan de situation'); return out; }
                 const o = sitOpt(S[0]); if (!isFinite(o.lat)) bad('lieu inconnu : bouton ⌖ › adresse'); else ok('carte du lieu');
-                o.pin ? ok('doigt sur le terrain') : warn('pas de doigt sur le terrain (double-clic dans la carte, clic sur le terrain)');
+                (o.parcels && o.parcels.length && o.parOn !== false) ? ok('parcelle surlignée') : o.pin ? ok('doigt sur le terrain') : warn('ni parcelle surlignée ni doigt sur le terrain (bouton ⌖ › Parcelle du projet, ou double-clic dans la carte puis clic sur le terrain)');
+                (o.lab && o.lab.on) ? ok('pastille (commune, rue, coordonnées)') : warn('pas de pastille commune, rue, coordonnées (bouton ⌖)');
                 o.cmp.on ? ok('nord') : bad('pas de nord (bouton ⌖ › Nord)'); o.bar.on ? ok('échelle graphique') : warn('pas d\'échelle graphique (bouton ⌖)');
                 (o.S >= 5000 && o.S <= 25000) ? ok('échelle 1/' + nfr(o.S, 0)) : warn('échelle 1/' + nfr(o.S, 0) + ' (d\'habitude entre 1/5 000 et 1/25 000)'); return out; }
             if (kind === 'masse') { if (!P.length) { bad('pas de fenêtre de plan'); return out; } const sc = Math.max(...P.map(v => v.scale || 0));

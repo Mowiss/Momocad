@@ -932,7 +932,7 @@
         { id: 'build', level: 'Dieu', title: 'Construire juste — une pergola', desc: 'Exercice : une pergola de 4 × 3 m. Dalle, traits de construction parallèles, poteaux aux croisements, poutres, trait de coupe, mesure et découpe dans la vue 3D', minutes: 25, steps: BUILD, setup: () => setupExercise(-1.2, 5.2, -1.5, 4.5, 380) },
     ];
     let STEPS = null, done = [];   // STEPS null : Momo est actif, sans tuto en cours (menu)
-    let view = 'home', menuMsg = '', pinned = false, cele = [], last3D = false, lastH = 0, root, bubble, ring, tip, momo, idx = 0, ctx = {}, timer = null;
+    let advice = null, view = 'home', menuMsg = '', pinned = false, cele = [], last3D = false, lastH = 0, root, bubble, ring, tip, momo, idx = 0, ctx = {}, timer = null;
 
     function build() {
         if (!document.getElementById('mt-css')) { const st = document.createElement('style'); st.id = 'mt-css'; st.textContent = CSS; document.head.appendChild(st); }
@@ -996,6 +996,15 @@
         bubble.classList.remove('done');
         const dot = root.querySelector('#mt-dot'); if (dot) { dot.textContent = '…'; dot.classList.remove('ok'); }
         const E = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+        if (view === 'advice' && advice) {   // conseil de Momo prof sur la pièce ouverte (permis, déclaration) : vue, échelle, cotes, ce qui doit y être
+            hatSet('toque'); const a = advice, row = (k, v) => v ? `<div style="display:flex;gap:8px;margin:3px 0"><b style="color:#fbbf24;min-width:62px">${k}</b><span>${v}</span></div>` : '';
+            bubble.innerHTML = `<div class="mt-h"><span class="mt-n">${E(a.code || 'Conseil')} · le conseil de Momo</span>${headBtns('Réduire la bulle')}</div>
+                <div class="mt-t">${E(a.title || '')}</div>${a.why ? `<div class="mt-why">${a.why}</div>` : ''}
+                <div class="mt-do"><span class="mt-lab">La pièce</span>${row('Vue', a.vue)}${row('Échelle', a.echelle)}${row('Cotes', a.cotes)}</div>
+                ${a.items && a.items.length ? `<div class="mt-do"><span class="mt-lab">Ce qui doit y être</span><ul>${a.items.map(t => '<li>' + t + '</li>').join('')}</ul></div>` : ''}
+                ${a.more ? `<div class="mt-more">💡 ${a.more}</div>` : ''}`;
+            momo.classList.remove('talk'); void momo.getBoundingClientRect(); momo.classList.add('talk'); place(); return;
+        }
         if (view === 'home') {
             bubble.innerHTML = `<div class="mt-h"><span class="mt-n">Momo</span>${headBtns('Réduire la bulle')}</div>
                 <div class="mt-t">${menuMsg || 'Salut, moi c\'est Momo ! 👋'}</div>
@@ -1198,5 +1207,7 @@
     }
     function setVisible(v) { if (root) { root.style.display = v ? '' : 'none'; if (!v) { ring.style.display = 'none'; tip.style.display = 'none'; } } }
     function home() { ensure(); setVisible(true); if (!STEPS) { view = 'home'; menuMsg = ''; render(); } setOpen(true); }
-    window.MomoTuto = { version: 3, start, stop, enable, disable, setVisible, home, hello, enabled: () => !!(root && root.isConnected), list: TUTOS, rules: jalRules, open: () => setOpen(true), collapse: () => setOpen(false), current: () => (root && root.isConnected && STEPS) ? { title: (TUTOS.find(t => t.steps === STEPS) || {}).title, step: idx + 1, n: STEPS.length } : null };
+    // Momo prof sort de son coin et ouvre sa bulle de conseil (pas pendant un tuto : il ne le coupe pas)
+    function advise(a) { ensure(); setVisible(true); if (STEPS) return false; advice = a; view = 'advice'; menuMsg = ''; endHello(); render(); setOpen(true); jump(); return true; }
+    window.MomoTuto = { version: 4, start, stop, enable, disable, setVisible, home, hello, advise, advice: () => (view === 'advice' && root && root.classList.contains('open')) ? advice : null, enabled: () => !!(root && root.isConnected), list: TUTOS, rules: jalRules, open: () => setOpen(true), collapse: () => setOpen(false), current: () => (root && root.isConnected && STEPS) ? { title: (TUTOS.find(t => t.steps === STEPS) || {}).title, step: idx + 1, n: STEPS.length } : null };
 })();

@@ -9,13 +9,46 @@
             photo: { name: 'Photo aérienne', url: (z, x, y) => BM_BASES.ortho.url(z, x, y), maxZoom: 19, attrib: '© IGN' } };
         const SIT_OVS = { routes: { name: 'Routes', src: () => BM_OVLS.routes }, cad: { name: 'Parcelles (cadastre)', src: () => BM_OVLS.cad } };   /* calques posés sur le fond, dans cet ordre */
         const SIT_DEF = () => ({ S: 25000, base: 'photo', ov: { routes: true, cad: true }, pin: null, pinMm: 26, cmp: { on: true, st: 'nord', fx: 0.9, fy: 0.17, mm: 26 }, bar: { on: true, fx: 0.04, fy: 0.92 } });
-        function sitOpt(v) { const d = SIT_DEF(), o = v.sit || (v.sit = {}); ['S', 'base', 'pinMm'].forEach(k => { if (o[k] === undefined) o[k] = d[k]; }); o.ov = Object.assign({}, o.ov || (o.base === 'photo' ? d.ov : {})); o.cmp = Object.assign(d.cmp, o.cmp || {}); o.bar = Object.assign(d.bar, o.bar || {}); if (!SIT_BASES[o.base]) o.base = 'osm'; return o; }
+        function sitOpt(v) { const d = SIT_DEF(), o = v.sit || (v.sit = {}); ['S', 'base', 'pinMm'].forEach(k => { if (o[k] === undefined) o[k] = d[k]; }); o.ov = Object.assign({}, o.ov || (o.base === 'photo' ? d.ov : {})); o.cmp = Object.assign(d.cmp, o.cmp || {}); o.bar = Object.assign(d.bar, o.bar || {}); if (o.lab) o.lab = Object.assign({ on: true, fx: 0.012, fy: 0.018 }, o.lab); if (!SIT_BASES[o.base]) o.base = 'osm'; return o; }
         // le lieu du projet (lat / lon) : centre du dessin, par son système de coordonnées (Lambert 93 ou CC), sinon un fond de carte posé
-        function sitProjectLL() { const M = (typeof lpModelShapes === 'function' && layoutOn) ? lpModelShapes() : shapes, S = M.filter(x => !isBg(x) && !x.gen), bb = S.length ? getShapesBoundingBox(S) : null;
-            const c = bb ? { x: (bb.minX + bb.maxX) / 2, y: (bb.minY + bb.maxY) / 2 } : { x: 0, y: 0 }, X = realX(c.x) / 1000, Y = realY(c.y) / 1000; let P = null;
+        const sitModel = () => (typeof lpModelShapes === 'function' && layoutOn) ? lpModelShapes() : shapes;
+        // un point du dessin (monde) en latitude / longitude, par le système de coordonnées du plan (Lambert 93 ou CC) ; null sinon
+        function sitPlanLL(x, y) { const X = realX(x) / 1000, Y = realY(y) / 1000; let P = null;
             if (X > 50000 && X < 1300000 && Y > 6000000 && Y < 7200000) P = lccParams('L93'); else if (X > 1000000 && X < 2400000 && Y > 1000000 && Y < 9400000) P = lccParams('CC' + Math.max(42, Math.min(50, Math.round((Y - 200000) / 1e6) + 41)));
-            if (P) { try { const ll = lccInv(P, X, Y); if (isFinite(ll.lat) && isFinite(ll.lon)) return { lat: ll.lat, lon: ll.lon }; } catch (e) {} }
+            if (P) { try { const ll = lccInv(P, X, Y); if (isFinite(ll.lat) && isFinite(ll.lon)) return { lat: ll.lat, lon: ll.lon }; } catch (e) {} } return null; }
+        function sitProjectLL() { const M = sitModel(), S = M.filter(x => !isBg(x) && !x.gen), bb = S.length ? getShapesBoundingBox(S) : null;
+            const c = bb ? { x: (bb.minX + bb.maxX) / 2, y: (bb.minY + bb.maxY) / 2 } : { x: 0, y: 0 }, ll = sitPlanLL(c.x, c.y); if (ll) return ll;
             const bm = M.find(x => x.type === 'basemap' && isFinite(x.lat) && isFinite(x.lon)); return bm ? { lat: bm.lat, lon: bm.lon } : null; }
+        // la (ou les) parcelle(s) du projet : celles du cadastre qui portent un bâtiment du plan (sinon celle du milieu du dessin), en latitude / longitude
+        function sitParcels() { const M = sitModel(), B = M.filter(x => x.bld && x.points && x.points.length >= 3), par = M.filter(x => x.type === 'poly' && x.points && x.points.length >= 3 && (x.cad || x.cadParcel || x.parcel || /parcelle/i.test(x.name || '')));
+            let sel = par.filter(p => B.some(z => z.points.some(q => pointInPolygon(q.x, q.y, p.points)) || p.points.some(q => pointInPolygon(q.x, q.y, z.points))));
+            if (!sel.length) { const S = M.filter(x => !isBg(x) && !x.gen && !par.includes(x)), bb = S.length ? getShapesBoundingBox(S) : null; if (bb) sel = par.filter(p => pointInPolygon((bb.minX + bb.maxX) / 2, (bb.minY + bb.maxY) / 2, p.points)); }
+            return sel.map(p => ({ name: p.cad && p.cad.section ? p.cad.section + ' ' + p.cad.numero : String(p.name || '').replace(/^parcelle\s*/i, ''), pts: p.points.map(q => sitPlanLL(q.x, q.y)).filter(Boolean) })).filter(p => p.pts.length >= 3); }
+        // réglages d'un plan de situation de permis : plus près (1/5 000), parcelle surlignée, pastille ; nord et échelle en bas à droite de la carte, au-dessus du cartouche (cx : milieu du cartouche, mm depuis le bord gauche de la carte)
+        function sitPcDefaults(vw, vh, cx, cb) { cb = cb || 0;   /* cb : hauteur réservée en bas (cartouche posé sur la carte) */ const o = SIT_DEF(), ll = sitProjectLL(); o.S = 5000; o.parcels = sitParcels(); o.parOn = true;
+            const c = o.parcels.length ? (() => { const Q = o.parcels.flatMap(p => p.pts); return { lat: Q.reduce((a, q) => a + q.lat, 0) / Q.length, lon: Q.reduce((a, q) => a + q.lon, 0) / Q.length }; })() : ll;
+            if (c) { o.lat = c.lat; o.lon = c.lon; o.pin = o.parcels.length ? null : { lat: c.lat, lon: c.lon }; }
+            o.lab = { on: true, fx: 0.012, fy: 0.018, lat: c ? c.lat : null, lon: c ? c.lon : null, city: '', road: '', cp: '', par: o.parcels.map(p => p.name).filter(Boolean).join(', ') };
+            const R = o.cmp.mm / 2; o.cmp.st = 'nord'; o.cmp.fx = Math.min(1, cx / vw); o.cmp.fy = (vh - cb - 5 - R) / vh;
+            const Lmm = sitBarLen(o, vw) * 1000 / o.S; o.bar.fx = Math.max(0, (cx - R - 14 - Lmm - 10) / vw); o.bar.fy = (vh - cb - 5) / vh; return o; }
+        // la commune et la rue, d'après les coordonnées (annuaire d'adresses en ligne) ; la pastille se remplit quand la réponse arrive
+        async function sitAddr(o, vid) { const L = o.lab; if (!L || !isFinite(L.lat)) return false;
+            try { const r = await fetch('https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&addressdetails=1&accept-language=fr&lat=' + L.lat.toFixed(6) + '&lon=' + L.lon.toFixed(6)); if (!r.ok) return false; const j = await r.json(), a = j.address || {};
+                const set = (T) => { if (!T) return; T.city = a.city || a.town || a.village || a.municipality || a.hamlet || T.city || ''; T.road = a.road || a.pedestrian || a.footway || a.locality || a.neighbourhood || T.road || ''; T.cp = a.postcode || T.cp || ''; };
+                set(L); if (vid) (typeof layouts !== 'undefined' ? layouts : []).concat([layoutData]).forEach(Ly => ((Ly && Ly.vps) || []).forEach(v => { if (v.id === vid && v.sit && v.sit.lab && !v.sit.lab.city) set(v.sit.lab); }));   /* la présentation a pu être recopiée entre-temps */
+                sitRedraw(); return true; } catch (e) { return false; } }
+        // coordonnées en degrés, minutes, secondes : N ou S selon la latitude, E ou W selon la longitude
+        function sitDMS(v, pos, neg) { const a = Math.abs(v); let d = Math.floor(a), m = Math.floor((a - d) * 60), s = Math.round(((a - d) * 60 - m) * 600) / 10; if (s >= 60) { s = 0; m++; } if (m >= 60) { m = 0; d++; }
+            return d + '°' + String(m).padStart(2, '0') + '\'' + nfr(s, 1).padStart(4, '0') + '" ' + (v >= 0 ? pos : neg); }
+        const sitLabLines = (L) => [[(L.cp ? L.cp + ' ' : '') + (L.city || 'Commune ?'), 1], [L.road || '', 0], [L.par ? 'Parcelle' + (/,/.test(L.par) ? 's ' : ' ') + L.par : '', 0], [isFinite(L.lat) ? sitDMS(L.lat, 'N', 'S') + '   ' + sitDMS(L.lon, 'E', 'W') : '', 0]].filter(x => x[0]);
+        const SIT_LAB = {};   /* taille de la pastille (mm) de chaque fenêtre, pour la saisir à la souris */
+        function sitLab(c, v, L, X, Y, k) { const T = sitLabLines(L), fs = 3 * k, pad = 2.2 * k, lh = fs * 1.35; c.save(); c.setLineDash([]); let w = 0;
+            T.forEach(([t, b]) => { c.font = (b ? 'bold ' + fs * 1.15 : fs) + 'px Helvetica, Arial, sans-serif'; w = Math.max(w, c.measureText(t).width); });
+            const W = w + pad * 2 + 2.2 * k, H = T.length * lh + pad * 2 - fs * 0.35, r = 1.6 * k; c.fillStyle = 'rgba(255,255,255,.95)'; c.strokeStyle = '#111'; c.lineWidth = Math.max(0.6, 0.25 * k);
+            c.beginPath(); c.moveTo(X + r, Y); c.arcTo(X + W, Y, X + W, Y + H, r); c.arcTo(X + W, Y + H, X, Y + H, r); c.arcTo(X, Y + H, X, Y, r); c.arcTo(X, Y, X + W, Y, r); c.closePath(); c.fill(); c.stroke();
+            c.fillStyle = '#facc15'; c.fillRect(X + 0.9 * k, Y + r, 1 * k, H - 2 * r);   /* liseré jaune : comme la parcelle */
+            c.textAlign = 'left'; c.textBaseline = 'top'; T.forEach(([t, b], i) => { c.font = (b ? 'bold ' + fs * 1.15 : fs) + 'px Helvetica, Arial, sans-serif'; c.fillStyle = b ? '#000' : '#222'; c.fillText(t, X + pad + 2.2 * k, Y + pad + i * lh); });
+            SIT_LAB[v.id] = { w: W / k, h: H / k }; c.restore(); }
         // Mercator sphérique (m) et passage aux mm de la feuille autour du centre de la carte (échelle vraie à la latitude du centre)
         const SIT_R = 6378137, sitMerc = (lat, lon) => ({ x: SIT_R * lon * Math.PI / 180, y: SIT_R * Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) });
         const sitLL = (mx, my) => ({ lat: (2 * Math.atan(Math.exp(my / SIT_R)) - Math.PI / 2) * 180 / Math.PI, lon: mx / SIT_R * 180 / Math.PI });
@@ -83,9 +116,12 @@
             if (!isFinite(o.lat)) { c.fillStyle = '#6b7280'; c.font = (3.2 * k) + 'px Helvetica, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Lieu inconnu : bouton ⌖ › adresse', rx + rw / 2, ry + rh / 2); c.restore(); return; }
             const C = sitCanvas(v); if (C) c.drawImage(C.cv, rx, ry, rw, rh);
             const P = (lat, lon) => { const q = sitToMm(o, lat, lon); return { x: rx + rw / 2 + q.x * k, y: ry + rh / 2 + q.y * k }; };
+            if (o.parcels && o.parOn !== false) o.parcels.forEach(pc => { c.beginPath(); pc.pts.forEach((q, i) => { const s2 = P(q.lat, q.lon); if (i) c.lineTo(s2.x, s2.y); else c.moveTo(s2.x, s2.y); }); c.closePath(); c.setLineDash([]);
+                c.fillStyle = 'rgba(250,204,21,.42)'; c.fill(); c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = Math.max(1.6, 0.9 * k); c.stroke(); c.strokeStyle = '#facc15'; c.lineWidth = Math.max(1, 0.55 * k); c.stroke(); });   /* la parcelle du projet : surlignée en jaune */
             if (o.pin) { const im = sitFinger(), p = P(o.pin.lat, o.pin.lon), H = o.pinMm * k, W = H * SIT_FINGER.ar; if (im) c.drawImage(im, p.x - SIT_FINGER.tx * W, p.y - SIT_FINGER.ty * H, W, H); }
             if (o.cmp.on) (o.cmp.st === 'rose' ? sitCompass : sitNorth)(c, rx + o.cmp.fx * rw, ry + o.cmp.fy * rh, o.cmp.mm / 2 * k);
             if (o.bar.on) sitBar(c, o, rx + o.bar.fx * rw, ry + o.bar.fy * rh, k, v.w);
+            if (o.lab && o.lab.on) sitLab(c, v, o.lab, rx + o.lab.fx * rw, ry + o.lab.fy * rh, k);
             { const t = [SIT_BASES[o.base].attrib].concat(Object.keys(SIT_OVS).filter(k => o.ov[k] && o.base !== 'osm').map(k => SIT_OVS[k].src().attrib)).filter((x, i, a) => a.indexOf(x) === i).join(' · '), fs = 1.8 * k; c.font = fs + 'px Helvetica, Arial, sans-serif'; const tw = c.measureText(t).width; c.fillStyle = 'rgba(255,255,255,.8)'; c.fillRect(rx + rw - tw - 1.6 * k, ry + rh - fs - 1.2 * k, tw + 1.6 * k, fs + 1.2 * k); c.fillStyle = '#333'; c.textAlign = 'right'; c.textBaseline = 'bottom'; c.fillText(t, rx + rw - 0.8 * k, ry + rh - 0.6 * k); }
             c.restore(); }
         // création : cadre tracé (2 coins), carte centrée sur le projet, doigt dessus
@@ -99,16 +135,16 @@
         function sitEnter(v) { if (v.locked) { updateCommandMessageText('SITUATION verrouillée (cadenas au-dessus pour la libérer).'); return; } lpSE.id = v.id; lpSE.drag = null; lpSelId = v.id;
             updateCommandMessageText('SITUATION : clic = poser le doigt · glisser = déplacer la carte, la boussole ou l\'échelle · molette = échelle · Échap = finir.'); draw(); }
         function sitLeave() { if (!lpSE.id) return false; lpSE.id = null; lpSE.drag = null; canvas.style.cursor = ''; saveState(); updateCommandMessageText('SITUATION : réglages enregistrés.'); draw(); return true; }
-        function sitHit(v, sx, sy) { const o = sitOpt(v), r = lpRect(v), k = lpCam.k; if (o.cmp.on && Math.hypot(sx - (r.x + o.cmp.fx * r.w), sy - (r.y + o.cmp.fy * r.h)) <= o.cmp.mm / 2 * k * 1.3) return 'cmp';
+        function sitHit(v, sx, sy) { const o = sitOpt(v), r = lpRect(v), k = lpCam.k; if (o.lab && o.lab.on && SIT_LAB[v.id]) { const X = r.x + o.lab.fx * r.w, Y = r.y + o.lab.fy * r.h, B = SIT_LAB[v.id]; if (sx >= X && sx <= X + B.w * k && sy >= Y && sy <= Y + B.h * k) return 'lab'; } if (o.cmp.on && Math.hypot(sx - (r.x + o.cmp.fx * r.w), sy - (r.y + o.cmp.fy * r.h)) <= o.cmp.mm / 2 * k * 1.3) return 'cmp';
             if (o.bar.on) { const X = r.x + o.bar.fx * r.w, Y = r.y + o.bar.fy * r.h, lw = sitBarLen(o, v.w) * 1000 / o.S * k; if (sx >= X - 2 * k && sx <= X + lw + 8 * k && sy >= Y - 7 * k && sy <= Y + 4 * k) return 'bar'; } return 'map'; }
         function sitDown(e, sx, sy) { const v = lpVp(lpSE.id); if (!v) { lpSE.id = null; return false; } if (!lpInV(v, sx, sy)) { sitLeave(); return false; } e.preventDefault && e.preventDefault(); const o = sitOpt(v);
             lpSE.drag = { what: sitHit(v, sx, sy), x0: sx, y0: sy, x: sx, y: sy, c0: { lat: o.lat, lon: o.lon }, moved: false }; canvas.style.cursor = 'grabbing'; return true; }
         function sitMove(sx, sy) { const D = lpSE.drag, v = lpVp(lpSE.id); if (!D || !v) return false; const o = sitOpt(v), r = lpRect(v), k = lpCam.k; if (Math.hypot(sx - D.x0, sy - D.y0) > 3) D.moved = true; if (!D.moved) return true;
-            if (D.what === 'cmp' || D.what === 'bar') { const q = o[D.what]; q.fx = Math.max(0, Math.min(1, q.fx + (sx - D.x) / r.w)); q.fy = Math.max(0, Math.min(1, q.fy + (sy - D.y) / r.h)); }
+            if (D.what === 'cmp' || D.what === 'bar' || D.what === 'lab') { const q = o[D.what]; q.fx = Math.max(0, Math.min(1, q.fx + (sx - D.x) / r.w)); q.fy = Math.max(0, Math.min(1, q.fy + (sy - D.y) / r.h)); }
             else { const c = sitFromMm({ lat: D.c0.lat, lon: D.c0.lon, S: o.S }, -(sx - D.x0) / k, -(sy - D.y0) / k); o.lat = c.lat; o.lon = c.lon; }
             D.x = sx; D.y = sy; draw(); return true; }
         function sitUp(sx, sy) { const D = lpSE.drag, v = lpVp(lpSE.id); if (!D) return false; lpSE.drag = null; canvas.style.cursor = ''; if (!v) return true;
-            if (!D.moved) { const o = sitOpt(v), r = lpRect(v), k = lpCam.k; if (isFinite(o.lat)) { o.pin = sitFromMm(o, (sx - (r.x + r.w / 2)) / k, (sy - (r.y + r.h / 2)) / k); updateCommandMessageText('SITUATION : doigt posé (' + o.pin.lat.toFixed(5) + ', ' + o.pin.lon.toFixed(5) + ').'); } }
+            if (!D.moved && D.what !== 'lab') { const o = sitOpt(v), r = lpRect(v), k = lpCam.k; if (isFinite(o.lat)) { o.pin = sitFromMm(o, (sx - (r.x + r.w / 2)) / k, (sy - (r.y + r.h / 2)) / k); updateCommandMessageText('SITUATION : doigt posé (' + o.pin.lat.toFixed(5) + ', ' + o.pin.lon.toFixed(5) + ').'); } }
             saveState(); draw(); return true; }
         function sitStep(S, dir) { let i = SIT_STEPS.findIndex(x => x >= S - 1e-6); if (i < 0) i = SIT_STEPS.length - 1; if (SIT_STEPS[i] !== S && dir < 0) i--; return SIT_STEPS[Math.max(0, Math.min(SIT_STEPS.length - 1, i + dir))]; }
         function sitWheel(e, sx, sy) { const v = lpVp(lpSE.id); if (!v || !lpInV(v, sx, sy)) return false; e.preventDefault && e.preventDefault(); const o = sitOpt(v); o.S = sitStep(o.S, e.deltaY < 0 ? -1 : 1); updateCommandMessageText('SITUATION : échelle 1/' + nfr(o.S, 0) + '.'); clearTimeout(lpSE.wt); lpSE.wt = setTimeout(() => saveState(), 500); draw(); return true; }
@@ -125,7 +161,11 @@
                 else if (key === 'ov.routes' || key === 'ov.cad') o.ov[key.slice(3)] = !!val;
                 else if (key === 'cmp') o.cmp.on = !!val; else if (key === 'cmpSt') o.cmp.st = val === 'rose' ? 'rose' : 'nord'; else if (key === 'cmpMm') { const n = t2Num(val); if (n >= 6 && n <= 60) o.cmp.mm = n; } else if (key === 'bar') o.bar.on = !!val;
                 else if (key === 'pin') o.pin = val ? (isFinite(o.lat) ? { lat: o.lat, lon: o.lon } : null) : null;
-                else if (key === 'home') { const ll = sitProjectLL(); if (!ll) { mcToast('Le plan n\'a pas de coordonnées : cherchez l\'adresse.'); return; } o.lat = ll.lat; o.lon = ll.lon; o.pin = { lat: ll.lat, lon: ll.lon }; }
+                else if (key === 'home') { const ll = sitProjectLL(); if (!ll) { mcToast('Le plan n\'a pas de coordonnées : cherchez l\'adresse.'); return; } o.parcels = sitParcels(); const Q = o.parcels.flatMap(p => p.pts), c = Q.length ? { lat: Q.reduce((a, q) => a + q.lat, 0) / Q.length, lon: Q.reduce((a, q) => a + q.lon, 0) / Q.length } : ll;
+                    o.lat = c.lat; o.lon = c.lon; o.pin = Q.length ? o.pin : { lat: c.lat, lon: c.lon }; o.lab = Object.assign(o.lab || { on: true, fx: 0.012, fy: 0.018 }, { lat: c.lat, lon: c.lon, par: o.parcels.map(p => p.name).filter(Boolean).join(', ') }); sitAddr(o).then(() => draw()); }
+                else if (key === 'par') o.parOn = !!val;
+                else if (key === 'lab') { o.lab = Object.assign(o.lab || { fx: 0.012, fy: 0.018, lat: o.pin ? o.pin.lat : o.lat, lon: o.pin ? o.pin.lon : o.lon }, { on: !!val }); if (val && !o.lab.city) sitAddr(o).then(() => draw()); }
+                else if (key === 'city' || key === 'road' || key === 'cp') { o.lab = o.lab || { on: true, fx: 0.012, fy: 0.018, lat: o.lat, lon: o.lon }; o.lab[key] = String(val || '').trim(); }
                 else if (key === 'addr') { const q = String(val || '').trim(); if (!q) return; const inf = document.getElementById('sit-inf'); if (inf) inf.textContent = 'Recherche…';
                     try { const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=fr&q=' + encodeURIComponent(q)), j = r.ok ? await r.json() : [];
                         if (!j.length) { if (inf) inf.textContent = 'Adresse introuvable.'; return; } o.lat = +j[0].lat; o.lon = +j[0].lon; o.pin = { lat: o.lat, lon: o.lon }; if (inf) inf.textContent = (j[0].display_name || q).split(',').slice(0, 3).join(','); }
@@ -138,8 +178,12 @@
                 <label style="display:flex;gap:8px;align-items:center">Échelle <select id="sit-S" class="mf-in" onchange="sitSet('S',this.value)">${opts}</select> ou 1/<input class="mf-in" style="width:80px" inputmode="numeric" placeholder="${o.S}" onchange="sitSet('S',this.value)"></label>
                 <label style="display:flex;gap:8px;align-items:center">Fond <select class="mf-in" onchange="sitSet('base',this.value)">${bases}</select></label>
                 <div style="display:flex;gap:14px">${Object.keys(SIT_OVS).map(k => `<label style="display:flex;gap:6px;align-items:center"><input type="checkbox"${o.ov[k] ? ' checked' : ''} onchange="sitSet('ov.${k}',this.checked)"> ${SIT_OVS[k].name}</label>`).join('')}</div>
+                <label style="display:flex;gap:8px;align-items:center"><input type="checkbox"${o.parcels && o.parcels.length && o.parOn !== false ? ' checked' : ''}${o.parcels && o.parcels.length ? '' : ' disabled'} onchange="sitSet('par',this.checked)"> Parcelle du projet surlignée en jaune${o.parcels && o.parcels.length ? '' : ' <small style="color:#9ca3af">(⌂ Recentrer la reprend du cadastre du plan)</small>'}</label>
+                <label style="display:flex;gap:8px;align-items:center"><input type="checkbox"${o.lab && o.lab.on ? ' checked' : ''} onchange="sitSet('lab',this.checked)"> Pastille : commune, rue, coordonnées</label>
+                <div style="display:flex;gap:6px"><input class="mf-in" style="width:70px" placeholder="CP" value="${esc((o.lab && o.lab.cp) || '')}" onchange="sitSet('cp',this.value)"><input class="mf-in" style="flex:1" placeholder="Commune" value="${esc((o.lab && o.lab.city) || '')}" onchange="sitSet('city',this.value)"></div>
+                <input class="mf-in" placeholder="Rue" value="${esc((o.lab && o.lab.road) || '')}" onchange="sitSet('road',this.value)">
                 <label style="display:flex;gap:8px;align-items:center"><input type="checkbox"${o.pin ? ' checked' : ''} onchange="sitSet('pin',this.checked)"> Doigt, hauteur <input class="mf-in" style="width:60px" inputmode="decimal" value="${nfr(o.pinMm, 0)}" onchange="sitSet('pinMm',this.value)"> mm</label>
                 <label style="display:flex;gap:8px;align-items:center"><input type="checkbox"${o.cmp.on ? ' checked' : ''} onchange="sitSet('cmp',this.checked)"> Nord <select class="mf-in" onchange="sitSet('cmpSt',this.value)"><option value="nord"${o.cmp.st !== 'rose' ? ' selected' : ''}>flèche N</option><option value="rose"${o.cmp.st === 'rose' ? ' selected' : ''}>rose graduée</option></select>, taille <input class="mf-in" style="width:60px" inputmode="decimal" value="${nfr(o.cmp.mm, 0)}" onchange="sitSet('cmpMm',this.value)"> mm</label>
                 <label style="display:flex;gap:8px;align-items:center"><input type="checkbox"${o.bar.on ? ' checked' : ''} onchange="sitSet('bar',this.checked)"> Échelle graphique</label>
-                <div style="color:#9ca3af;font-size:12px">Double-clic dans la fenêtre pour régler à la souris : clic = poser le doigt, glisser = déplacer la carte, la boussole ou l'échelle, molette = échelle.</div></div>`,
+                <div style="color:#9ca3af;font-size:12px">Double-clic dans la fenêtre pour régler à la souris : clic = poser le doigt, glisser = déplacer la carte, la pastille, le nord ou l'échelle, molette = échelle.</div></div>`,
                 [['Annuler', () => { v.sit = JSON.parse(b0); sitSet = () => {}; closeTopoModal(); draw(); }, false], ['Valider', () => { sitSet = () => {}; closeTopoModal(); saveState(); draw(); updateCommandMessageText('SITUATION : 1/' + nfr(o.S, 0) + ', ' + SIT_BASES[o.base].name + '.'); }, true]]); }
