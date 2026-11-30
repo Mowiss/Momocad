@@ -65,4 +65,11 @@ module.exports = { name: 'murs', run: async (H, t) => {
             if (o.userData.opening && !o.userData.leaf) { o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld); gap = Math.min(gap, bb.min.x - A.x, B.x - bb.max.x, bb.min.z - rp.z); } });
         const ns = v3NoSow(), inSlab = !!ns && ns(pt(0, -2).x, pt(0, -2).y) && !ns(pt(0, -6).x, pt(0, -6).y); close3D(); return { seuil, retrait: gap > 0.0015, back, inSlab }; })()`));
     t.eq('pas de scintillement : seuil d\'une porte-fenêtre au ras du sol sans lame de mur, menuiserie à 2 mm du tableau, murs reculés en profondeur (dalle, plafond, menuiserie passent devant) ; pas d\'herbe sous une dalle au rendu', z, { seuil: 0, retrait: true, back: true, inSlab: true });
+
+    // 5) face découpée en morceaux qui ne se raccordent pas sommet à sommet (raccord en T, comme après fusion et percements) : plus de trait noir qui file à travers ; le tour reste
+    const fe = await ev(async () => { await loadThree(); const A = [0, 0, 0], B = [2, 0, 0], C = [4, 0, 0], D = [4, 0, 2], E = [0, 0, 2], F = [0, 0, -1], G = [4, 0, -1];
+        const tri = [[A, C, E], [C, D, E], [F, G, B], [F, B, A], [G, C, B]], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(tri.flat(2), 3));
+        const raw = new THREE.EdgesGeometry(g, 30), cl = flatEdgesClean(g, raw), mid = (eg) => { const a = eg.attributes.position.array; let n = 0, t = 0; for (let i = 0; i < a.length; i += 6) { const l = Math.hypot(a[i + 3] - a[i], a[i + 4] - a[i + 1], a[i + 5] - a[i + 2]); t += l; if (Math.abs(a[i + 2]) < 1e-4 && Math.abs(a[i + 5]) < 1e-4) n += l; } return { n: +n.toFixed(3), t: +t.toFixed(3) }; };
+        return { avant: mid(raw).n > 3.9, apres: mid(cl).n, tour: mid(cl).t }; });
+    t.eq('face en morceaux mal raccordés (raccord en T) : le trait qui filait à travers disparaît, le tour (4 + 3 + 4 + 3 m) reste', fe, { avant: true, apres: 0, tour: 14 });
 } };

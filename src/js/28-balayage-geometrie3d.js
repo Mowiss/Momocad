@@ -314,27 +314,36 @@
                     box2(s0, s0 + 0.04, z0, z1, 0.05, nc, rail); box2(s1 - 0.04, s1, z0, z1, 0.05, nc, rail); box2(s0 + 0.04, s1 - 0.04, zl, z1, 0.015, nc, sl); box2(s0 + 0.04, s1 - 0.04, zl - 0.03, zl, 0.03, nc, rail); }
             }
         }
+        /* arêtes de trop : un découpage (fusion, percements) laisse des côtés de triangles au milieu d'une face plane (raccords en T) ; vus en 3D ce sont des traits noirs
+           qui filent à travers le mur (au ras des linteaux, des appuis…). Chaque arête est suivie point par point : là où, des deux côtés, c'est la même face plane, le trait est retiré */
         function flatEdgesClean(g, eg) {
             try {
-                const P = g.attributes.position.array, I = g.index ? g.index.array : null, nT = (I ? I.length : P.length / 3) / 3; if (nT > 6000) return eg;
-                const V = (k) => { const i = I ? I[k] : k; return [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]; }, T = [];
+                const P = g.attributes.position.array, I = g.index ? g.index.array : null, nT = (I ? I.length : P.length / 3) / 3; if (nT > 400000) return eg;
+                const V = (k) => { const i = I ? I[k] : k; return [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]; }, T = []; let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
                 for (let t = 0; t < nT; t++) { const a = V(t * 3), b = V(t * 3 + 1), c = V(t * 3 + 2), u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
                     let n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; const l = Math.hypot(...n); if (l < 1e-12) continue; n = n.map(x => x / l);
-                    T.push({ a, b, c, n, g: [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3], lo: [0, 1, 2].map(j => Math.min(a[j], b[j], c[j]) - 1e-4), hi: [0, 1, 2].map(j => Math.max(a[j], b[j], c[j]) + 1e-4) }); }
-                const E = eg.attributes.position.array, keep = [], eps = 1e-4;
-                const inTri = (t, m) => { const v0 = [t.c[0] - t.a[0], t.c[1] - t.a[1], t.c[2] - t.a[2]], v1 = [t.b[0] - t.a[0], t.b[1] - t.a[1], t.b[2] - t.a[2]], v2 = [m[0] - t.a[0], m[1] - t.a[1], m[2] - t.a[2]], d = (x, y) => x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
-                    const d00 = d(v0, v0), d01 = d(v0, v1), d02 = d(v0, v2), d11 = d(v1, v1), d12 = d(v1, v2), den = d00 * d11 - d01 * d01; if (Math.abs(den) < 1e-18) return false;
+                    const lo = [0, 1, 2].map(j => Math.min(a[j], b[j], c[j]) - 2e-4), hi = [0, 1, 2].map(j => Math.max(a[j], b[j], c[j]) + 2e-4); T.push({ a, b, c, n, lo, hi });
+                    x0 = Math.min(x0, lo[0]); y0 = Math.min(y0, lo[1]); z0 = Math.min(z0, lo[2]); x1 = Math.max(x1, hi[0]); y1 = Math.max(y1, hi[1]); z1 = Math.max(z1, hi[2]); }
+                if (!T.length) return eg;
+                // grille : chaque case liste les triangles qui la touchent
+                const cs = Math.max(0.2, Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 160), K = (x, y, z) => Math.floor((x - x0) / cs) + ',' + Math.floor((y - y0) / cs) + ',' + Math.floor((z - z0) / cs), G = new Map();
+                T.forEach(t => { for (let i = Math.floor((t.lo[0] - x0) / cs); i <= Math.floor((t.hi[0] - x0) / cs); i++) for (let j = Math.floor((t.lo[1] - y0) / cs); j <= Math.floor((t.hi[1] - y0) / cs); j++) for (let k = Math.floor((t.lo[2] - z0) / cs); k <= Math.floor((t.hi[2] - z0) / cs); k++) { const key = i + ',' + j + ',' + k; let L = G.get(key); if (!L) G.set(key, L = []); L.push(t); } });
+                const eps = 2e-4, dd = (x, y) => x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
+                const inTri = (t, m) => { const v0 = [t.c[0] - t.a[0], t.c[1] - t.a[1], t.c[2] - t.a[2]], v1 = [t.b[0] - t.a[0], t.b[1] - t.a[1], t.b[2] - t.a[2]], v2 = [m[0] - t.a[0], m[1] - t.a[1], m[2] - t.a[2]];
+                    const d00 = dd(v0, v0), d01 = dd(v0, v1), d02 = dd(v0, v2), d11 = dd(v1, v1), d12 = dd(v1, v2), den = d00 * d11 - d01 * d01; if (Math.abs(den) < 1e-18) return false;
                     const uu = (d11 * d02 - d01 * d12) / den, vv = (d00 * d12 - d01 * d02) / den; return uu >= -1e-5 && vv >= -1e-5 && uu + vv <= 1 + 1e-5; };
+                const onT = (t, q) => q[0] >= t.lo[0] && q[0] <= t.hi[0] && q[1] >= t.lo[1] && q[1] <= t.hi[1] && q[2] >= t.lo[2] && q[2] <= t.hi[2] && Math.abs(t.n[0] * (q[0] - t.a[0]) + t.n[1] * (q[1] - t.a[1]) + t.n[2] * (q[2] - t.a[2])) <= eps && inTri(t, q);
+                const at = (q) => (G.get(K(q[0], q[1], q[2])) || []).filter(t => onT(t, q));
+                const E = eg.attributes.position.array, keep = [], del = 0.003;
+                // un point du trait est « au milieu d'une face » si tous les triangles qui le portent sont d'un même plan, et que ce plan continue des deux côtés du trait
+                const inner = (q, d) => { const H = at(q); if (!H.length) return false; const n0 = H[0].n; if (H.some(t => Math.abs(dd(t.n, n0)) < 0.9999)) return false;
+                    const s = [n0[1] * d[2] - n0[2] * d[1], n0[2] * d[0] - n0[0] * d[2], n0[0] * d[1] - n0[1] * d[0]], side = (k) => { const r = [q[0] + s[0] * del * k, q[1] + s[1] * del * k, q[2] + s[2] * del * k], L = at(r); return L.length && L.every(t => Math.abs(dd(t.n, n0)) > 0.9999); };
+                    return side(1) && side(-1); };
                 for (let i = 0; i < E.length; i += 6) {
-                    const A = [E[i], E[i + 1], E[i + 2]], B = [E[i + 3], E[i + 4], E[i + 5]], m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2], dl = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]) || 1, d = [(B[0] - A[0]) / dl, (B[1] - A[1]) / dl, (B[2] - A[2]) / dl];
-                    let n0 = null, flat = true, pos = false, neg = false;
-                    for (const t of T) { if (m[0] < t.lo[0] || m[0] > t.hi[0] || m[1] < t.lo[1] || m[1] > t.hi[1] || m[2] < t.lo[2] || m[2] > t.hi[2]) continue;
-                        if (Math.abs(t.n[0] * (m[0] - t.a[0]) + t.n[1] * (m[1] - t.a[1]) + t.n[2] * (m[2] - t.a[2])) > eps || !inTri(t, m)) continue;
-                        if (!n0) n0 = t.n; else if (Math.abs(n0[0] * t.n[0] + n0[1] * t.n[1] + n0[2] * t.n[2]) < 0.9999) { flat = false; break; }
-                        const s = [t.n[1] * d[2] - t.n[2] * d[1], t.n[2] * d[0] - t.n[0] * d[2], t.n[0] * d[1] - t.n[1] * d[0]], sd = s[0] * (t.g[0] - m[0]) + s[1] * (t.g[1] - m[1]) + s[2] * (t.g[2] - m[2]);
-                        if (sd > 1e-7) pos = true; else if (sd < -1e-7) neg = true; }
-                    if (flat && pos && neg) continue;   // segment posé au milieu d'une face plane : on l'enlève
-                    keep.push(...A, ...B);
+                    const A = [E[i], E[i + 1], E[i + 2]], B = [E[i + 3], E[i + 4], E[i + 5]], len = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]); if (len < 1e-6) continue; const d = [(B[0] - A[0]) / len, (B[1] - A[1]) / len, (B[2] - A[2]) / len];
+                    const n = Math.max(2, Math.min(60, Math.ceil(len / 0.04))); let run = null;
+                    for (let k = 0; k <= n; k++) { const f = Math.min(1 - 1e-3, Math.max(1e-3, k / n)), q = [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f, A[2] + (B[2] - A[2]) * f], show = !inner(q, d);
+                        if (show && run === null) run = k; if ((!show || k === n) && run !== null) { const e = show ? k : k - 1; if (e > run || n === 2) { const fa = run / n, fb = e / n; keep.push(A[0] + (B[0] - A[0]) * fa, A[1] + (B[1] - A[1]) * fa, A[2] + (B[2] - A[2]) * fa, A[0] + (B[0] - A[0]) * fb, A[1] + (B[1] - A[1]) * fb, A[2] + (B[2] - A[2]) * fb); } run = null; } }
                 }
                 const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3)); return out;
             } catch (e) { return eg; }
