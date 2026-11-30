@@ -167,7 +167,7 @@
             let fin = -1; H.forEach((h, i) => { if (len[i] > 0 && ['placo', 'enduit'].includes(h.wallMat) && (fin < 0 || len[i] > len[fin])) fin = i; }); if (fin < 0) len.forEach((v, i) => { if (v > 0 && (fin < 0 || v > len[fin])) fin = i; }); if (fin < 0) fin = 0;
             for (let t = 0; t < nt; t++) if (own[t] < 0) own[t] = fin; return { G, own, fin }; }
         function openingGeom(o, P, Zm, exag, w) {
-            if (!w || !w.wz) return null; const zb = w.wz.b + (o.sill || 0), H = Math.max(10, o.h || 1000);
+            if (!w || !w.wz) return null; const low = (o.sill || 0) <= 1 ? 60 : 0, zb = w.wz.b + (o.sill || 0) - low, H = Math.max(10, o.h || 1000) + low;   /* ouverture au ras du pied du mur : la découpe passe dessous (pas de lame de mur restée au niveau du sol, qui scintille contre la dalle) */
             if (o.top && o.top !== 'droit') {   // haut cintré : le contour vu de face, poussé à travers l'épaisseur
                 const OP = opCutPts(o), A0 = P(OP[0].x, OP[0].y), A1 = P(OP[1].x, OP[1].y), A3 = P(OP[3].x, OP[3].y), Wm = Math.hypot(A1.x - A0.x, A1.y - A0.y), Tm = Math.hypot(A3.x - A0.x, A3.y - A0.y); if (Wm < 1e-6 || Tm < 1e-6) return null;
                 const pr = opProfile(o, Wm * 1000), shp = new THREE.Shape(pr.pts.map(([x, z]) => new THREE.Vector2(x / 1000, z / 1000))), g = new THREE.ExtrudeGeometry(shp, { depth: Tm, bevelEnabled: false, curveSegments: 4 });

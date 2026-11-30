@@ -1,7 +1,7 @@
         // ---- VUE MOMO (première personne) : on attrape Momo (clic maintenu + glisser), on le pose sur le plan ou dans la vue 3D ;
         //      la vue 3D passe à hauteur d'yeux, au point posé. Z Q S D (ou flèches) = marcher, souris = regarder, Maj = courir, Échap = sortir.
         //      Momo marche sur ce qui est sous ses pieds (terrain, plateformes, dalles), monte les petites marches, s'arrête contre les murs.
-        const FPS_EYE = 1.65, FPS_STEP = 0.45;
+        const FPS_EYE = 1.65, FPS_STEP = 0.45, WALL_BACK_MAT = new Map();   /* matières des murs, reculées en profondeur (voir wallBack) */
         let TERR_C = [];   /* terrain fini 3D calculé, gardé (voir build3DScene) */
         // collisions de Momo : les triangles de la scène rangés une fois dans une grille de 1 m (le sol et les murs se testent sur quelques triangles, pas sur toute la scène) ;
         //      les vantaux de portes, qui bougent, sont testés à part
@@ -371,10 +371,13 @@
                     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex.t, transparent: true, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); m.renderOrder = 1; m.userData.drape = b; root.add(m); });
             }
             // murs à plusieurs couches / tronçons : un seul volume par paroi (voir wallMerged3D) ; chaque morceau de face garde la matière de sa couche
+            /* les murs cèdent devant ce qui est collé à eux (dessous d'une dalle au-dessus, menuiserie dans le tableau, terrasse au seuil) : leur profondeur est
+               très légèrement reculée, si bien qu'une face confondue ne scintille plus (plus de rayures, plus de textures d'un mur au plafond) */
+            const wallBack = (m) => { const f = (x) => { if (!x || x.polygonOffset) return x; const k = x.uuid + (x.emissive ? x.emissive.getHex() : ''); let c = WALL_BACK_MAT.get(k); if (!c) { c = x.clone(); c.polygonOffset = true; c.polygonOffsetFactor = 1; c.polygonOffsetUnits = 2; WALL_BACK_MAT.set(k, c); if (WALL_BACK_MAT.size > 400) WALL_BACK_MAT.delete(WALL_BACK_MAT.keys().next().value); } return c; }; m.material = Array.isArray(m.material) ? m.material.map(f) : f(m.material); return m; };
             const wallMatMesh = (o, g) => { const col = (WALL_MATS[o.wallMat] || {}).fill || effectiveColor(o, false), TX = o.tex && TEX_LIB.find(t => t.id === o.tex), tm = TX ? texMaterial(o.tex) : null;
                 let m = tm ? new THREE.Mesh(texGeometry(g, TX.tile), tm) : new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: new THREE.Color(col), side: THREE.DoubleSide }));
                 if ((o.ftex && Object.keys(o.ftex).length || (o.fte && o.fte.length)) && faceable(o)) { try { m = wallFaceMesh(o, g, m.material, P); } catch (e) {} }
-                if (tm && selectedShapes.includes(o)) tm.emissive = new THREE.Color(0x5b1840); return m; };
+                if (tm && selectedShapes.includes(o)) tm.emissive = new THREE.Color(0x5b1840); return wallBack(m); };
             const merged = new Set(); try { wallMergeGroups(vis).forEach(H => { try { const R = wallMerged3D(H, P, Zm, exag, ext); if (!R) return; const { G, own } = wallMergeOwners(H, R.g, P), p = G.attributes.position.array;
                 H.forEach((h, i) => { const out = []; for (let t = 0; t < own.length; t++) if (own[t] === i) for (let j = 0; j < 9; j++) out.push(p[t * 9 + j]); if (!out.length) return; const gi = new THREE.BufferGeometry(); gi.setAttribute('position', new THREE.Float32BufferAttribute(out, 3)); gi.computeVertexNormals();
                     const m = wallMatMesh(h, gi); m.userData.shape = h; m.userData.wallMerged = H[0].groupId; root.add(m); });
@@ -394,7 +397,7 @@
                 if ((o.ftex && Object.keys(o.ftex).length || (o.fte && o.fte.length)) && faceable(o)) { try { m = wallFaceMesh(o, g, m.material, P); } catch (e) {} }   /* chaque face sa texture */
                 if (verIsGlass(o)) { m = new THREE.Mesh(m.geometry, verGlass()); m.renderOrder = 2; try { (verIsWall(o) ? verWallFrame(o, g, P) : verIsRoof(o) ? verRoofFrame(o, m, P) : []).forEach(f => { f.userData.shape = o; root.add(f); }); } catch (e) { mcIncident(e, '3D : véranda'); } }   /* véranda : vitrage + ossature alu */
                 if (tm && selectedShapes.includes(o)) tm.emissive = new THREE.Color(0x5b1840);
-                m.userData.shape = o; root.add(m);
+                if (o.wallMat) wallBack(m); m.userData.shape = o; root.add(m);
                 let eg = o.wallMat ? wallEdges3D(o, P, Zm, exag) : null; if (!eg) { eg = new THREE.EdgesGeometry(g, 30); if (o.wallMat || o.csg || o.type === 'mesh') eg = flatEdgesClean(g, eg); }
                 if (o.type !== 'mesh') { const ls = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x111827, transparent: true, opacity: o.sweep ? 0.45 : 0.55 })); ls.userData.edgeOf = o; root.add(ls); }
                 { const a = eg.attributes.position.array; if (a.length < 60000) for (let i = 0; i < a.length; i += 6) { snap(a[i], a[i + 1], a[i + 2], 'end'); snap(a[i + 3], a[i + 4], a[i + 5], 'end'); snap((a[i] + a[i + 3]) / 2, (a[i + 1] + a[i + 4]) / 2, (a[i + 2] + a[i + 5]) / 2, 'mid'); } }

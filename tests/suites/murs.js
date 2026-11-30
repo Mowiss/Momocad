@@ -53,4 +53,16 @@ module.exports = { name: 'murs', run: async (H, t) => {
         shapes = shapes.filter(x => x.groupId !== gB); mk(); wallChainEnd(); setMode('select-box'); await new Promise(r => setTimeout(r, 300)); const gC = shapes.filter(x => x.wallMat && x.groupId !== gA)[0].groupId, neuf = gap(gC);
         return { avant: avant.ecart > 20, fix, apres: apres.ecart < 0.1 && apres.n >= 2, neuf: neuf.ecart < 0.1 && neuf.n >= 2 }; })()`));
     t.eq('Cloison posée au contact d\'un mur en biais : sans raccord un coin bâille ; raccordée (à la pose, et à l\'ouverture d\'un plan), le bout épouse la face du mur, toutes couches', b, { avant: true, fix: 1, apres: true, neuf: true });
+
+    // 4) pas de scintillement : porte-fenêtre au ras du sol (aucune lame de mur dans le seuil), menuiserie en retrait du tableau, murs reculés en profondeur ; pas d'herbe au rendu sous une dalle
+    const z = await ev(new Function(`return (async () => { ${mk}
+        host.openings = [{ a: pt(3, 0), b: pt(5, 0), kind: 'fen', sill: 0, h: 2150, pts: openingPts(host, pt(3, 0), pt(5, 0)), layerId: host.layerId }];
+        shapes.push({ type: 'poly', layerId: 'layer-0', points: [pt(-2, -0.05), pt(10, -0.05), pt(10, -4), pt(-2, -4)], solid: { kind: 'box', H: 200 }, name: 'Dalle', tex: 'bois-fonce' });
+        invalidateCache(); saveState(); await loadThree(); await open3D(); await new Promise(r => setTimeout(r, 400)); const rp = V3.root.position;
+        const A = { x: 3 + rp.x, y: rp.y }, B = { x: 5 + rp.x, y: rp.y }; let seuil = 0, back = true, gap = Infinity; const v = new THREE.Vector3();
+        V3.root.traverse(o => { if (!o.isMesh) return; const sh = o.userData.shape; if (sh && sh.wallMat) { (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (!m.polygonOffset) back = false; });
+                const P = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry).attributes.position; for (let i = 0; i + 2 < P.count; i += 3) { let cx = 0, cy = 0, cz = 0; for (let k = 0; k < 3; k++) { v.fromBufferAttribute(P, i + k).applyMatrix4(o.matrixWorld); cx += v.x / 3; cy += v.y / 3; cz += v.z / 3; } if (cx > A.x + 0.05 && cx < B.x - 0.05 && cz - rp.z < 0.01) seuil++; } }
+            if (o.userData.opening && !o.userData.leaf) { o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld); gap = Math.min(gap, bb.min.x - A.x, B.x - bb.max.x, bb.min.z - rp.z); } });
+        const ns = v3NoSow(), inSlab = !!ns && ns(pt(0, -2).x, pt(0, -2).y) && !ns(pt(0, -6).x, pt(0, -6).y); close3D(); return { seuil, retrait: gap > 0.0015, back, inSlab }; })()`));
+    t.eq('pas de scintillement : seuil d\'une porte-fenêtre au ras du sol sans lame de mur, menuiserie à 2 mm du tableau, murs reculés en profondeur (dalle, plafond, menuiserie passent devant) ; pas d\'herbe sous une dalle au rendu', z, { seuil: 0, retrait: true, back: true, inSlab: true });
 } };
