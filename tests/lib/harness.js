@@ -35,7 +35,10 @@ async function openPage(browser, opts = {}) {
     await p.evaluate(() => { const s = document.getElementById('mc-splash'); if (s) s.remove(); });
     await p.waitForTimeout(400); navs.started = true;
     /* d'où vient une navigation imprévue : la raison donnée par le navigateur (lien, formulaire, script, rechargement…) et l'adresse */
-    try { const cdp = await ctx.newCDPSession(p); await cdp.send('Page.enable'); cdp.on('Page.frameRequestedNavigation', e => navs.push('demandée (' + e.reason + (e.disposition ? ', ' + e.disposition : '') + ') vers ' + String(e.url).slice(0, 100))); } catch (e) {}
+    try { const cdp = await ctx.newCDPSession(p); await cdp.send('Page.enable'); const tree = await cdp.send('Page.getFrameTree'), main = tree.frameTree.frame.id;
+        cdp.on('Page.frameRequestedNavigation', e => { if (e.frameId === main) navs.push('demandée (' + e.reason + (e.disposition ? ', ' + e.disposition : '') + ') vers ' + String(e.url).slice(0, 100)); });
+        cdp.on('Page.frameNavigated', e => { if (e.frame && e.frame.id === main) navs.push('arrivée sur ' + String(e.frame.url).slice(0, 80)); });
+        cdp.on('Inspector.targetCrashed', () => navs.push('la page a planté (moteur de rendu)')); await cdp.send('Inspector.enable').catch(() => {}); } catch (e) {}
     return { p, ctx, errs, alerts, cons, navs };
 }
 
