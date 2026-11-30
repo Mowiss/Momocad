@@ -16,7 +16,8 @@ async function launch() {
 async function openPage(browser, opts = {}) {
     const ctx = await browser.newContext(opts.phone ? Object.assign({ viewport: { width: 393, height: 851 }, screen: { width: 393, height: 851 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, opts.phone === true ? {} : opts.phone) : { viewport: { width: 1400, height: 900 } });   // phone : téléphone émulé (écran tactile, petit écran)
     const p = await ctx.newPage();
-    const errs = [], alerts = [], cons = [];
+    const errs = [], alerts = [], cons = [], navs = [];
+    p.on('framenavigated', f => { if (f === p.mainFrame() && navs.started) navs.push(f.url().slice(0, 120)); });   /* une navigation imprévue en plein test : on note où la page est partie */
     p.on('pageerror', e => errs.push(e.message));
     p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR|ERR_FAILED|blocked/i.test(m.text())) cons.push(m.text()); });
     p.on('dialog', d => { if (d.type() === 'beforeunload') return d.accept().catch(() => {});   // quitter la page malgré des modifications : voulu par le test
@@ -32,8 +33,8 @@ async function openPage(browser, opts = {}) {
     // le logo d'accueil couvre l'écran ~4 s : on attend qu'il parte (ou on le retire)
     await p.waitForFunction(() => typeof shapes !== 'undefined' && typeof draw === 'function', null, { timeout: 15000 });
     await p.evaluate(() => { const s = document.getElementById('mc-splash'); if (s) s.remove(); });
-    await p.waitForTimeout(400);
-    return { p, ctx, errs, alerts, cons };
+    await p.waitForTimeout(400); navs.started = true;
+    return { p, ctx, errs, alerts, cons, navs };
 }
 
 // gestes : H.ev, H.click(point écran), H.W(x,y en m → point écran), H.key, H.tool, H.Y, et pour les tutos H.S/H.next/H.state

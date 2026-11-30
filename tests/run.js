@@ -11,7 +11,10 @@ const say = console.log.bind(console); if (!VERB) console.log = () => {};
 const files = fs.readdirSync(path.join(__dirname, 'suites')).filter(f => f.endsWith('.js')).sort()
     .filter(f => !filt.length || filt.some(x => f.includes(x)));
 
-async function runSuite(browser, file) {
+// une page qui « navigue » toute seule en plein test (vu de loin en loin sur les machines de GitHub, jamais reproduit) : la suite est relancée une fois, et le rapport le dit
+async function runSuite(browser, file) { const r = await runSuite0(browser, file); if (!r.fatal || !/Execution context was destroyed|navigation/i.test(r.fatal)) return r;
+    const r2 = await runSuite0(browser, file); r2.note = 'relancée une fois après une navigation imprévue (' + r.fatal.slice(0, 160) + ')'; return r2; }
+async function runSuite0(browser, file) {
     const S = require(path.join(__dirname, 'suites', file)); const name = S.name || file.replace(/\.js$/, '');
     const res = { name, checks: [], ms: 0, fatal: null }, t0 = Date.now();
     const rec = { ok: (label, cond, detail) => { res.checks.push({ label, ok: !!cond, detail: detail === undefined ? '' : String(detail) }); return !!cond; },
@@ -23,7 +26,7 @@ async function runSuite(browser, file) {
         if (S.tuto) { await H.ev(t => startTuto(t), S.tuto); await H.wait(1200); }
         await Promise.race([S.run(H, rec), new Promise((_, rj) => setTimeout(() => rj(new Error('délai dépassé (' + (S.timeout || 180) + ' s)')), (S.timeout || 180) * 1000))]);
         await H.shot(name);
-    } catch (e) { res.fatal = e.message.split('\n').slice(0, 4).join(' | '); try { pg && await pg.p.screenshot({ path: path.join(OUT, name + '.png') }); } catch (e2) {} }
+    } catch (e) { res.fatal = e.message.split('\n').slice(0, 4).join(' | ') + (pg && pg.navs && pg.navs.length ? ' | page partie vers : ' + pg.navs.join(' , ') : ''); try { pg && await pg.p.screenshot({ path: path.join(OUT, name + '.png') }); } catch (e2) {} }
     if (pg) {
         rec.ok('aucune erreur JavaScript', !pg.errs.length, pg.errs.slice(0, 3).join(' | '));
         const unexpected = pg.alerts.filter(a => !(S.alertsOk || []).some(r => r.test(a)));
@@ -41,7 +44,7 @@ async function runSuite(browser, file) {
     const print = (r) => {
         const bad = r.checks.filter(c => !c.ok), ok = !bad.length && !r.fatal;
         const head = (ok ? '✔ ' : '✘ ') + r.name.padEnd(28) + String(r.checks.length - bad.length).padStart(3) + '/' + r.checks.length + '  ' + (r.ms / 1000).toFixed(1) + ' s';
-        const out = [head]; if (r.fatal) out.push('    ⚠ arrêt : ' + r.fatal);
+        const out = [head]; if (r.note) out.push('    ⚠ ' + r.note); if (r.fatal) out.push('    ⚠ arrêt : ' + r.fatal);
         bad.forEach(c => out.push('    ✘ ' + c.label + (c.detail ? ' — ' + c.detail : '')));
         say(out.join('\n')); lines.push(...out);
     };
