@@ -145,7 +145,8 @@
             try { navigator.clipboard.writeText(txt).then(() => updateCommandMessageText('RAPPORT D\'INCIDENT copié : colle-le dans ton message.'), () => updateCommandMessageText('RAPPORT : copie impossible ici.')); } catch (e) {} }
         // message discret en bas de l'écran (remplace les fenêtres du navigateur) ; boutons [texte, code]
         function mcToast(msg, btns, ms) { let el = document.getElementById('mc-toast'); if (el) el.remove(); el = document.createElement('div'); el.id = 'mc-toast'; el.setAttribute('role', 'status');
-            el.innerHTML = `<span>${MF.esc(msg)}</span>` + (btns || []).map(([l, js]) => `<button type="button" onclick="${js};this.parentNode.remove()">${MF.esc(l)}</button>`).join('') + `<button type="button" class="mt-x" title="Fermer" onclick="this.parentNode.remove()">✕</button>`;
+            el.innerHTML = `<span>${MF.esc(msg)}</span>` + (btns || []).map(([l, js], i) => typeof js === 'function' ? `<button type="button" data-k="${i}">${MF.esc(l)}</button>` : `<button type="button" onclick="${js};this.parentNode.remove()">${MF.esc(l)}</button>`).join('') + `<button type="button" class="mt-x" title="Fermer" onclick="this.parentNode.remove()">✕</button>`;
+            (btns || []).forEach(([, js], i) => { if (typeof js !== 'function') return; const b = el.querySelector('button[data-k="' + i + '"]'); if (b) b.addEventListener('click', () => { el.remove(); js(); }); });   /* bouton à action en fonction (pas en texte) */
             document.body.appendChild(el); clearTimeout(mcToast.t); mcToast.t = setTimeout(() => { if (el.parentNode) el.remove(); }, ms || 12000); return el; }
         window.addEventListener('error', (e) => { if (e && e.target && e.target !== window && !(e.error)) return; mcIncident(e.error || e.message, 'programme'); });
         window.addEventListener('unhandledrejection', (e) => { mcIncident(e.reason, 'tâche de fond'); });

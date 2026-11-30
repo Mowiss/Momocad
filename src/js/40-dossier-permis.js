@@ -39,7 +39,7 @@
         // le dossier : ses pièces, trouvées ou manquantes, et leurs contrôles
         function dosCheck() { const M = typeof lpModelShapes === 'function' && layoutOn ? lpModelShapes() : shapes, res = [];
             Object.keys(LP_SETS).forEach(k => { const K = LP_SETS[k], idx = K.P.map(p => layouts.findIndex(L => new RegExp('^' + p[0] + '(\\b|\\s|$)').test(String(L.name || '')))); if (idx.every(i => i < 0)) return;
-                K.P.forEach((p, n) => { const i = idx[n], L = layouts[i], items = L ? dosCheckPiece(L, DOS_KIND[k][n], M) : [{ st: 'bad', t: 'présentation manquante' }];
+                K.P.forEach((p, n) => { const i = idx[n], L = layouts[i], sib = L ? layouts.filter(x => x !== L && new RegExp('^' + p[0] + '-[a-z]$').test(x.pcCode || '')) : [], Lm = sib.length ? Object.assign({}, L, { vps: (L.vps || []).concat(...sib.map(x => x.vps || [])) }) : L, items = L ? dosCheckPiece(Lm, DOS_KIND[k][n], M) : [{ st: 'bad', t: 'présentation manquante' }];   /* ses feuilles de suite (PCMI3-b…) comptent avec elle */
                     if (L) { (L.cartouche && L.cart && L.cart.planName) ? items.push({ st: 'ok', t: 'cartouche' }) : items.push({ st: 'warn', t: 'cartouche vide ou absent' }); if ((L.paperShapes || []).some(x => x.lpNeed)) items.push({ st: 'warn', t: 'bloc « À FOURNIR » encore sur la feuille (à effacer une fois la pièce faite)' }); }
                     const st = items.some(x => x.st === 'bad') ? 'bad' : items.some(x => x.st === 'warn') ? 'warn' : 'ok'; res.push({ set: k, code: p[0], title: p[1], i, st, items }); }); });
             return res; }

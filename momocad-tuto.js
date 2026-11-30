@@ -824,6 +824,7 @@
     #mt-root { position:absolute; inset:0; pointer-events:none; font-family: system-ui, 'Segoe UI', sans-serif; }
     #mt-bubble { display:none; z-index:80; pointer-events:auto; position:absolute; left:10px; bottom:118px; width:400px; max-width:calc(100vw - 260px); max-height:calc(100vh - 170px); overflow:auto; background:#111827f5; color:#e5e7eb; border:1.5px solid #7c3aed; border-radius:16px; padding:14px 16px 12px; font-size:14px; line-height:1.55; box-shadow:0 12px 32px #0009; backdrop-filter: blur(4px); transition: border-color .3s; }
     #mt-bubble.done { border-color:#22c55e; }
+    #mt-bubble .mt-deep p { margin:0 0 8px; } #mt-bubble .mt-deep ul, #mt-bubble .mt-do ul { list-style:disc; } #mt-bubble .mt-deep ol { list-style:decimal; } #mt-bubble .mt-deepbtn { margin-top:4px; width:100%; }
     #mt-bubble .mt-h { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
     #mt-bubble .mt-n { color:#a78bfa; font-size:11.5px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; white-space:nowrap; }
     #mt-bubble .mt-t { font-weight:800; color:#fff; font-size:16.5px; line-height:1.3; margin:0 0 8px; display:flex; align-items:center; gap:8px; }
@@ -932,7 +933,7 @@
         { id: 'build', level: 'Dieu', title: 'Construire juste — une pergola', desc: 'Exercice : une pergola de 4 × 3 m. Dalle, traits de construction parallèles, poteaux aux croisements, poutres, trait de coupe, mesure et découpe dans la vue 3D', minutes: 25, steps: BUILD, setup: () => setupExercise(-1.2, 5.2, -1.5, 4.5, 380) },
     ];
     let STEPS = null, done = [];   // STEPS null : Momo est actif, sans tuto en cours (menu)
-    let advice = null, view = 'home', menuMsg = '', pinned = false, cele = [], last3D = false, lastH = 0, root, bubble, ring, tip, momo, idx = 0, ctx = {}, timer = null;
+    let advice = null, advPage = -1, view = 'home', menuMsg = '', pinned = false, cele = [], last3D = false, lastH = 0, root, bubble, ring, tip, momo, idx = 0, ctx = {}, timer = null;
 
     function build() {
         if (!document.getElementById('mt-css')) { const st = document.createElement('style'); st.id = 'mt-css'; st.textContent = CSS; document.head.appendChild(st); }
@@ -965,6 +966,8 @@
     function endHello() { clearTimeout(helloT); if (!root) return; root.classList.remove('hello'); const h = root.querySelector('#mt-hello'); if (h) { h.classList.remove('on'); setTimeout(() => { if (h.parentNode && !h.classList.contains('on')) h.remove(); }, 350); } }
     function jump() { momo.classList.remove('jump'); void momo.getBoundingClientRect(); momo.classList.add('jump'); }
     function act(a) {
+        if (a.startsWith('adv:')) { advPage = +a.slice(4); render(); return; }
+        if (a.startsWith('ask:')) { const A = advice, x = A && A.ask && A.ask.acts[+a.slice(4)]; if (A && A.ask) { const keep = A.ask; A.ask = null; render(); try { if (x && x.fn) x.fn(); } catch (e) { A.ask = keep; render(); } } return; }
         if (a === 'pin') { pinned = !pinned; root.classList.toggle('pinned', pinned); render(); return; }
         if (a === 'x') return setOpen(false);
         if (a.startsWith('t:')) return start(a.slice(2));   // la croix replie Momo
@@ -996,13 +999,23 @@
         bubble.classList.remove('done');
         const dot = root.querySelector('#mt-dot'); if (dot) { dot.textContent = '…'; dot.classList.remove('ok'); }
         const E = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+        if (view === 'advice' && advice && advPage >= 0 && advice.deep && advice.deep[advPage]) {   // « Pour approfondir » : une page à la fois, ◀ ▶
+            hatSet('toque'); const a = advice, D = a.deep, pg = D[advPage];
+            bubble.innerHTML = `<div class="mt-h"><span class="mt-n">${E(a.code || '')} · pour approfondir · ${advPage + 1} / ${D.length}</span>${headBtns('Réduire la bulle')}</div>
+                <div class="mt-t">📖 ${E(pg.t)}</div><div class="mt-why mt-deep">${pg.h}</div>
+                <div id="mt-bar"><i style="width:${Math.round((advPage + 1) / D.length * 100)}%"></i></div>
+                <div id="mt-acts"><button class="mt-arw" data-a="adv:${advPage - 1}" title="${advPage ? 'Page précédente' : 'Retour au conseil'}">◀</button>${advPage < D.length - 1 ? `<button class="mt-arw go" data-a="adv:${advPage + 1}" title="Page suivante">▶</button>` : `<button class="mt-arw go" data-a="adv:-1" title="Retour au conseil">✓</button>`}</div>`;
+            momo.classList.remove('talk'); void momo.getBoundingClientRect(); momo.classList.add('talk'); bubble.scrollTop = 0; place(); return;
+        }
         if (view === 'advice' && advice) {   // conseil de Momo prof sur la pièce ouverte (permis, déclaration) : vue, échelle, cotes, ce qui doit y être
             hatSet('toque'); const a = advice, row = (k, v) => v ? `<div style="display:flex;gap:8px;margin:3px 0"><b style="color:#fbbf24;min-width:62px">${k}</b><span>${v}</span></div>` : '';
             bubble.innerHTML = `<div class="mt-h"><span class="mt-n">${E(a.code || 'Conseil')} · le conseil de Momo</span>${headBtns('Réduire la bulle')}</div>
                 <div class="mt-t">${E(a.title || '')}</div>${a.why ? `<div class="mt-why">${a.why}</div>` : ''}
                 <div class="mt-do"><span class="mt-lab">La pièce</span>${row('Vue', a.vue)}${row('Échelle', a.echelle)}${row('Cotes', a.cotes)}</div>
                 ${a.items && a.items.length ? `<div class="mt-do"><span class="mt-lab">Ce qui doit y être</span><ul>${a.items.map(t => '<li>' + t + '</li>').join('')}</ul></div>` : ''}
-                ${a.more ? `<div class="mt-more">💡 ${a.more}</div>` : ''}`;
+                ${a.more ? `<div class="mt-more">💡 ${a.more}</div>` : ''}
+                ${a.ask ? `<div class="mt-more" style="border-left-color:#bef264;color:#ecfccb;background:#bef26412">❓ ${a.ask.q}</div><div class="mt-menu" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${a.ask.acts.map((x, i) => `<button type="button" class="mt-link" data-a="ask:${i}">${E(x.label)}</button>`).join('')}</div>` : ''}
+                ${a.deep && a.deep.length ? `<button type="button" class="mt-tu mt-big mt-deepbtn" data-a="adv:0"><span class="mt-ico">📖</span><span class="mt-tt">Pour approfondir</span><span class="mt-td">${a.deep.length} page${a.deep.length > 1 ? 's' : ''} : à quoi sert cette pièce, ce que l'instructeur regarde, les pièges, comment la faire ici.</span></button>` : ''}`;
             momo.classList.remove('talk'); void momo.getBoundingClientRect(); momo.classList.add('talk'); place(); return;
         }
         if (view === 'home') {
@@ -1208,6 +1221,6 @@
     function setVisible(v) { if (root) { root.style.display = v ? '' : 'none'; if (!v) { ring.style.display = 'none'; tip.style.display = 'none'; } } }
     function home() { ensure(); setVisible(true); if (!STEPS) { view = 'home'; menuMsg = ''; render(); } setOpen(true); }
     // Momo prof sort de son coin et ouvre sa bulle de conseil (pas pendant un tuto : il ne le coupe pas)
-    function advise(a) { ensure(); setVisible(true); if (STEPS) return false; advice = a; view = 'advice'; menuMsg = ''; endHello(); render(); setOpen(true); jump(); return true; }
+    function advise(a) { ensure(); setVisible(true); if (STEPS) return false; advice = a; advPage = -1; view = 'advice'; menuMsg = ''; endHello(); render(); setOpen(true); jump(); return true; }
     window.MomoTuto = { version: 4, start, stop, enable, disable, setVisible, home, hello, advise, advice: () => (view === 'advice' && root && root.classList.contains('open')) ? advice : null, enabled: () => !!(root && root.isConnected), list: TUTOS, rules: jalRules, open: () => setOpen(true), collapse: () => setOpen(false), current: () => (root && root.isConnected && STEPS) ? { title: (TUTOS.find(t => t.steps === STEPS) || {}).title, step: idx + 1, n: STEPS.length } : null };
 })();

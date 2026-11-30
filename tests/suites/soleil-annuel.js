@@ -26,9 +26,13 @@ module.exports = { name: 'soleil-annuel', run: async (H, t) => {
     const a = await ev(async () => { const A = solAnAnim('extérieur', () => {}), g = () => { const m = /translate\(([-\d.]+),([-\d.]+)\)/.exec(document.querySelector('#saw-sun-g').getAttribute('transform')); return { x: +m[1], y: +m[2] }; };
         const p0 = g(); A.set(0.5); const p1 = g(); A.set(1); const p2 = g(); const maison = !!document.querySelector('#sol-an-wait svg polygon'); A.close();
         document.body.classList.add('mc-phone'); let vu = false; const mo = new MutationObserver(() => { const w = document.getElementById('sol-an-wait'); if (w) { vu = true; w.querySelector('#saw-stop').click(); } }); mo.observe(document.body, { childList: true });
-        const R = await solAnRun('ext'); mo.disconnect(); document.body.classList.remove('mc-phone'); document.querySelectorAll('.mc-toast').forEach(t => t.remove());
+        const R = await solAnRun('ext'); mo.disconnect(); document.body.classList.remove('mc-phone'); document.querySelectorAll('#mc-toast').forEach(t => t.remove());
         return { leve: p1.x > p0.x && p1.y < p0.y && p2.x > p1.x, maison, vu, arrete: R === null, parti: !document.getElementById('sol-an-wait') }; });
     t.eq('Téléphone : pendant l\'étude annuelle, une maison dans la plaine et le soleil qui monte de la gauche vers la droite ; « Arrêter » interrompt et l\'écran disparaît', a, { leve: true, maison: true, vu: true, arrete: true, parti: true });
+    // sur ordinateur : le message « calcul en cours » a un vrai bouton Arrêter, et disparaît à la fin
+    const ts = await ev(async () => { let vu = false; const mo = new MutationObserver(() => { const b = [...document.querySelectorAll('#mc-toast button')].find(x => /Arrêter/.test(x.textContent)); if (b && !vu) { vu = true; b.click(); } }); mo.observe(document.body, { childList: true });
+        const R = await solAnRun('ext'); mo.disconnect(); return { vu, arrete: R === null, parti: !/Étude annuelle \(/.test((document.getElementById('mc-toast') || {}).textContent || '') }; });
+    t.eq('Étude annuelle sur ordinateur : « Arrêter » du message interrompt le calcul, le message s\'en va', ts, { vu: true, arrete: true, parti: true });
     t.eq('Étude annuelle : assiette (abords) quadrillée hors bâtiments ; pièces = emprise moins murs, le Séjour (fenêtre au sud) bien éclairé (facteur de lumière du jour, autonomie, soleil qui entre), nettement plus que sans les reflets des murs blancs ; la pièce sans baie reste noire ; moyennes pondérées ; dehors, carte graphique = rayons ; plus de mensuel ; une emprise sans murs n\'a pas de pièces à étudier ; PDF extérieur + une page par bâtiment',
         r, { gpu: true, accord: true, lumiere: true, reflets: true, noire: true, ext: true, src: 'abords des bâtiments (10 m autour)', pieces: 2, sejour: true, ordre: true, moyenne: true, abri: true, mensuel: false, pdf: 'plan_etude_annuelle_ensoleillement.pdf', pages: 2, carte: true });
 } };
