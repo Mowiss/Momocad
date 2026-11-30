@@ -72,4 +72,12 @@ module.exports = { name: 'murs', run: async (H, t) => {
         const raw = new THREE.EdgesGeometry(g, 30), cl = flatEdgesClean(g, raw), mid = (eg) => { const a = eg.attributes.position.array; let n = 0, t = 0; for (let i = 0; i < a.length; i += 6) { const l = Math.hypot(a[i + 3] - a[i], a[i + 4] - a[i + 1], a[i + 5] - a[i + 2]); t += l; if (Math.abs(a[i + 2]) < 1e-4 && Math.abs(a[i + 5]) < 1e-4) n += l; } return { n: +n.toFixed(3), t: +t.toFixed(3) }; };
         return { avant: mid(raw).n > 3.9, apres: mid(cl).n, tour: mid(cl).t }; });
     t.eq('face en morceaux mal raccordés (raccord en T) : le trait qui filait à travers disparaît, le tour (4 + 3 + 4 + 3 m) reste', fe, { avant: true, apres: 0, tour: 14 });
+    // 6) béton et doublage collés (deux parois, loin de l'origine comme un vrai projet) : les faces dos à dos disparaissent des deux côtés ; dans un tableau commun, la plaque l'emporte sur le béton
+    const dd = await ev(async () => { await loadThree(); await loadPolyClip();
+        const box = (x0, y0, z0, x1, y1, z1) => { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).toNonIndexed(); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); return Array.from(g.attributes.position.array); };
+        const area = (t, f) => { let A = 0; for (let i = 0; i < t.length; i += 9) { const a = new THREE.Vector3(t[i], t[i + 1], t[i + 2]), b = new THREE.Vector3(t[i + 3], t[i + 4], t[i + 5]), c = new THREE.Vector3(t[i + 6], t[i + 7], t[i + 8]), n = b.clone().sub(a).cross(c.clone().sub(a)); if (f(n.clone().normalize(), a)) A += n.length() / 2; } return Math.round(A * 100) / 100; };
+        const P = [{ h: { wallMat: 'beton' }, gid: 'A', tri: box(780, 470, 1020, 784, 470.2, 1022.5) }, { h: { wallMat: 'placo' }, gid: 'A', tri: box(780, 470.2, 1020, 784, 470.3, 1022.5) }, { h: { wallMat: 'beton' }, gid: 'B', tri: box(782, 470, 1020, 783, 470.3, 1022.5) }];
+        const n = wallPartsDedupe(P), dos = (k, s) => area(P[k].tri, (N, q) => N.y * s > .99 && Math.abs(q.y - 470.2) < 1e-3);
+        return { n: n > 0, betonDos: dos(0, 1), placoDos: dos(1, -1), placoFace: area(P[1].tri, (N, q) => N.y > .99), betonFace: area(P[2].tri, (N, q) => N.y > .99 && Math.abs(q.y - 470.3) < 1e-3), loin: Math.round(P[0].tri[0]) === P[0].tri[0] || P[0].tri[0] > 700 }; });
+    t.eq('béton + doublage collés : faces dos à dos retirées, face commune laissée à la plaque (plus de rayures dans les tableaux ni de lignes au plafond)', dd, { n: true, betonDos: 0, placoDos: 0, placoFace: 10, betonFace: 0, loin: true });
 } };

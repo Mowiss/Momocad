@@ -166,6 +166,33 @@
             // la finition : plaque ou enduit s'il y en a une en parement, sinon la couche de parement la plus vue
             let fin = -1; H.forEach((h, i) => { if (len[i] > 0 && ['placo', 'enduit'].includes(h.wallMat) && (fin < 0 || len[i] > len[fin])) fin = i; }); if (fin < 0) len.forEach((v, i) => { if (v > 0 && (fin < 0 || v > len[fin])) fin = i; }); if (fin < 0) fin = 0;
             for (let t = 0; t < nt; t++) if (own[t] < 0) own[t] = fin; return { G, own, fin }; }
+        // faces confondues entre parois différentes (même fusionnées : béton et doublage) : retirées (dos à dos) ou laissées à la finition (même sens) ; parts = [{ h, gid, tri: [x,y,z…] }], modifiées sur place
+        function wallPartsDedupe(parts) { const PC = window.polygonClipping; if (!PC || parts.length < 2) return 0;
+            // coordonnées ramenées près du projet : loin de l'origine, le moindre écart d'orientation décale le plan de plusieurs millimètres
+            const O = parts[0].tri.slice(0, 3), sh = (pt, k) => { const t = pt.tri; for (let i = 0; i < t.length; i += 3) { t[i] += k * O[0]; t[i + 1] += k * O[1]; t[i + 2] += k * O[2]; } }; if (O.length < 3) return 0; parts.forEach(pt => sh(pt, -1)); try { return wallPartsDedupe0(PC, parts); } finally { parts.forEach(pt => sh(pt, 1)); } }
+        function wallPartsDedupe0(PC, parts) {
+            // triangles rangés par plan : les grandes faces d'abord fixent le plan, les éclats minces s'y rattachent par la distance de leurs sommets (leur normale est trop imprécise)
+            const TR = []; parts.forEach((pt, pi) => { const t = pt.tri; for (let i = 0; i + 8 < t.length; i += 9) { const ux = t[i + 3] - t[i], uy = t[i + 4] - t[i + 1], uz = t[i + 5] - t[i + 2], vx = t[i + 6] - t[i], vy = t[i + 7] - t[i + 1], vz = t[i + 8] - t[i + 2];
+                const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz); if (l < 1e-12) continue; TR.push({ pi, i, n: [nx / l, ny / l, nz / l], a: l }); } });
+            TR.sort((p, q) => q.a - p.a); const B = new Map(), PL = [];
+            TR.forEach(({ pi, i, n }) => { const t = parts[pi].tri; let [nx, ny, nz] = n, sg = 1; if (nx < -1e-9 || (Math.abs(nx) <= 1e-9 && (ny < -1e-9 || (Math.abs(ny) <= 1e-9 && nz < 0)))) { sg = -1; nx = -nx; ny = -ny; nz = -nz; }
+                const c = [nx * 50, ny * 50, nz * 50].map(Math.round), dv = (q, k) => Math.abs(q.n[0] * t[i + k] + q.n[1] * t[i + k + 1] + q.n[2] * t[i + k + 2] - q.d); let b = null, best = 0.001;
+                for (let a0 = -1; a0 <= 1; a0++) for (let a1 = -1; a1 <= 1; a1++) for (let a2 = -1; a2 <= 1; a2++) { const L = B.get((c[0] + a0) + ',' + (c[1] + a1) + ',' + (c[2] + a2)); if (L) L.forEach(q => { if (q.n[0] * nx + q.n[1] * ny + q.n[2] * nz < 0.999) return; const e = Math.max(dv(q, 0), dv(q, 3), dv(q, 6)); if (e < best) { best = e; b = q; } }); }
+                if (!b) { b = { n: [nx, ny, nz], d: nx * t[i] + ny * t[i + 1] + nz * t[i + 2], L: [] }; const k = c.join(','); (B.get(k) || B.set(k, []).get(k)).push(b); PL.push(b); } else if (b.n[0] * nx + b.n[1] * ny + b.n[2] * nz < 0) sg = -sg;
+                b.L.push({ pi, i, sg }); });
+            const prio = (h) => ['placo', 'enduit'].includes(h.wallMat) ? 2 : 1; let n = 0; const drop = parts.map(() => new Set()), add = parts.map(() => []);
+            PL.forEach(b => { const ps = new Set(b.L.map(x => x.pi)); if (ps.size < 2) return; const [nx, ny, nz] = b.n; let ux = -ny, uy = nx, uz = 0; if (Math.hypot(ux, uy) < 1e-6) { ux = 1; uy = 0; uz = 0; } const ul = Math.hypot(ux, uy, uz); ux /= ul; uy /= ul; uz /= ul; const vx = ny * uz - nz * uy, vy = nz * ux - nx * uz, vz = nx * uy - ny * ux;
+                const to2 = (t, j) => [t[j] * ux + t[j + 1] * uy + t[j + 2] * uz, t[j] * vx + t[j + 1] * vy + t[j + 2] * vz], G = new Map();   // (pièce, sens) → triangles en 2D
+                b.L.forEach(x => { const k = x.pi + '|' + x.sg; let g = G.get(k); if (!g) G.set(k, g = { pi: x.pi, sg: x.sg, T: [], idx: [] }); const t = parts[x.pi].tri; g.T.push([[to2(t, x.i), to2(t, x.i + 3), to2(t, x.i + 6), to2(t, x.i)]]); g.idx.push(x.i); });
+                const Gs = [...G.values()]; Gs.forEach(g => { try { g.U = PC.union(...g.T.map(q => [q])); } catch (e) { g.U = null; } });
+                Gs.forEach(g => { if (!g.U) return; let cut = []; Gs.forEach(o => { if (o === g || !o.U || o.pi === g.pi) return; const back = o.sg !== g.sg, lose = !back && (prio(parts[o.pi].h) > prio(parts[g.pi].h) || (prio(parts[o.pi].h) === prio(parts[g.pi].h) && o.pi < g.pi)); if (back || lose) cut.push(o.U); });
+                    if (!cut.length) return; let R; try { R = PC.difference(g.U, ...cut); } catch (e) { return; } const a0 = (M) => M.reduce((s, pg) => s + pg.reduce((s2, r, k) => { let A = 0; for (let j = 0; j + 1 < r.length; j++) A += r[j][0] * r[j + 1][1] - r[j + 1][0] * r[j][1]; return s2 + (k ? -1 : 1) * Math.abs(A) / 2; }, 0), 0);
+                    if (Math.abs(a0(R) - a0(g.U)) < 1e-7) return; n++; g.idx.forEach(i => drop[g.pi].add(i)); const sn = [nx * g.sg, ny * g.sg, nz * g.sg], P3 = (q) => [nx * b.d + ux * q[0] + vx * q[1], ny * b.d + uy * q[0] + vy * q[1], nz * b.d + uz * q[0] + vz * q[1]];
+                    R.forEach(pg => { const rings = pg.map(r => r.slice(0, -1).map(([x, y]) => new THREE.Vector2(x, y))); if (rings[0].length < 3) return; const pts = rings.flat(), F = THREE.ShapeUtils.triangulateShape(rings[0], rings.slice(1));
+                        F.forEach(([i0, i1, i2]) => { let A = P3([pts[i0].x, pts[i0].y]), Bq = P3([pts[i1].x, pts[i1].y]), C = P3([pts[i2].x, pts[i2].y]); const cx = (Bq[1] - A[1]) * (C[2] - A[2]) - (Bq[2] - A[2]) * (C[1] - A[1]), cy = (Bq[2] - A[2]) * (C[0] - A[0]) - (Bq[0] - A[0]) * (C[2] - A[2]), cz = (Bq[0] - A[0]) * (C[1] - A[1]) - (Bq[1] - A[1]) * (C[0] - A[0]);
+                            if (cx * sn[0] + cy * sn[1] + cz * sn[2] < 0) { const tq = Bq; Bq = C; C = tq; } add[g.pi].push(...A, ...Bq, ...C); }); }); }); });
+            parts.forEach((pt, pi) => { if (!drop[pi].size && !add[pi].length) return; const t = pt.tri, out = []; for (let i = 0; i + 8 < t.length; i += 9) if (!drop[pi].has(i)) for (let j = 0; j < 9; j++) out.push(t[i + j]); pt.tri = out.concat(add[pi]); });
+            return n; }
         function openingGeom(o, P, Zm, exag, w) {
             if (!w || !w.wz) return null; const low = (o.sill || 0) <= 1 ? 60 : 0, zb = w.wz.b + (o.sill || 0) - low, H = Math.max(10, o.h || 1000) + low;   /* ouverture au ras du pied du mur : la découpe passe dessous (pas de lame de mur restée au niveau du sol, qui scintille contre la dalle) */
             if (o.top && o.top !== 'droit') {   // haut cintré : le contour vu de face, poussé à travers l'épaisseur
