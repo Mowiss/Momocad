@@ -309,5 +309,14 @@ module.exports = { name: 'sorties', timeout: 240, run: async (H, t) => {
         toggleLayout(false); return R; });
     t.eq('notice écrite dans le cadre même de la feuille, exemples [en rose] remplacés (le texte tapé redevient noir), clic hors du cadre = enregistré, contrôle « textes en rose » ; dossier ancien remis à niveau (bouton « Ajouter au PC » compris)', nf,
         { surLaFeuille: true, noir: true, horsCadre: true, rose: true, ajout: true });
+    // notice : adresse, parcelle, surface et demandeur repris tout seuls du plan de situation, du cadastre et du cartouche
+    const nr = await ev(async () => { lpResetAll(); if (!layoutOn) toggleLayout(true); lpAddSet('pc'); await new Promise(r => setTimeout(r, 200)); const m = mmToWorld(1000);
+        const par = { type: 'poly', layerId: 'layer-0', closed: true, name: 'Parcelle AB 123', cad: { section: 'AB', numero: '123', m2: 854 }, points: [{ x: 0, y: 0 }, { x: 30 * m, y: 0 }, { x: 30 * m, y: -28 * m }, { x: 0, y: -28 * m }] }; const MS = sitModel(); MS.push(par);
+        lpSwitch(0); const o = layoutData.vps[0].sit; o.lab = Object.assign(o.lab || {}, { on: true, road: '12 rue des Alpes', cp: '05000', city: 'Gap' }); o.parcels = [{ name: 'AB 123', pts: [] }]; const keepC = cartoucheData.clientName; cartoucheData.clientName = 'Jean Dupont';
+        lpSwitch(layouts.findIndex(L => L.pcCode === 'PCMI4')); const v = layoutData.vps.find(x => x.kind === 'doc'); docEdit(v); const t = docEd.ed.textContent, R = {};
+        R.adresse = t.includes('Adresse : 12 rue des Alpes, 05000 Gap'); R.parcelle = t.includes('Parcelle(s) : AB 123'); R.surface = /Surface du terrain : 854 m²/.test(t) && /surface de 854 m²/.test(t); R.demandeur = t.includes('Demandeur : Jean Dupont');
+        R.noir = ![...docEd.ed.querySelectorAll('span')].some(e => /Gap|AB 123|854|Dupont/.test(e.textContent) && /219,\s*39,\s*119|#db2777/i.test(e.getAttribute('style') || '')); R.bouton = !!document.querySelector('#doc-ed button[data-c=docFill]');
+        docSave(); MS.splice(MS.indexOf(par), 1); cartoucheData.clientName = keepC; toggleLayout(false); return R; });
+    t.eq('notice : adresse, parcelle, surface (cadastre) et demandeur remplis d\'après le plan de situation et le cartouche, en noir, bouton 📍 Remplir', nr, { adresse: true, parcelle: true, surface: true, demandeur: true, noir: true, bouton: true });
     await ev(() => { lpResetAll(); cartoucheData.site = ''; saveCartoucheData(); });
 } };
