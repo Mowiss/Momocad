@@ -375,18 +375,22 @@
                 for (let i=0; i < polyEdges(target); i++) { let p1 = target.points[i], p2 = target.points[(i+1)%target.points.length]; segs.push({ type: 'line', x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, color: target.color, dash: target.dash, width: target.width, layerId: target.layerId }); }
                 shapes = shapes.filter(s => s !== target); shapes.push(...segs); trimShapeAt(mx, my);
             } else if (target.type === 'arc') {
-                let angles = [target.startAngle, target.endAngle];
-                intersections.forEach(p => { let a = Math.atan2(p.y - target.y, p.x - target.x); if (isAngleBetween(a, target.startAngle, target.endAngle)) angles.push(a); });
+                /* angles comptés depuis le début de l'arc (0 … balayage) : un morceau qui passe par ±180° garde son vrai balayage
+                   (sinon un arc de -2,8 à 4,1 rad se dessinait en cercle presque entier) ; un arc tracé à rebours est d'abord remis à l'endroit */
+                const T0 = target.anticlockwise ? { ...target, startAngle: target.endAngle, endAngle: target.startAngle, anticlockwise: false } : target;
                 const norm = (a, st) => { let da = a - st; while (da < 0) da += 2*Math.PI; while (da >= 2*Math.PI) da -= 2*Math.PI; return da; };
-                angles.sort((a,b) => norm(a, target.startAngle) - norm(b, target.startAngle));
-                angles = angles.filter((a, idx, arr) => idx === 0 || Math.abs(a - arr[idx-1]) > 0.01);
-                let clickAngle = Math.atan2(my - target.y, mx - target.x);
-                for (let i = 0; i < angles.length - 1; i++) {
-                    if (isAngleBetween(clickAngle, angles[i], angles[i+1])) {
+                const st = T0.startAngle, sweep = norm(T0.endAngle, st) || 2 * Math.PI;
+                let offs = [0, sweep];
+                intersections.forEach(p => { const o = norm(Math.atan2(p.y - target.y, p.x - target.x), st); if (o > 1e-9 && o < sweep - 1e-9) offs.push(o); });
+                offs.sort((a, b) => a - b); offs = offs.filter((o, idx, arr) => idx === 0 || o - arr[idx - 1] > 0.002);
+                const angles = offs.map(o => st + o);
+                const co = norm(Math.atan2(my - target.y, mx - target.x), st);
+                for (let i = 0; i < offs.length - 1; i++) {
+                    if (co >= offs[i] && co <= offs[i + 1]) {
                         shapes = shapes.filter(s => s !== target);
                         for (let j = 0; j < angles.length - 1; j++) {
                             if (i === j) continue;
-                            if (Math.abs(norm(angles[j+1], angles[j])) > 0.01) shapes.push({ ...target, startAngle: angles[j], endAngle: angles[j+1] });
+                            if (offs[j + 1] - offs[j] > 0.002) shapes.push({ ...T0, startAngle: angles[j], endAngle: angles[j + 1] });
                         } saveState(); return;
                     }
                 }
@@ -430,7 +434,7 @@
             const eps = 1e-6 * Ltot, C = cuts.filter(c => c > eps && c < Ltot - eps).sort((a, b) => a - b).filter((c, i, A) => i === 0 || c - A[i - 1] > eps);
             const at = (sv) => { let i = 1; while (i < cum.length - 1 && cum[i] < sv) i++; const a = P[i - 1], b = P[i], sl = cum[i] - cum[i - 1] || 1, t = (sv - cum[i - 1]) / sl; const q = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }; if (hasZ(a.z) && hasZ(b.z)) q.z = a.z + (b.z - a.z) * t; return q; };
             const piece = (s0, s1) => { const out = [at(s0)]; for (let i = 1; i < P.length - 1; i++) if (cum[i] > s0 + eps && cum[i] < s1 - eps) out.push({ ...P[i] }); out.push(at(s1)); return out; };
-            const keep = []; const base = Object.assign({}, target); delete base.points; base.open = true; delete base.hatch; delete base.plat;
+            const keep = []; const base = Object.assign({}, target); delete base.points; base.open = true; delete base.hatch; delete base.plat; delete base.ell;   /* un morceau d'ellipse n'a plus de centre à accrocher */
             if (!closed) { const prev = C.filter(c => c < sc).pop(), next = C.find(c => c > sc);
                 if (prev !== undefined) keep.push(piece(0, prev)); if (next !== undefined) keep.push(piece(next, Ltot)); }
             else { if (C.length < 2) { updateCommandMessageText('AJUSTER : il faut au moins deux coupures sur un contour fermé.'); return; }

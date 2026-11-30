@@ -259,4 +259,12 @@ module.exports = { name: 'dessin', run: async (H, t) => {
         const r = (d) => d ? Math.round(d[0] / d[1] * 100) : 0, mm = (d) => d ? Math.round(d[0] / mmToWorld(1) * 10) / 10 : 0;
         return { auto: !!a, calque: mm(b), ligne: mm(c), memeRythme: Math.abs(r(b) - r(c)) <= 3 }; });
     t.eq('ligne à texte : traits et blancs à l\'échelle du texte (2 mm → trait 6,8 mm ; 4 mm sur la ligne → 13,6 mm), même rythme', lt, { auto: true, calque: 6.8, ligne: 13.6, memeRythme: true });
+    // Ajuster avec une ellipse : l'arc coupé par l'ellipse garde ses deux bouts (pas de cercle presque entier quand il passe par ±180°), l'ellipse coupée par l'arc, le cercle coupé par l'ellipse
+    const aj = await ev(() => { const keep = shapes, m = mmToWorld(1000), A = () => ({ type: 'arc', layerId: 'layer-0', x: 6 * m, y: 0, r: 6 * m, startAngle: Math.PI * 0.7, endAngle: Math.PI * 1.3 }), E = () => { t2.ell = { step: 0, c: { x: 0, y: 0 }, a: 2 * m, rot: Math.PI / 2 }; t2EllCreate(1 * m); return shapes[shapes.length - 1]; };
+        const sw = (a) => { let d = a.endAngle - a.startAngle; return Math.round(d * 100) / 100; }; const R = {};
+        shapes = []; E(); shapes.push(A()); trimShapeAt(0, 0); const arcs = shapes.filter(x => x.type === 'arc'); R.arc = arcs.map(sw).sort().join(','); R.arcOk = arcs.every(a => sw(a) > 0 && sw(a) < 1);
+        shapes = []; const el = E(); shapes.push(A()); trimShapeAt(-1 * m, 0); const pc = shapes.find(x => x.type === 'poly'); R.ellipse = !!pc && pc.open && !pc.ell && pc.points.length > 20 && pc.points.length < 96;
+        shapes = []; E(); shapes.push({ type: 'circle', layerId: 'layer-0', x: 6 * m, y: 0, r: 6 * m }); trimShapeAt(0, 0); const c = shapes.filter(x => x.type === 'arc'); R.cercle = c.length === 1 && Math.abs(((c[0].endAngle - c[0].startAngle + 4 * Math.PI) % (2 * Math.PI)) - (2 * Math.PI - 0.66)) < 0.05;
+        shapes = keep; invalidateCache(); return R; });
+    t.eq('Ajuster avec une ellipse : arc coupé (deux morceaux de 0,6 rad), ellipse coupée par l\'arc, cercle coupé par l\'ellipse', aj, { arc: '0.62,0.62', arcOk: true, ellipse: true, cercle: true });
 } };
