@@ -18,7 +18,7 @@
                     else return;   // ligne d'en-tête ou illisible
                     pts.push({ mat, x: x * 1000, y: y * 1000, z: isNaN(z) || z === undefined ? undefined : z * 1000, code });
                 });
-                if (!pts.length) { alert('Aucun point lisible. Format attendu par ligne : MAT;X;Y;Z;CODE ou X;Y;Z (en mètres).'); return; }
+                if (!pts.length) { mcAlert('Aucun point lisible. Format attendu par ligne : MAT;X;Y;Z;CODE ou X;Y;Z (en mètres).'); return; }
                 if (!geoOrigin.x && !geoOrigin.y && !shapes.some(sh => !isBg(sh))) {
                     const xs = pts.map(p => p.x).sort((a, b) => a - b), ys = pts.map(p => p.y).sort((a, b) => a - b), mx = xs[xs.length >> 1], my = ys[ys.length >> 1];
                     if (Math.abs(mx) > 1e8 || Math.abs(my) > 1e8) geoOrigin = { x: Math.floor(mx / 1e6) * 1e6, y: Math.floor(my / 1e6) * 1e6 };
@@ -34,7 +34,7 @@
             // points de talus (nez / pied) des plateformes
             shapes.filter(isPlateforme).forEach((pl, k) => { const G = talusGeom(pl); if (G) G.marks.forEach((m, j) => {
                 pts.push({ x: m.nez.x, y: m.nez.y, z: m.nez.z, mat: 'PF' + (k + 1) + '-N' + (j + 1), code: 'NEZ' }, { x: m.pied.x, y: m.pied.y, z: m.pied.z, mat: 'PF' + (k + 1) + '-P' + (j + 1), code: 'PIED' }); }); });
-            if (!pts.length) { alert('Aucun point topo dans le plan.'); return; }
+            if (!pts.length) { mcAlert('Aucun point topo dans le plan.'); return; }
             const f3 = (v) => nfr(v, 3).replace(/\s/g, '').replace(/ /g, '');
             const csv = 'MAT;X;Y;Z;CODE\n' + pts.map((p, i) => [p.mat || ('P' + (i + 1)), f3(realX(p.x) / 1000), f3(realY(p.y) / 1000), hasZ(p.z) ? f3(p.z / 1000) : '', p.code || ''].join(';')).join('\n');
             downloadText((fileName ? baseName(fileName) : 'plan') + '_points.csv', csv);
@@ -170,7 +170,7 @@
             doc.text(new Date().toLocaleDateString('fr-FR'), W - M, M + 7, { align: 'right' }); if (right) doc.text(right, W - M, M + 13, { align: 'right' });
             doc.setDrawColor(37, 99, 235); doc.setLineWidth(0.6); doc.line(M, M + 26, W - M, M + 26); return M + 34; }
         const pdfTxt = (t) => String(t).replace(/[  ]/g, ' ').replace(/³/g, '3').replace(/²/g, '2');
-        function pluvioPDF(D) { if (!window.jspdf) { alert('jsPDF indisponible (connexion ?).'); return; } const N = pluvioCfg(); if (!N.S) N.S = pluvioSurf(); const R = pluvioCalc(N), S = N.S || [];
+        function pluvioPDF(D) { if (!window.jspdf) { mcAlert('jsPDF indisponible (connexion ?).'); return; } const N = pluvioCfg(); if (!N.S) N.S = pluvioSurf(); const R = pluvioCalc(N), S = N.S || [];
             const { jsPDF } = window.jspdf, doc = D ? D.doc : new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' }); if (D) { if (D.used) doc.addPage(); D.used = true; }
             const W = 210, M = 15, base = (fileName ? baseName(fileName) : 'plan'); let y = calcPdfHeader(doc, 'Note pluviométrique');
             const h2 = (t) => { doc.setTextColor(20); doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text(pdfTxt(t), M, y); y += 6; };
@@ -223,7 +223,7 @@
         function calcCubReady() { if (window.__cubPdf) return true; let tmp = null; if (!document.getElementById('cb-res')) { tmp = document.createElement('div'); tmp.id = 'cb-res'; tmp.style.display = 'none'; document.body.appendChild(tmp); }
             try { runCubature(); } catch (e) { console.error(e); } if (tmp) tmp.remove(); return !!window.__cubPdf; }
         async function calcPrintOne(k) { if (k === 'fin') { metreQ = metreQuant(); metrePDF(); } else if (k === 'cub') { if (!calcCubReady()) { updateCommandMessageText('NOTE DE CUBATURE : rien à calculer (il faut des points cotés et au moins une plateforme cochée).'); return; } await cubPDF(calcPrint.cubDet); } else if (k === 'sol') { if (!solProbes().length) { updateCommandMessageText('NOTE D\'ENSOLEILLEMENT : aucune sonde posée.'); return; } await solPDF(); } else pluvioPDF(); }
-        async function calcDossierPDF() { if (!window.jspdf) { alert('jsPDF indisponible (connexion ?).'); return; } const P = calcPrint, parts = [];
+        async function calcDossierPDF() { if (!window.jspdf) { mcAlert('jsPDF indisponible (connexion ?).'); return; } const P = calcPrint, parts = [];
             if (P.fin) parts.push(['fin', 'Note financière']); if (P.cub) { if (calcCubReady()) parts.push(['cub', 'Note de cubature']); else updateCommandMessageText('DOSSIER : note de cubature sautée (pas de plateforme ou pas de terrain).'); } if (P.pluvio) parts.push(['pluvio', 'Note pluviométrique']); if (P.sol && solProbes().length) parts.push(['sol', 'Note d\'ensoleillement']);
             if (!parts.length) { updateCommandMessageText('DOSSIER : coche au moins une note.'); return; }
             const { jsPDF } = window.jspdf, doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' }), D = { doc, used: true }, base = (fileName ? baseName(fileName) : 'plan'), start = [];
@@ -259,7 +259,7 @@
         }
         // Métré en PDF (A4) : en-tête du cartouche (logo, plan, client, dessinateur, indice), tableau par calque, totaux
         function metrePDF(D) {
-            if (!window.jspdf) { alert('jsPDF indisponible (connexion ?).'); return; }
+            if (!window.jspdf) { mcAlert('jsPDF indisponible (connexion ?).'); return; }
             const rows = metreRowsNow(), sc = document.querySelector('input[name=mt-scope]:checked'), onlySel = sc && sc.value === 'sel';
             const tot = rows.reduce((t, r) => ({ lin: t.lin + r.lin, hach: t.hach + r.hach, ferm: t.ferm + r.ferm, pts: t.pts + r.pts, obj: t.obj + r.obj, vol: t.vol + r.vol }), { lin: 0, hach: 0, ferm: 0, pts: 0, obj: 0, vol: 0 });
             const { jsPDF } = window.jspdf, doc = D ? D.doc : new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' }); if (D) { if (D.used) doc.addPage(); D.used = true; }

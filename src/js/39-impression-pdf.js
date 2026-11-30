@@ -78,7 +78,7 @@
 
                 } catch(err) {
                     console.error('Erreur impression :', err);
-                    alert("Erreur lors de la génération du fichier d'impression. Vérifiez la console.");
+                    mcAlert("Erreur lors de la génération du fichier d'impression. Vérifiez la console.");
                 } finally {
                     setMode('select-box');
                     document.getElementById('print-loader').classList.add('hidden');
@@ -772,7 +772,7 @@
                     cropBox = { x: cropView.x + (cropView.w - side) / 2, y: cropView.y + (cropView.h - side) / 2, s: side };
                     document.getElementById('crop-modal').style.display = 'flex'; drawCrop();
                 };
-                im.onerror = () => alert("Image illisible.");
+                im.onerror = () => mcAlert("Image illisible.");
                 im.src = rd.result;
             };
             rd.readAsDataURL(f);

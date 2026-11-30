@@ -161,10 +161,10 @@
         const crsPrefP = (lat) => lccParams(bmSettings.crs && bmSettings.crs !== 'auto' ? bmSettings.crs : isFinite(lat) ? crsAutoCode(lat) : 'L93');
         // CHANGER DE SYSTÈME : tout le plan passe d'un système à l'autre (Lambert 93 ↔ CC42…CC50). Sur l'emprise d'un chantier, le passage
         // est une similitude (rotation de la convergence des méridiens + facteur d'échelle + translation), calée au centre du dessin
-        function crsConvertAsk(to) { const From = detectCRS(); if (!From) { alert('Le plan n\'est pas encore géoréférencé : le système choisi servira au premier fond de carte.'); return; }
+        async function crsConvertAsk(to) { const From = detectCRS(); if (!From) { mcAlert('Le plan n\'est pas encore géoréférencé : le système choisi servira au premier fond de carte.'); return; }
             if (to === 'auto') { const c = screenToWorld(canvas.width / 2, canvas.height / 2); to = crsAutoCode(llOfWorld(From, c.x, c.y).lat); }
-            if (From.code === to) { alert('Le plan est déjà en ' + crsName(to) + '.'); return; }
-            if (!confirm('Convertir tout le plan de ' + crsName(From.code) + ' vers ' + crsName(to) + ' ?\n\nLe dessin garde sa place sur le fond de carte ; ses coordonnées changent. Ctrl+Z pour revenir.')) return; crsConvert(to); }
+            if (From.code === to) { mcAlert('Le plan est déjà en ' + crsName(to) + '.'); return; }
+            if (!(await mcConfirm('Convertir tout le plan de ' + crsName(From.code) + ' vers ' + crsName(to) + ' ?\n\nLe dessin garde sa place sur le fond de carte ; ses coordonnées changent. Ctrl+Z pour revenir.'))) return; crsConvert(to); }
         function crsConvert(to) {
             const From = detectCRS(), To = lccParams(to); if (!From) return false; let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
             shapes.forEach(s => { (s.points || [s.x1 !== undefined ? { x: s.x1, y: s.y1 } : s]).forEach(q => { if (q && isFinite(q.x) && isFinite(q.y)) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); } }); });

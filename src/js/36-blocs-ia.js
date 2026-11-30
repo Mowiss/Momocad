@@ -31,7 +31,7 @@
             const el = P.sel.map(x => x.type === 'line' ? ['L', ...L(x.x1, x.y1), ...L(x.x2, x.y2)] : x.type === 'poly' ? ['P', x.points.map(q => L(q.x, q.y)), x.open ? 0 : 1]
                 : x.type === 'circle' ? ['C', ...L(x.x, x.y), worldToMm(x.r)] : (() => { const s0 = x.anticlockwise ? x.endAngle : x.startAngle, s1 = x.anticlockwise ? x.startAngle : x.endAngle; return ['A', ...L(x.x, x.y), worldToMm(x.r), -s1 * D, -s0 * D]; })());
             const b = { id: 'u' + Date.now().toString(36), tab: P.tab, name: P.name, el, user: 1 };
-            userBlocks.push(b); try { localStorage.setItem('momocad-blocks', JSON.stringify(userBlocks)); } catch (err) { alert('Bloc ajouté pour cette session, mais trop gros pour être mémorisé sur ce poste.'); }
+            userBlocks.push(b); try { localStorage.setItem('momocad-blocks', JSON.stringify(userBlocks)); } catch (err) { mcAlert('Bloc ajouté pour cette session, mais trop gros pour être mémorisé sur ce poste.'); }
             if (P.rep) { const gid = 'grp-' + Date.now() + '-' + Math.floor(Math.random() * 1e6), out = blockShapes(b, p.x, p.y, 1, 0), lid = blockLayerId(b); out.forEach(sh => { sh.groupId = gid; sh.block = b.name; sh.layerId = lid; }); shapes = shapes.filter(x => !P.sel.includes(x)).concat(out); saveState(); selectedShapes = out; }
             blkTab = P.tab; try { localStorage.setItem('momocad-blk-tab', P.tab); } catch (e) {}
             const tn = (BLK_TABS.find(t => t.id === P.tab) || {}).name || ''; blkPending = null; setMode('select-box'); draw();
@@ -120,7 +120,7 @@
                     <div class="flex gap-2 items-center"><input id="ps-ia-key" type="password" autocomplete="off" spellcheck="false" class="ps-input flex-1 font-mono" placeholder="Aucune clé : colle-la ici" value="${iaEsc(k)}" oninput="iaCfg.key=this.value.trim();iaSave(true)">
                         <button type="button" class="ps-btn" title="Afficher / masquer la clé" onclick="const e=document.getElementById('ps-ia-key');e.type=e.type==='password'?'text':'password'">👁</button>
                         <button type="button" class="ps-btn" onclick="iaTest('ps-ia-test')">Tester</button>
-                        <button type="button" class="ps-btn" style="color:#fca5a5" onclick="if(confirm('Effacer la clé de Momo IA sur ce poste ?')){iaCfg.key='';iaSave();psIaRender();}">Effacer</button></div>
+                        <button type="button" class="ps-btn" style="color:#fca5a5" onclick="mcConfirm('Effacer la clé de Momo IA sur ce poste ?', 'Effacer', 'Garder', true).then(ok => { if (ok) { iaCfg.key='';iaSave();psIaRender(); } })">Effacer</button></div>
                     <span>Modèle</span>
                     <select class="ps-input" onchange="iaCfg.model=this.value;iaSave(true)">${M.map(m => `<option value="${m[0]}" ${m[0] === iaCfg.model ? 'selected' : ''}>${iaEsc(m[1])}</option>`).join('')}${known ? '' : `<option selected>${iaEsc(iaCfg.model)}</option>`}</select>
                 </div>

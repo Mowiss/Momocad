@@ -162,7 +162,7 @@
                 ${MF.row('Tampon T (cote finie du regard, indicative)', MF.num('trv-t', N.tMan ? fmtZ(N.t) : '', hasZ(N.tA) ? fmtZ(N.tA) : '?'), 'm')}
                 ${MF.row('Ø intérieur du regard', MF.num('trv-rd', trM(regD)), LUN())}
                 </div></div>`;
-            openTopoModal('⌖ Sommet de tranchée — ' + (tr.name || ''), body, [['Supprimer le sommet', () => { if (s.points.length <= 2) { alert('Une tranchée garde au moins 2 sommets.'); return; } s.points.splice(i, 1); trSelV = null; closeTopoModal(); saveState(); draw(); }, false], ['Valider', () => {
+            openTopoModal('⌖ Sommet de tranchée — ' + (tr.name || ''), body, [['Supprimer le sommet', () => { if (s.points.length <= 2) { mcAlert('Une tranchée garde au moins 2 sommets.'); return; } s.points.splice(i, 1); trSelV = null; closeTopoModal(); saveState(); draw(); }, false], ['Valider', () => {
                 const fe = document.getElementById('trv-fe').value.trim(), t = document.getElementById('trv-t').value.trim(), fv = trNum(fe), tv = trNum(t), rd = trNum(document.getElementById('trv-rd').value);
                 if (fe === '' || !isFinite(fv)) delete q.feM; else q.feM = Math.round(fv * 1000);
                 q.reg = document.getElementById('trv-reg').checked; if (rd > 0) q.regD = Math.round(rd * lenF());

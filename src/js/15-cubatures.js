@@ -744,8 +744,8 @@
         }
         // Cubatures en PDF (A4) : logo, cartouche, chiffres clés, niveaux et résultats par plateforme, vue en plan cotée, hypothèses, vues isométriques ; détail du calcul en annexe (option)
         async function cubPDF(withDetail, D) {
-            const C = window.__cubPdf; if (!C) { alert('Lancez d\'abord le calcul.'); return; }
-            if (!window.jspdf) { alert('jsPDF indisponible (connexion ?).'); return; }
+            const C = window.__cubPdf; if (!C) { mcAlert('Lancez d\'abord le calcul.'); return; }
+            if (!window.jspdf) { mcAlert('jsPDF indisponible (connexion ?).'); return; }
             updateCommandMessageText('CUBATURES : préparation du PDF…');
             const { jsPDF } = window.jspdf, doc = D ? D.doc : new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' }); if (D) { if (D.used) doc.addPage(); D.used = true; } const p0 = doc.getNumberOfPages();
             const W = 210, M = 15, base = (fileName ? baseName(fileName) : 'plan'), BOT = 282;

@@ -222,7 +222,7 @@
                 o.addEventListener('keydown', (e) => { const el = e.target; if (e.key === 'Enter' && el && el.dataset && el.dataset.f === 'name') { e.preventDefault(); el.blur(); } });
                 o.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button[data-a]'); if (!b) return; const a = b.dataset.a, i = +b.dataset.i;
                     if (a === 'close') lpMenuClose(); else if (a === 'open') { if (!layoutOn) toggleLayout(true); lpSwitch(i); } else if (a === 'up') lpMove(i, -1); else if (a === 'down') lpMove(i, 1);
-                    else if (a === 'dup') { lpSync(); lpAdd(layouts[i]); } else if (a === 'add') lpAdd(); else if (a === 'addpc') lpAddSet('pc'); else if (a === 'adddp') lpAddSet('dp'); else if (a === 'dos') { lpMenuClose(); dosMomo(true); return; }
+                    else if (a === 'dup') { lpSync(); lpAdd(layouts[i]); } else if (a === 'add') lpAdd(); else if (a === 'addpc') { lpMenuClose(); lpAddSet('pc'); } else if (a === 'adddp') { lpMenuClose(); lpAddSet('dp'); }   /* le dossier créé, le configurateur se ferme : la 1re pièce et Momo sont là */ else if (a === 'dos') { lpMenuClose(); dosMomo(true); return; }
                     else if (a === 'del') { piDelAsk = i; lpMenuRender(); } else if (a === 'delno') { piDelAsk = -1; lpMenuRender(); } else if (a === 'delok') { piDelAsk = -1; lpRemove(i); } }); }
             lpMenuRender(); o.style.display = 'flex'; }
         function lpMenuClose() { const o = document.getElementById('lp-menu'); if (!o) return; const ae = document.activeElement; if (ae && o.contains(ae)) ae.blur(); o.style.display = 'none'; draw(); }
@@ -991,9 +991,9 @@
             } finally { vecExact = keepX; camera.x = keepCam.x; camera.y = keepCam.y; camera.zoom = keepCam.zoom; }
             return doc; }
         async function lpPrintPDF() {
-            if (!window.jspdf) { alert('jsPDF indisponible (connexion ?).'); return; }
-            if (!layoutData.vps.length && !confirm('La feuille n\'a aucune fenêtre. Produire quand même le PDF ?')) return;
-            let doc; try { doc = await lpBuildPDFAsync(); } catch (e) { console.error(e); busyEnd(); updateCommandMessageText('MISE EN PAGE : le PDF n\'a pas pu être produit (' + (e && e.message || e) + ').'); alert('Le PDF de la mise en page n\'a pas pu être produit :\n' + (e && e.message || e)); draw(); return; }
+            if (!window.jspdf) { mcAlert('jsPDF indisponible (connexion ?).'); return; }
+            if (!layoutData.vps.length && !(await mcConfirm('La feuille n\'a aucune fenêtre. Produire quand même le PDF ?'))) return;
+            let doc; try { doc = await lpBuildPDFAsync(); } catch (e) { console.error(e); busyEnd(); updateCommandMessageText('MISE EN PAGE : le PDF n\'a pas pu être produit (' + (e && e.message || e) + ').'); mcAlert('Le PDF de la mise en page n\'a pas pu être produit :\n' + (e && e.message || e)); draw(); return; }
             try { await busyStep('Impression : enregistrement du fichier', 1, 1); } catch (e) {} const base = (fileName ? baseName(fileName) : 'plan') + '_' + (lpName(layoutData, layoutIdx).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '') || 'presentation'), vec = printSettings.lpVec !== false;
             try { doc.save(base + '.pdf'); } finally { busyEnd(); } updateCommandMessageText('MISE EN PAGE : ' + base + '.pdf produit (' + layoutData.paper + ' ' + (layoutData.orient === 'landscape' ? 'paysage' : 'portrait') + ', ' + layoutData.vps.length + ' fenêtre(s), ' + (vec ? 'vectoriel' : lpDpi() + ' dpi') + (printSettings.bw ? ', noir et blanc' : '') + ').');
             draw();

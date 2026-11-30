@@ -236,4 +236,12 @@ module.exports = { name: 'fichiers', timeout: 240, run: async (H, t) => {
         shapes = keepS; layers = keepL; geoOrigin = keepG; invalidateCache(); updateLayerUI(); draw(); return r; });
     t.eq('KMZ : zip lu, dossiers en calques, couleurs, trous, altitude, zone CC du lieu (CC45, système Auto) ; converti en DXF sans toucher au plan ; fond de carte plus net', kz,
         { open: true, parse: 'ln:Réseau:Canalisation|pg:Parcelles:Lot 1|pgh:Parcelles:Lot 1|pt:Parcelles:Borne B12', col: '#ff0000', l93: true, layers: 'KMZ · Réseau|KMZ · Parcelles', lineCol: '#ff0000', poly: '4,3', dxf: true, drop: true, hd: '2560,1280,4096|true' });
+    // plus aucune fenêtre du navigateur (alert, confirm, prompt) : les dialogues de MomoCAD, au clavier comme à la souris
+    const dl = await H.ev(async () => { const R = {}, id = ensureLayer('À jeter', '#f00'), n0 = layers.length, w = (ms) => new Promise(r => setTimeout(r, ms));
+        deleteLayer(id); await w(50); R.boite = !!document.querySelector('#mc-dlg [role=dialog]'); document.querySelector('#mc-dlg .mc-dlg-no').click(); await w(50); R.garde = layers.length === n0;
+        deleteLayer(id); await w(50); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await w(50); R.supprime = layers.length === n0 - 1 && !document.getElementById('mc-dlg');
+        const P = mcPrompt('Nom ?', 'abc'); await w(30); const inp = document.querySelector('#mc-dlg .mc-dlg-in'); R.saisie = !!inp && inp.value === 'abc'; document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); R.echap = (await P) === null;
+        const P2 = mcPrompt('Nom ?', ''); await w(30); document.querySelector('#mc-dlg .mc-dlg-in').value = 'plan B'; document.querySelector('#mc-dlg .mc-dlg-ok').click(); R.valide = (await P2) === 'plan B';
+        mcAlert('essai'); R.message = /essai/.test((document.getElementById('mc-toast') || {}).textContent || ''); return R; });
+    t.eq('dialogues de MomoCAD à la place de ceux du navigateur : garder / supprimer un calque, saisir un nom (Échap = annuler), message', dl, { boite: true, garde: true, supprime: true, saisie: true, echap: true, valide: true, message: true });
 } };

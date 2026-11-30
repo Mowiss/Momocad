@@ -132,7 +132,7 @@
         function solTSV() { const R = (solNote || {}).res; if (!R || !R.probes) return ''; const L = [['Sonde', 'Emplacement', 'Hauteur (m)', 'Soleil direct (min)', 'Horaires', 'EN 17037 (indicatif)'].join('\t')];
             R.probes.forEach(p => { const C = solClass(p, R.date); L.push([p.n, p.where, nfr(p.h, 2), Math.round(p.mins), p.iv.map(([a, b]) => solHM(a) + '-' + solHM(b)).join(' ; '), C ? C.t : ''].join('\t')); }); return L.join('\n'); }
         /* ---- note imprimée (seule ou dans le dossier) ---- */
-        async function solPDF(D) { if (!window.jspdf) { alert('jsPDF indisponible (connexion ?).'); return; } const N = solCfg(); if (!N.res || N.res.date !== N.date || N.res.step !== N.step || N.res.sig !== solSig()) await solRun(); const R = N.res; if (!R) return;
+        async function solPDF(D) { if (!window.jspdf) { mcAlert('jsPDF indisponible (connexion ?).'); return; } const N = solCfg(); if (!N.res || N.res.date !== N.date || N.res.step !== N.step || N.res.sig !== solSig()) await solRun(); const R = N.res; if (!R) return;
             const { jsPDF } = window.jspdf, doc = D ? D.doc : new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' }); if (D) { if (D.used) doc.addPage(); D.used = true; }
             const W = 210, M = 15, base = (fileName ? baseName(fileName) : 'plan'); let y = calcPdfHeader(doc, 'Note d\'ensoleillement');
             const txt = (t, sz, b, col) => { doc.setFont('helvetica', b ? 'bold' : 'normal'); doc.setFontSize(sz); doc.setTextColor(...(col || [20, 20, 20])); doc.text(pdfTxt(t), M, y); };

@@ -155,7 +155,7 @@
             if (pansV === 0) { const z0t = hasZ(base.points[0].z) ? base.points[0].z : 0;
                 const tE = rfDebRead('t', 'rf-tc', base.points.length), tU = tE.every(v => Math.abs(v - tE[0]) < 1e-9);
                 const o = { pans: 0, he: nv('rf-ht'), te: nv('rf-te'), tc: tU ? tE[0] : Math.max(...tE), tcE: tU ? undefined : tE, ah: Math.max(0, nv('rf-ah') || 0), at: nv('rf-at'), fp: Math.max(0, nv('rf-fp') || 0), fe: nv('rf-fe'), tg: +sv('rf-tg') || 0, ttex: edit ? edit.o.ttex || '' : '', texu: edit ? edit.o.texu || '' : '', cxT: JSON.parse(JSON.stringify(rfCx.t || [])), ct: rfCxSum('t') };   // textures : seulement à la main (outil Peindre), gardées à la modification
-                if (!isFinite(o.he)) { alert('Donnez l\'altitude du dessus de la dalle.'); return; } if (!(o.te > 0)) o.te = 0.25; if (!(o.at > 0)) o.at = 0.2; if (!(o.fe >= 0)) o.fe = 0.05;
+                if (!isFinite(o.he)) { mcAlert('Donnez l\'altitude du dessus de la dalle.'); return; } if (!(o.te > 0)) o.te = 0.25; if (!(o.at > 0)) o.at = 0.2; if (!(o.fe >= 0)) o.fe = 0.05;
                 roofLast = Object.assign(roofLast, { pans: 0, trel: o.he - z0t / 1000, te: o.te, tc: o.tc, ah: o.ah, at: o.at, fp: o.fp, fe: o.fe, tg: o.tg, cxT: o.cxT }); try { localStorage.setItem('momocad-roof', JSON.stringify(roofLast)); } catch (e) {}
                 closeTopoModal(); const out = buildTerrace(base, o); if (!out) return;
                 if (edit) shapes = shapes.filter(x => x.groupId !== edit.gid);
@@ -164,8 +164,8 @@
                 return; }
             const o = { pans: pansV, he: nv('rf-he'), hf: nv('rf-hf'), e: nv('rf-e'), ge: nv('rf-ge'), fill: document.getElementById('rf-fill').checked, dir: (document.getElementById('rf-dir') || {}).value || 'long', gab: pansV === 4 ? base.points.map((q, i) => sv('rf-gb-' + i) === '1') : undefined, eg: +((document.getElementById('rf-eg') || {}).value || 0), db: 0, cxP: JSON.parse(JSON.stringify(rfCx.p || [])), tex: edit ? edit.o.tex || '' : '', texu: edit ? edit.o.texu || '' : '' };
             { const dE = rfDebRead('p', 'rf-db', base.points.length), dU = dE.every(v => Math.abs(v - dE[0]) < 1e-9); o.db = dU ? dE[0] : Math.max(...dE); if (!dU) o.dbE = dE; }
-            if (!isFinite(o.he) || !isFinite(o.hf) || o.hf <= o.he + 0.001) { alert('Le faîtage doit être plus haut que l\'égout.'); return; }
-            if (o.gab && o.gab.every(Boolean)) { alert('Pans multiples : gardez au moins un côté en pan.'); return; }
+            if (!isFinite(o.he) || !isFinite(o.hf) || o.hf <= o.he + 0.001) { mcAlert('Le faîtage doit être plus haut que l\'égout.'); return; }
+            if (o.gab && o.gab.every(Boolean)) { mcAlert('Pans multiples : gardez au moins un côté en pan.'); return; }
             if (rfCxSum('p') > 0) o.e = rfCxSum('p'); if (!(o.e > 0)) o.e = 0.2; if (!(o.ge > 0)) o.ge = 0.2;   // épaisseur = somme des couches du complexe
             { const vb = document.getElementById('rf-ver'); if (vb && vb.checked) { o.ver = 1; const ve = t2Num((document.getElementById('rf-vere') || {}).value); o.verE = isFinite(ve) && ve >= 0.3 && ve <= 3 ? ve : 0.8; const vw = t2Num((document.getElementById('rf-verw2') || {}).value); o.verW = isFinite(vw) && vw >= 30 && vw <= 200 ? Math.round(vw) : 60; o.e = 0.032; } }   /* véranda : vitrage de 32 mm sur chevrons alu (dessinés en 3D sous le vitrage) */
             const z0 = hasZ(base.points[0].z) ? base.points[0].z : 0;
@@ -287,7 +287,7 @@
             const panP = (poly, p) => ({ type: 'poly', layerId: base.layerId, points: poly.map(q => ({ x: q.x, y: q.y, z: He })), color: base.color, dash: base.dash, width: base.width, hatch: false, zk: 1, groupId: gid, solid: { kind: 'roof', H: 0, p, e: o.e * 1000, eg: 0 } });
             const multi = (Q) => { const S = roofSkeleton(Q, Q.map((q, i) => !(o.gab || [])[i])); if (!S || S.faces.some((F, i) => !F && !(o.gab || [])[i])) return null; return S; };
             let pans, pM = 0;
-            if (o.pans === 4) { const S = multi(P); if (!S || !(S.T > 0)) { if (!o.quiet) alert('Ce contour ne donne pas de toit à pans : vérifiez qu\'il ne se recoupe pas et qu\'il reste au moins un côté en pan.'); return null; }
+            if (o.pans === 4) { const S = multi(P); if (!S || !(S.T > 0)) { if (!o.quiet) mcAlert('Ce contour ne donne pas de toit à pans : vérifiez qu\'il ne se recoupe pas et qu\'il reste au moins un côté en pan.'); return null; }
                 pM = (Hf - He) / worldToMm(S.T) * 100; pans = S.faces.map(F => F && panP(F, pM)).filter(Boolean); }
             else if (o.pans === 2 && n === 4) {
                 const l0 = len(P[0], P[1]) + len(P[2], P[3]), l1 = len(P[1], P[2]) + len(P[3], P[0]), along0 = o.dir === 'short' ? l0 < l1 : l0 >= l1;

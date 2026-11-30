@@ -65,7 +65,7 @@
             openTopoModal('📐 ' + name, `<div style="display:flex;flex-direction:column;gap:10px;font-size:13.5px;color:#e5e7eb;max-width:420px">
                 <div>${fromMenu ? 'Ce DXF va être posé <b>par-dessus</b> le plan en cours, à ses coordonnées.' : 'Le plan en cours a déjà un dessin. Ce DXF : à la place, ou <b>par-dessus</b> (superposé, à ses coordonnées) ?'}</div>
                 <label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="dxo-pre" checked style="margin-top:3px"><span><b>Ranger ses calques sous « ${MF.esc(base)} »</b><br><span class="mf-hint" style="margin:0">« ${MF.esc(base)} · Murs »… : séparés des vôtres, et un seul œil pour afficher ou masquer tout ce DXF dans la liste des calques. Décoché : ses calques se mêlent aux vôtres de même nom.</span></span></label></div>`,
-                [['Annuler', () => closeTopoModal(), false]].concat(fromMenu ? [] : [['Ouvrir à la place', async () => { closeTopoModal(); if (isDirty() && !confirm('Le plan en cours a des modifications non enregistrées. Les abandonner ?')) return; const ok = await loadFileObject(f, name, true); if (ok) fileHandle = null; }, false]],
+                [['Annuler', () => closeTopoModal(), false]].concat(fromMenu ? [] : [['Ouvrir à la place', async () => { closeTopoModal(); if (isDirty() && !(await mcConfirm('Le plan en cours a des modifications non enregistrées. Les abandonner ?'))) return; const ok = await loadFileObject(f, name, true); if (ok) fileHandle = null; }, false]],
                 [['Superposer', async () => { const pre = document.getElementById('dxo-pre').checked; closeTopoModal(); dxfOverlay(await dxfText(f), name, pre ? base : null); }, true]])); }
         function dxfOverlay(txt, name, prefix) { if (mode === 'print' || mode === 'preview') setMode('select-box'); const L0 = layers.length; let res;
             dxfLayerPrefix = prefix || null; try { res = importDXF(txt); } catch (err) { console.error(err); layers.length = L0; updateCommandMessageText('DXF illisible : ' + err.message); return 0; } finally { dxfLayerPrefix = null; }
@@ -144,6 +144,22 @@
         function mcIncidentCopy() { let L = []; try { L = JSON.parse(localStorage.getItem('momocad-incidents') || '[]'); } catch (e) {} const txt = 'MomoCAD — journal des incidents\n' + L.map(x => new Date(x.t).toLocaleString('fr-FR') + ' · ' + x.v + ' · ' + x.where + '\n  ' + x.msg + '\n  ' + x.st).join('\n');
             try { navigator.clipboard.writeText(txt).then(() => updateCommandMessageText('RAPPORT D\'INCIDENT copié : colle-le dans ton message.'), () => updateCommandMessageText('RAPPORT : copie impossible ici.')); } catch (e) {} }
         // message discret en bas de l'écran (remplace les fenêtres du navigateur) ; boutons [texte, code]
+        /* ---- dialogues de MomoCAD (à la place des fenêtres du navigateur : bloquées dans certains aperçus, et hors de la charte) ----
+           mcConfirm(texte, oui, non) → promesse vrai / faux ; mcPrompt(question, valeur) → promesse texte ou null ; mcAlert(texte) → message (ne bloque pas) */
+        function mcDialog(msg, opt) { opt = opt || {}; return new Promise(res => { const old = document.getElementById('mc-dlg'); if (old) old.remove(); const d = document.createElement('div'); d.id = 'mc-dlg';
+            d.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(10,14,22,.6);display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif';
+            d.innerHTML = '<div role="dialog" aria-modal="true" style="background:#111827;color:#e5e7eb;border:1px solid #374151;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.6);padding:18px 20px;max-width:460px;width:calc(100% - 32px)">'
+                + '<div style="font-size:14px;line-height:1.45;white-space:pre-line">' + MF.esc(msg) + '</div>' + (opt.input !== undefined ? '<input class="mc-dlg-in" type="text" style="margin-top:10px;width:100%;box-sizing:border-box;background:#0b1220;color:#fff;border:2px solid #3b82f6;border-radius:8px;padding:7px 10px;font-size:14px;outline:none">' : '')
+                + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">' + (opt.no === null ? '' : '<button type="button" class="mc-dlg-no" style="background:#374151;color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer">' + MF.esc(opt.no || 'Annuler') + '</button>')
+                + '<button type="button" class="mc-dlg-ok" style="background:' + (opt.danger ? '#b91c1c' : '#2563eb') + ';color:#fff;border:0;border-radius:8px;padding:8px 16px;font-weight:600;cursor:pointer">' + MF.esc(opt.ok || 'OK') + '</button></div></div>';
+            document.body.appendChild(d); const inp = d.querySelector('.mc-dlg-in'), end = (v) => { d.remove(); document.removeEventListener('keydown', key, true); res(v); };
+            const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(opt.input !== undefined ? null : false); } else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); end(opt.input !== undefined ? (inp.value.trim() || null) : true); } };
+            document.addEventListener('keydown', key, true); d.querySelector('.mc-dlg-ok').addEventListener('click', () => end(opt.input !== undefined ? (inp.value.trim() || null) : true));
+            const no = d.querySelector('.mc-dlg-no'); if (no) no.addEventListener('click', () => end(opt.input !== undefined ? null : false));
+            if (inp) { inp.value = opt.input || ''; setTimeout(() => { inp.focus(); inp.select(); }, 0); } else setTimeout(() => d.querySelector('.mc-dlg-ok').focus(), 0); }); }
+        const mcConfirm = (msg, ok, no, danger) => mcDialog(msg, { ok: ok || 'Oui', no: no || 'Annuler', danger });
+        const mcPrompt = (msg, val) => mcDialog(msg, { input: val || '', ok: 'Valider' });
+        function mcAlert(msg) { try { mcToast(String(msg).replace(/\n+/g, ' — '), null, 16000); } catch (e) { console.warn(msg); } }
         function mcToast(msg, btns, ms) { let el = document.getElementById('mc-toast'); if (el) el.remove(); el = document.createElement('div'); el.id = 'mc-toast'; el.setAttribute('role', 'status');
             el.innerHTML = `<span>${MF.esc(msg)}</span>` + (btns || []).map(([l, js], i) => typeof js === 'function' ? `<button type="button" data-k="${i}">${MF.esc(l)}</button>` : `<button type="button" onclick="${js};this.parentNode.remove()">${MF.esc(l)}</button>`).join('') + `<button type="button" class="mt-x" title="Fermer" onclick="this.parentNode.remove()">✕</button>`;
             (btns || []).forEach(([, js], i) => { if (typeof js !== 'function') return; const b = el.querySelector('button[data-k="' + i + '"]'); if (b) b.addEventListener('click', () => { el.remove(); js(); }); });   /* bouton à action en fonction (pas en texte) */
@@ -213,7 +229,7 @@
             openTopoModal('💾 Sauvegardes automatiques', `<p style="color:#9ca3af;font-size:12.5px;margin:0 0 10px">MomoCAD garde ici, dans ce navigateur, les ${AS_MAX} dernières versions de votre travail (toutes les 2 minutes). Elles ne remplacent pas l'enregistrement de votre fichier.</p>` + rows, [['Fermer', () => closeTopoModal()]]);
         }
         async function asOpenAt(i) { const list = await asList() || [], e = list[i]; if (!e) return;
-            if (isDirty() && shapes.length && !confirm('Le plan en cours a des modifications non enregistrées. Le remplacer par la sauvegarde du ' + asWhen(e.t) + ' ?')) return;
+            if (isDirty() && shapes.length && !(await mcConfirm('Le plan en cours a des modifications non enregistrées. Le remplacer par la sauvegarde du ' + asWhen(e.t) + ' ?'))) return;
             closeTopoModal(); asRestore(e); }
         let _lastTitle = '';
         function updateTitle() {
@@ -251,12 +267,12 @@
                 } catch (e) {
                     if (e && e.name === 'AbortError') return false;
                     console.error(e);
-                    if (!confirm("Impossible d'écrire le fichier (" + (e.message || e) + ").\nLe télécharger à la place ?")) return false;
+                    if (!(await mcConfirm("Impossible d'écrire le fichier (" + (e.message || e) + ").\nLe télécharger à la place ?", 'Télécharger'))) return false;
                 }
             }
             // Repli : téléchargement (taper un nom finissant par .dxf pour AutoCAD)
             let name = fileName;
-            if (!name || saveAs) { name = prompt('Nom du fichier (ajoutez .dxf pour un fichier DXF, sinon .mmc) :', baseName(fileName) + (isDxfName(fileName) ? '.dxf' : '')); if (!name) return false; }
+            if (!name || saveAs) { name = await mcPrompt('Nom du fichier (ajoutez .dxf pour un fichier DXF, sinon .mmc) :', baseName(fileName || 'plan') + (isDxfName(fileName) ? '.dxf' : '')); if (!name) return false; }
             name = ensureExt(name);
             const url = URL.createObjectURL(new Blob([fileBytes(name)], { type: isDxfName(name) ? 'application/dxf' : 'application/json' }));
             const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
@@ -265,13 +281,13 @@
             updateCommandMessageText(savedMsg(name, 'Enregistré (téléchargé)')); return true;
         }
         async function openProject() {
-            if (isDirty() && !confirm("Le plan en cours a des modifications non enregistrées.\nLes abandonner et ouvrir un autre plan ?")) return;
+            if (isDirty() && !(await mcConfirm("Le plan en cours a des modifications non enregistrées.\nLes abandonner et ouvrir un autre plan ?"))) return;
             if (window.showOpenFilePicker) {
                 try {
                     const [h] = await window.showOpenFilePicker({ types: OPEN_TYPES, multiple: false });
                     const f = await h.getFile();
                     if (await loadFileObject(f, h.name)) fileHandle = h;
-                } catch (e) { if (!e || e.name !== 'AbortError') { console.error(e); alert("Impossible d'ouvrir le fichier : " + (e.message || e)); } }
+                } catch (e) { if (!e || e.name !== 'AbortError') { console.error(e); mcAlert("Impossible d'ouvrir le fichier : " + (e.message || e)); } }
                 return;
             }
             document.getElementById('project-input').click();
@@ -289,12 +305,12 @@
                 const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (!f) return;
                 const nm = f.name || '';
                 if (/\.(pdf|png|jpe?g|webp|gif|bmp)$/i.test(nm) || /^image\//.test(f.type) || f.type === 'application/pdf') { if (is3DOpen()) close3D(); loadBgFile({ files: [f], value: '' }); return; }
-                if (/\.dwg$/i.test(nm)) { alert('Le format DWG est fermé : MomoCAD ne sait pas le lire directement. Enregistre-le en DXF depuis ton logiciel (ou un convertisseur DWG → DXF gratuit), puis dépose le DXF ici.'); return; }
+                if (/\.dwg$/i.test(nm)) { mcAlert('Le format DWG est fermé : MomoCAD ne sait pas le lire directement. Enregistre-le en DXF depuis ton logiciel (ou un convertisseur DWG → DXF gratuit), puis dépose le DXF ici.'); return; }
                 if (/\.(kmz|kml)$/i.test(nm)) { kmzOpen(f); return; }
                 if (/\.dxf$/i.test(nm) && shapes.some(x => !isBg(x))) { dxfOverlayAsk(f, nm, false); return; }
                 if (/\.stl$/i.test(nm)) { mdlImport(f); return; }   /* modèle 3D : il devient un bloc 2D/3D */
                 if (/\.(mmc|momocad|json|dxf|gbt)$/i.test(nm)) {
-                    if (!/\.gbt$/i.test(nm) && isDirty() && shapes.length && !confirm('Le plan en cours a des modifications non enregistrées. Ouvrir « ' + nm + ' » quand même ?')) return;
+                    if (!/\.gbt$/i.test(nm) && isDirty() && shapes.length && !(await mcConfirm('Le plan en cours a des modifications non enregistrées. Ouvrir « ' + nm + ' » quand même ?'))) return;
                     const ok = await loadFileObject(f, nm); if (ok && !/\.gbt$/i.test(nm)) fileHandle = null; return;
                 }
                 updateCommandMessageText('Fichier non reconnu : ' + nm + ' (images, PDF, .mmc, .dxf, .gbt, .kmz, .kml, .stl).');
@@ -306,7 +322,7 @@
         }
         async function loadFileObject(f, name) {
             if (/\.km[lz]$/i.test(name || '')) { await kmzOpen(f); return false; }
-            if (/\.gbt$/i.test(name || '')) { let g; try { g = JSON.parse(await f.text()); } catch (e) { alert('Gabarit illisible.'); return false; } const ok = applyGabarit(g, name); if (ok) saveState(); return ok; }   // maillage 3D inséré dans le plan en cours
+            if (/\.gbt$/i.test(name || '')) { let g; try { g = JSON.parse(await f.text()); } catch (e) { mcAlert('Gabarit illisible.'); return false; } const ok = applyGabarit(g, name); if (ok) saveState(); return ok; }   // maillage 3D inséré dans le plan en cours
             if (!isDxfName(name)) return loadProjectText(await f.text(), name);
             // DXF ouvert comme un nouveau plan (Ctrl+S le réenregistre en DXF)
             const buf = new Uint8Array(await f.arrayBuffer());
@@ -317,8 +333,8 @@
             shapes = []; geoOrigin = { x: 0, y: 0 };   // nouveau plan : l'origine se cale sur le DXF
             let res;
             const restore = () => { layers = keepLayers; shapes = keepShapes; geoOrigin = keepOrigin; };
-            try { res = importDXF(txt); } catch (err) { restore(); alert('Erreur de lecture du DXF : ' + err.message); return false; }
-            if (!res.shapes.length) { restore(); alert('Aucune entité compatible trouvée dans ce DXF.'); return false; }
+            try { res = importDXF(txt); } catch (err) { restore(); mcAlert('Erreur de lecture du DXF : ' + err.message); return false; }
+            if (!res.shapes.length) { restore(); mcAlert('Aucune entité compatible trouvée dans ce DXF.'); return false; }
             if (layoutOn) toggleLayout(false); lpResetAll(); dxfPresApply(res.pres);
             shapes = res.shapes; selectedShapes = []; shapesHistory = []; historyStep = -1;
             invalidateCache(); saveState(); updateLayerUI(); zoomToFitShapes(shapes);

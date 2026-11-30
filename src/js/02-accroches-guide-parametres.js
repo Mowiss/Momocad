@@ -277,11 +277,11 @@
             const box = document.getElementById('hg-tutos'); if (box) box.innerHTML = '';
         }
         // Momo vit dans momocad-tuto.js : s'il est trop ancien (pas encore mis à jour sur le site), on le dit clairement
-        function momoFresh() { if (window.MomoTuto && window.MomoTuto.version >= 3) return true; alert('Momo a besoin de la nouvelle version du fichier « momocad-tuto.js ».\nMets-le à jour sur le site, à côté de index.html, puis recharge la page (Ctrl+Maj+R).'); return false; }
+        function momoFresh() { if (window.MomoTuto && window.MomoTuto.version >= 3) return true; mcAlert('Momo a besoin de la nouvelle version du fichier « momocad-tuto.js ».\nMets-le à jour sur le site, à côté de index.html, puis recharge la page (Ctrl+Maj+R).'); return false; }
         function setMomoOn(v) {
             momoOn = !!v; try { localStorage.setItem('momocad-momo-on', momoOn ? '1' : '0'); } catch (e) {}
             momoMode = 'tuto'; mcOpen = false;
-            if (momoOn) loadTuto((ok) => { if (!ok) { alert('Momo n\'est pas disponible pour le moment (connexion ?).'); return; } if (!momoFresh()) return; closeHelpModal(); window.MomoTuto.enable(); window.MomoTuto.home(); });
+            if (momoOn) loadTuto((ok) => { if (!ok) { mcAlert('Momo n\'est pas disponible pour le moment (connexion ?).'); return; } if (!momoFresh()) return; closeHelpModal(); window.MomoTuto.enable(); window.MomoTuto.home(); });
             else { if (window.MomoTuto && window.MomoTuto.disable) window.MomoTuto.disable(); helpChapter('learn'); }
             hgLearnRender(); mcRefresh();
         }
@@ -304,7 +304,7 @@
             setTimeout(() => box.remove(), 1300);
         }
         function momoUseTuto() { momoMode = 'tuto'; mcOpen = false; mcRefresh(); }
-        function startTuto(id) { loadTuto((ok) => { if (!ok) { alert('Les tutos ne sont pas disponibles pour le moment.'); return; } if (!momoFresh()) return; closeHelpModal(); momoOn = true; try { localStorage.setItem('momocad-momo-on', '1'); } catch (e) {} window.MomoTuto.start(id); }); }
+        function startTuto(id) { loadTuto((ok) => { if (!ok) { mcAlert('Les tutos ne sont pas disponibles pour le moment.'); return; } if (!momoFresh()) return; closeHelpModal(); momoOn = true; try { localStorage.setItem('momocad-momo-on', '1'); } catch (e) {} window.MomoTuto.start(id); }); }
         // ---- Impression du guide : couverture, sommaire, chapitres (logo en en-tête de chaque page) ----
         function printGuide() {
             try { hgFillBtns(); } catch (e) {}
@@ -378,7 +378,7 @@
                 let fr = document.getElementById('guide-print-frame'); if (fr) fr.remove();
                 fr = document.createElement('iframe'); fr.id = 'guide-print-frame'; fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
                 document.body.appendChild(fr);
-                fr.onload = () => { setTimeout(() => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { alert('Impression impossible : ' + e.message); } }, 250); };
+                fr.onload = () => { setTimeout(() => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { mcAlert('Impression impossible : ' + e.message); } }, 250); };
                 fr.srcdoc = html;
                 updateCommandMessageText('GUIDE : impression lancée (couverture, sommaire, ' + chapters.length + ' chapitres). Choisissez « Enregistrer en PDF » pour un fichier.');
             };
@@ -612,14 +612,14 @@
             const n = document.getElementById('ps-mat-n'); if (n) n.textContent = (matEdit.length - 2) + ' matériaux';
         }
         function psMatSet(i, k, v) { const m = matEdit[i]; if (!m) return;
-            if (k === 'code') { v = String(v).trim(); if (!v || v.startsWith('__') || matEdit.some((x, j) => j !== i && x.code === v)) { alert('Code vide ou déjà utilisé.'); psMatRender(); return; } m.code = v; }
+            if (k === 'code') { v = String(v).trim(); if (!v || v.startsWith('__') || matEdit.some((x, j) => j !== i && x.code === v)) { mcAlert('Code vide ou déjà utilisé.'); psMatRender(); return; } m.code = v; }
             else if (k === 'name') m.name = String(v).trim();
             else if (k === 'pu') { m.pu = v; if (v === 'ml' && !(+m.dn > 0)) m.dn = 200; psMatRender(); }
             else if (k === 'surf') { m.surf = !!v; if (m.surf) m.pu = 'm2'; psMatRender(); }
             else { const n = parseFloat(String(v).replace(/\s/g, '').replace(',', '.')); m[k] = isFinite(n) && n >= 0 ? n : (k === 'coef' ? 1 : 0); } }
         function psMatAdd() { let k = 1; while (matEdit.some(m => m.code === 'MAT_' + k)) k++; matEdit.push({ code: 'MAT_' + k, name: 'Nouveau matériau', d: 2, coef: 1.25, prix: 0, pu: 't', surf: false }); const qq = document.getElementById('ps-mat-q'); if (qq) qq.value = ''; psMatRender(); const b = document.getElementById('ps-mat-box'); if (b && b.lastElementChild) { b.lastElementChild.scrollIntoView({ block: 'nearest' }); const inp = b.lastElementChild.querySelectorAll('input')[1]; if (inp) { inp.focus(); inp.select(); } } }
-        function psMatDel(i) { const m = matEdit[i]; if (!m || m.code.startsWith('__')) return; const used = shapes.some(s => s.struct && s.struct.layers.some(l => (MAT_OLD[l.mat] || l.mat) === m.code)); if (used && !confirm('« ' + m.name + ' » est utilisé dans une structure du plan. Le supprimer du catalogue quand même ?')) return; matEdit.splice(i, 1); psMatRender(); }
-        function psMatReset() { if (!confirm('Rétablir la liste de matériaux d\'origine ? Les prix et matériaux ajoutés seront perdus.')) return; matEdit = JSON.parse(JSON.stringify(MAT_DEFAULTS)); psMatRender(); }
+        async function psMatDel(i) { const m = matEdit[i]; if (!m || m.code.startsWith('__')) return; const used = shapes.some(s => s.struct && s.struct.layers.some(l => (MAT_OLD[l.mat] || l.mat) === m.code)); if (used && !(await mcConfirm('« ' + m.name + ' » est utilisé dans une structure du plan. Le supprimer du catalogue quand même ?', 'Supprimer', 'Garder', true))) return; matEdit.splice(i, 1); psMatRender(); }
+        async function psMatReset() { if (!(await mcConfirm('Rétablir la liste de matériaux d\'origine ? Les prix et matériaux ajoutés seront perdus.'))) return; matEdit = JSON.parse(JSON.stringify(MAT_DEFAULTS)); psMatRender(); }
         function applyCartouche() {
             if (matEdit) { matCatalog = matCatalogFix(matEdit); matSave(); matEdit = null; }
             if (dimEdit) { const o = Object.assign({}, dimEdit), al = !!o._al; delete o._al; dimStyleSet(o); dimEdit = null;

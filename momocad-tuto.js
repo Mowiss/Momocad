@@ -367,7 +367,7 @@
             }
             saveState(); updateLayerUI(); invalidateCache(); draw();
             updateCommandMessageText('TERRAIN D\'EXERCICE : ' + added.length + ' points cotés (100 à 104 m) sur le calque « Terrain naturel ».');
-        } catch (e) { alert('Impossible de créer le terrain : ' + e.message); }
+        } catch (e) { (window.mcAlert || console.warn)('Impossible de créer le terrain : ' + e.message); }
     }
     const CUB = [
         { title: 'Le terrassement du parking', why: `Niveau <b>maître</b> : une vraie petite étude de terrassement. On pose le parking de l'Initié sur un terrain en pente, on règle sa plateforme, ses talus et sa structure, puis on sort les <b>cubatures</b>, le <b>profil en long</b> et le <b>métré chiffré</b>.`,

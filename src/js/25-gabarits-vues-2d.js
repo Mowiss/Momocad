@@ -20,7 +20,7 @@
         function updateGbtLabel() { const el = document.getElementById('gbt-label'); if (!el) return; el.classList.toggle('hidden', !gabaritName); el.textContent = gabaritName ? '▣ ' + gabaritName.replace(/\.gbt$/i, '') : ''; el.title = 'Gabarit chargé : ' + gabaritName + ' (cliquer pour en charger un autre)'; }
         // applique un gabarit ; plan vierge : ses calques remplacent ceux du plan, sinon fusion par nom (styles mis à jour, calques manquants ajoutés)
         function applyGabarit(g, name, silent) {
-            if (!g || g.kind !== 'gabarit') { if (!silent) alert("Ce fichier n'est pas un gabarit MomoCAD (.gbt)."); return false; }
+            if (!g || g.kind !== 'gabarit') { if (!silent) mcAlert("Ce fichier n'est pas un gabarit MomoCAD (.gbt)."); return false; }
             if (Array.isArray(g.layers) && g.layers.length) { stripLayerNums(g.layers);
                 if (!shapes.length) { layers = JSON.parse(JSON.stringify(g.layers)); activeLayerId = layers.some(l => l.id === g.activeLayerId) ? g.activeLayerId : layers[0].id; }
                 else g.layers.forEach(gl => { const l = layers.find(x => x.name === gl.name); if (l) Object.assign(l, gl, { id: l.id, visible: l.visible }); else layers.push(Object.assign({}, gl, { id: layers.some(x => x.id === gl.id) ? generateId() : gl.id })); });
@@ -48,7 +48,7 @@
         }
         async function loadGabaritFile(input) {
             const f = input.files && input.files[0]; input.value = ''; if (!f) return;
-            let g; try { g = JSON.parse(await f.text()); } catch (e) { alert('Gabarit illisible : ' + e.message); return; }
+            let g; try { g = JSON.parse(await f.text()); } catch (e) { mcAlert('Gabarit illisible : ' + e.message); return; }
             if (applyGabarit(g, f.name)) saveState();
         }
         async function saveGabarit() {
@@ -58,7 +58,7 @@
                 try { const h = await window.showSaveFilePicker({ suggestedName: sugg, types: [{ description: 'Gabarit MomoCAD (.gbt)', accept: { 'application/json': ['.gbt'] } }] });
                     const w = await h.createWritable(); await w.write(txt); await w.close(); gabaritName = h.name; }
                 catch (e) { if (e && e.name === 'AbortError') return; downloadText(sugg, txt, 'application/json'); gabaritName = sugg; }
-            } else { let n = prompt('Nom du gabarit :', sugg); if (!n) return; if (!/\.gbt$/i.test(n)) n += '.gbt'; downloadText(n, txt, 'application/json'); gabaritName = n; }
+            } else { let n = await mcPrompt('Nom du gabarit :', sugg); if (!n) return; if (!/\.gbt$/i.test(n)) n += '.gbt'; downloadText(n, txt, 'application/json'); gabaritName = n; }
             g.name = gabaritName; idbStore('put', { name: gabaritName, data: g }); updateGbtLabel();
             updateCommandMessageText('GABARIT : ' + gabaritName + ' enregistré (calques, styles, réglages ⛯, cartouche et logo, accroches, talus, catalogue produits, ' + userBlocks.length + ' bloc(s) du catalogue).');
         }

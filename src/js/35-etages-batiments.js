@@ -34,7 +34,7 @@
                 ${MF.row('Nom', MF.txt('bd-nm', '', 'Bâtiment ' + String.fromCharCode(65 + bldZones().length)), '')}
                 ${MF.row('Cote du RDC <span class="mf-hint">(le zéro du bâtiment)</span>', MF.num('bd-z', nfr(z0 / 1000, 2).replace(/\s/g, '')), 'm')}
                 ${MF.row('Hauteur du RDC (H)', MF.num('bd-h', '2,80'), 'm')}</div>`,
-                [['Annuler', () => closeTopoModal(), false], ['Créer', () => { const z = t2Num(document.getElementById('bd-z').value), h = t2Num(document.getElementById('bd-h').value); if (!isFinite(z)) { alert('Donnez la cote du RDC.'); return; }
+                [['Annuler', () => closeTopoModal(), false], ['Créer', () => { const z = t2Num(document.getElementById('bd-z').value), h = t2Num(document.getElementById('bd-h').value); if (!isFinite(z)) { mcAlert('Donnez la cote du RDC.'); return; }
                     bldMake(sh, document.getElementById('bd-nm').value.trim(), z * 1000, isFinite(h) && h > 0 ? h * 1000 : 2800); closeTopoModal(); saveState(); selectedShapes = [sh]; lvlRefresh(); openSelectionParamModal();
                     updateCommandMessageText('BÂTIMENT ' + sh.bld.nm + ' : RDC à ' + nfr(z, 2) + ' m. Ce que vous dessinez dedans va sur l\'étage de sa pastille ; Y sur le contour pour les étages.'); }, true]]); }
         function bldUnmake(id) { const Z = bldById(id); if (!Z) return; shapes.forEach(o => { if (o.bid === id) { delete o.bid; delete o.lvl; } }); if (bldActId === id) bldActivate(null); delete Z.bld; bzReset(); saveState(); closeSelectionParamModal(); lvlRefresh(); updateCommandMessageText('BÂTIMENT : ce contour redevient une simple polyligne (les objets gardent leurs altitudes).'); }
@@ -215,7 +215,7 @@
                     : MF.row('Plancher', `<span style="font-size:13px"><b class="text-white">${lvlRel(L)}</b> <span style="color:#9ca3af">(cote ${nfr(L.z / 1000, 2)} m)</span></span>`, '')}
                 ${MF.row('Hauteur d\'étage (H)', MF.num('lv-h', nfr(L.h / 1000, 2)), 'm')}
                 <div class="mf-hint">${id === 'rdc' ? 'Les étages se calent sur le RDC : chacun est posé sur celui du dessous (+ sa hauteur H), chaque sous-sol sous celui du dessus.' : (L.z > (lvlRDC() || L).z ? 'Plancher calé sur l\'étage du dessous ; ' : 'Plancher calé sous le niveau du dessus ; ') + 'pour tout déplacer, changez la cote du RDC.'} ${n} objet(s) sur ce niveau ; un mur dessiné ici va du plancher au plancher + H.</div></div>`,
-                [['Supprimer le niveau', () => { if (id === 'rdc') { alert('Le RDC reste : renommez-le ou changez sa cote.'); return; } shapes.forEach(s => { if (s.lvl === id) delete s.lvl; }); lvls = lvls.filter(x => x !== L); if (lvlAct === id) lvlAct = 'rdc'; closeTopoModal(); lvlUI(); lvlRefresh(); }, false],
+                [['Supprimer le niveau', () => { if (id === 'rdc') { mcAlert('Le RDC reste : renommez-le ou changez sa cote.'); return; } shapes.forEach(s => { if (s.lvl === id) delete s.lvl; }); lvls = lvls.filter(x => x !== L); if (lvlAct === id) lvlAct = 'rdc'; closeTopoModal(); lvlUI(); lvlRefresh(); }, false],
                  ['Annuler', () => closeTopoModal(), false],
                  ['Valider', () => { const z = t2Num(document.getElementById('lv-z').value), h = t2Num(document.getElementById('lv-h').value), nm = document.getElementById('lv-nm').value.trim();
                     if (nm) L.nm = nm; else delete L.nm; lvlSet(id, id === 'rdc' && isFinite(z) ? Math.round(z * 1000) : undefined, isFinite(h) && h > 0 ? Math.round(h * 1000) : undefined);

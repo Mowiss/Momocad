@@ -359,8 +359,8 @@
         function trDel(k, i) { trEdit[k].splice(i, 1); trRerender(); }
         function trMove(i, d) { const L = trEdit.layers, j = i + d; if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; trRerender(); }
         function trLoadType(i) { const t = trTypes[+i]; if (!t) return; const nm = trEdit.name; trEdit = trClone(t); if (trEditFrom === 'shape') trEdit.name = nm; trRerender(); }
-        function trSaveType() { const nm = prompt('Nom du type de tranchée :', trEdit.name || 'Nouveau type'); if (!nm) return; const t = trClone(trEdit); t.name = nm.trim(); const k = trTypes.findIndex(x => x.name === t.name);
-            if (k >= 0) { if (!confirm('Remplacer le type « ' + t.name + ' » ?')) return; trTypes[k] = t; } else trTypes.push(t); trTypesSave(); trRerender(); updateCommandMessageText('Type de tranchée « ' + t.name + ' » enregistré (sur ce poste et dans le gabarit).'); }
+        async function trSaveType() { const nm = await mcPrompt('Nom du type de tranchée :', trEdit.name || 'Nouveau type'); if (!nm) return; const t = trClone(trEdit); t.name = nm.trim(); const k = trTypes.findIndex(x => x.name === t.name);
+            if (k >= 0) { if (!(await mcConfirm('Remplacer le type « ' + t.name + ' » ?'))) return; trTypes[k] = t; } else trTypes.push(t); trTypesSave(); trRerender(); updateCommandMessageText('Type de tranchée « ' + t.name + ' » enregistré (sur ce poste et dans le gabarit).'); }
         function openSettingsMat() { openCartoucheModal(); psTab('mat'); }
         // ---- l'outil : tiroir du profil type, puis tracé comme une polyligne (de l'amont vers l'aval)
         function startTrench(fromType) {
@@ -437,9 +437,9 @@
                 <div class="mt-3"><button type="button" class="text-xs text-gray-400 hover:text-gray-200" onclick="trTypesReset()">Rétablir les types d'origine</button></div>`;
             openTopoModal('Types de tranchée', body, [['Fermer', () => closeTopoModal(), true]]);
         }
-        function trTypeRename(i) { const t = trTypes[i]; if (!t) return; const nm = prompt('Nouveau nom :', t.name); if (!nm) return; t.name = nm.trim(); trTypesSave(); openTrenchTypes(); }
-        function trTypeDel(i) { const t = trTypes[i]; if (!t || !confirm('Supprimer le type « ' + t.name + ' » ?')) return; trTypes.splice(i, 1); trTypesSave(); openTrenchTypes(); }
-        function trTypesReset() { if (!confirm('Rétablir les types de tranchée d\'origine ? Tes types seront perdus.')) return; trTypes = trClone(TR_DEFAULT_TYPES); trTypesSave(); openTrenchTypes(); }
+        async function trTypeRename(i) { const t = trTypes[i]; if (!t) return; const nm = await mcPrompt('Nouveau nom :', t.name); if (!nm) return; t.name = nm.trim(); trTypesSave(); openTrenchTypes(); }
+        async function trTypeDel(i) { const t = trTypes[i]; if (!t || !(await mcConfirm('Supprimer le type « ' + t.name + ' » ?', 'Supprimer', 'Garder', true))) return; trTypes.splice(i, 1); trTypesSave(); openTrenchTypes(); }
+        async function trTypesReset() { if (!(await mcConfirm('Rétablir les types de tranchée d\'origine ? Tes types seront perdus.', 'Rétablir'))) return; trTypes = trClone(TR_DEFAULT_TYPES); trTypesSave(); openTrenchTypes(); }
         // résumé des talus réellement utilisés : seulement remblai et/ou déblai selon le terrain, ou le détail par arête
         function talusInfo(s, html) {
             const t = platTalus(s); if (!t.on) return 'sans talus';
@@ -747,7 +747,7 @@
             invalidateCache(); saveState(); draw(); refresh3D();
         }
         function addLayer() { const input = document.getElementById('new-layer-name'); const name = input.value.trim(); if (name) { const newId = generateId(); layers.push({ id: newId, name: name, visible: true, color: '#ffffff', dash: 'solid', width: 1 }); activeLayerId = newId; input.value = ''; saveState(); updateLayerUI(); } }
-        function deleteLayer(id) { if (layers.length <= 1) { alert("Dernier calque."); return; } if (confirm("Supprimer ce calque ?")) { layers = layers.filter(l => l.id !== id); shapes = shapes.filter(s => (s.layerId || 'layer-0') !== id); selectedShapes = selectedShapes.filter(s => (s.layerId || 'layer-0') !== id); if (activeLayerId === id) activeLayerId = layers[0].id; saveState(); updateLayerUI(); draw(); } }
+        async function deleteLayer(id) { if (layers.length <= 1) { mcAlert("Dernier calque : il ne peut pas être supprimé."); return; } if (await mcConfirm("Supprimer ce calque et tout ce qu'il contient ?", "Supprimer", "Garder", true)) { layers = layers.filter(l => l.id !== id); shapes = shapes.filter(s => (s.layerId || 'layer-0') !== id); selectedShapes = selectedShapes.filter(s => (s.layerId || 'layer-0') !== id); if (activeLayerId === id) activeLayerId = layers[0].id; saveState(); updateLayerUI(); draw(); } }
 
         // --- MATH INTERSECTIONS ET ARCS ---
         // Test point-dans-polygone (ray casting)

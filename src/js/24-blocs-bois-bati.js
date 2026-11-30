@@ -464,14 +464,14 @@
             const keepO = geoOrigin, keepL = layers, keepS = shapes; let res;
             try { geoOrigin = { x: 0, y: 0 }; layers = JSON.parse(JSON.stringify(layers)); res = importDXF(txt); } catch (e) { res = null; } finally { geoOrigin = keepO; layers = keepL; shapes = keepS; }
             const sh = res ? res.shapes.filter(x => ['line', 'poly', 'circle', 'arc'].includes(x.type)) : [];
-            if (!sh.length) { alert('Aucune ligne, polyligne, cercle ou arc lisible dans ce DXF.'); return; }
+            if (!sh.length) { mcAlert('Aucune ligne, polyligne, cercle ou arc lisible dans ce DXF.'); return; }
             let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; const e = (x, y) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); };
             sh.forEach(x => { if (x.type === 'line') { e(x.x1, x.y1); e(x.x2, x.y2); } else if (x.type === 'poly') x.points.forEach(q => e(q.x, q.y)); else { e(x.x - x.r, x.y - x.r); e(x.x + x.r, x.y + x.r); } });
             const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, L = (wx, wy) => [Math.round(worldToMm(wx - cx) * 10) / 10, Math.round(-worldToMm(wy - cy) * 10) / 10], D = 180 / Math.PI;
             const el = sh.map(x => x.type === 'line' ? ['L', ...L(x.x1, x.y1), ...L(x.x2, x.y2)] : x.type === 'poly' ? ['P', x.points.map(q => L(q.x, q.y)), x.open ? 0 : 1]
                 : x.type === 'circle' ? ['C', ...L(x.x, x.y), worldToMm(x.r)] : (() => { const s0 = x.anticlockwise ? x.endAngle : x.startAngle, s1 = x.anticlockwise ? x.startAngle : x.endAngle; return ['A', ...L(x.x, x.y), worldToMm(x.r), -s1 * D, -s0 * D]; })());
             const b = { id: 'u' + Date.now().toString(36), tab: blkTab, name: f.name.replace(/\.dxf$/i, ''), el, user: 1 };
-            userBlocks.push(b); try { localStorage.setItem('momocad-blocks', JSON.stringify(userBlocks)); } catch (err) { alert('Bloc ajouté pour cette session, mais trop gros pour être mémorisé sur ce poste.'); }
+            userBlocks.push(b); try { localStorage.setItem('momocad-blocks', JSON.stringify(userBlocks)); } catch (err) { mcAlert('Bloc ajouté pour cette session, mais trop gros pour être mémorisé sur ce poste.'); }
             renderBlockMenu(); document.getElementById('menu-blocks').classList.remove('hidden');
         }
         function removeUserBlock(id) { userBlocks = userBlocks.filter(b => b.id !== id); try { localStorage.setItem('momocad-blocks', JSON.stringify(userBlocks)); } catch (e) {} renderBlockMenu(); }

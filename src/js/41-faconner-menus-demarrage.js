@@ -979,9 +979,9 @@
                 window.launchQueue.setConsumer(async (params) => {
                     if (!params || !params.files || !params.files.length) return;
                     const h = params.files[0];
-                    if (isDirty() && !confirm("Le plan en cours a des modifications non enregistrées.\nLes abandonner et ouvrir « " + h.name + " » ?")) return;
+                    if (isDirty() && !(await mcConfirm("Le plan en cours a des modifications non enregistrées.\nLes abandonner et ouvrir « " + h.name + " » ?"))) return;
                     try { const f = await h.getFile(); if (await loadFileObject(f, h.name)) fileHandle = h; }
-                    catch (e) { console.error(e); alert("Impossible d'ouvrir « " + h.name + " » : " + (e.message || e)); }
+                    catch (e) { console.error(e); mcAlert("Impossible d'ouvrir « " + h.name + " » : " + (e.message || e)); }
                 });
             }
             refreshGridField();
