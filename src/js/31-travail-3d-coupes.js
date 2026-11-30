@@ -281,15 +281,15 @@
                 const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), M = new THREE.Matrix4(), v = new THREE.Vector3(), ex = V3.exag || 1, zm = V3.zmin || 0, flat = !!V3.flat;
                 const mm = (x, y, z) => [x * 1000, y * 1000, (z / ex + zm) * 1000];
                 const tris = [], edges = [];
-                const layOf = (o) => { let q = o; while (q && q !== root) { const sh = q.userData && (q.userData.shape || q.userData.edgeOf || q.userData.paroiOf); if (sh) return sh.layerId; q = q.parent; } return null; };
+                const shOf = (o) => { let q = o; while (q && q !== root) { const sh = q.userData && (q.userData.shape || q.userData.edgeOf || q.userData.paroiOf); if (sh) return sh; q = q.parent; } return null; }, layOf = (o) => { const sh = shOf(o); return sh ? sh.layerId : null; }, bidOf = (o) => { const sh = shOf(o); return sh && sh.bid || null; };
                 const pts = (o, g) => { M.multiplyMatrices(inv, o.matrixWorld); const P = g.attributes.position, out = new Float64Array(P.count * 3); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M); const q = mm(v.x, v.y, v.z); out[i * 3] = q[0]; out[i * 3 + 1] = q[1]; out[i * 3 + 2] = q[2]; } return out; };
                 const segsOf = (o, g, lay) => { const P = pts(o, g), ix = g.index; const n = ix ? ix.count : P.length / 3, at = (k) => { const j = ix ? ix.getX(k) : k; return [P[j * 3], P[j * 3 + 1], P[j * 3 + 2]]; };
-                    if (o.isLineSegments) { for (let k = 0; k + 1 < n; k += 2) edges.push([at(k), at(k + 1), lay]); } else for (let k = 0; k + 1 < n; k++) edges.push([at(k), at(k + 1), lay]); };
+                    const bd = bidOf(o); if (o.isLineSegments) { for (let k = 0; k + 1 < n; k += 2) edges.push([at(k), at(k + 1), lay, bd]); } else for (let k = 0; k + 1 < n; k++) edges.push([at(k), at(k + 1), lay, bd]); };
                 root.traverse(o => {
                     if (!o.visible || o.isInstancedMesh || o.userData.cap || o.userData.plan2d || o.userData.drape || !o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return;
                     if (o.isMesh) { const g = o.geometry, P = pts(o, g), ix = g.index, n = ix ? ix.count : P.length / 3, t = new Float64Array(n * 3);
                         for (let k = 0; k < n; k++) { const j = ix ? ix.getX(k) : k; t[k * 3] = P[j * 3]; t[k * 3 + 1] = P[j * 3 + 1]; t[k * 3 + 2] = P[j * 3 + 2]; }
-                        tris.push({ t, lay: layOf(o) });
+                        tris.push({ t, lay: layOf(o), bid: bidOf(o) });
                         if (!flat) { const eg = new THREE.EdgesGeometry(g, 30); segsOf(o, eg, layOf(o)); eg.dispose(); } }
                     else if (o.isLineSegments || o.isLine) segsOf(o, o.geometry, layOf(o));
                 });
@@ -306,8 +306,13 @@
             const objs = shapes.filter(x => { const l = layers.find(y => y.id === (x.layerId || 'layer-0')); return (!l || l.visible !== false) && is3DObj(x) && !x.gen && !x.secOf; });
             const loopsOut = [];
             const allT = [];
+            /* façade : on ne montre que LE bâtiment regardé (le premier devant la ligne) et le terrain fini ; les autres bâtiments, arbres, voisins sont écartés */
+            const BZ = fac ? facTarget(ax, ay, bx, by, rx, ry, vwx, vwy) : null, inB = BZ ? (x, y) => facIn(BZ, x, y) : null;
+            const triIn = (t, i) => !inB || inB((t[i] + t[i + 3] + t[i + 6]) / 3, (t[i + 1] + t[i + 4] + t[i + 7]) / 3);
             objs.forEach(o => {
-                let t; try { t = objTrisMM(o); } catch (e) { t = null; } if (!t) return; allT.push({ o, t }); if (fac) return;   /* façade : rien n'est coupé */
+                let t; try { t = objTrisMM(o); } catch (e) { t = null; } if (!t) return;
+                if (inB) { if (o.bid) { if (o.bid !== BZ.bld.id) return; } else { let sx = 0, sy = 0; const n = t.length / 3; for (let i = 0; i < t.length; i += 3) { sx += t[i] / n; sy += t[i + 1] / n; } if (!inB(sx, sy)) return; } }   /* ce qui porte le n° du bâtiment : à lui ou pas ; le reste : dans son emprise (à 1,5 m près) */
+                allT.push({ o, t }); if (fac) return;   /* façade : rien n'est coupé */
                 const segs = [];
                 for (let i = 0; i < t.length; i += 9) {
                     const P = [0, 1, 2].map(k => [t[i + 3 * k], t[i + 3 * k + 1], t[i + 3 * k + 2]]), d = P.map(q => (q[0] - ax) * nx + (q[1] - ay) * ny);
@@ -328,7 +333,7 @@
                     if (loop.length >= 3) loopsOut.push({ o, loop }); }
             });
             // VUE AU-DELÀ : ce qui est derrière le plan de coupe, dans le sens du regard, en traits fins (arêtes vives et menuiseries ; parties cachées retirées par un tampon de profondeur)
-            const beyond = [], SC = secSceneMM(), ZT = SC ? SC.tris : allT; let footP = null; try { const vx = vwx, vy = vwy, U = (q) => (q[0] - ax) * rx + (q[1] - ay) * ry, Dp = (q) => (q[0] - ax) * vx + (q[1] - ay) * vy, uB = (bx - ax) * rx + (by - ay) * ry, uL = Math.min(0, uB), uH = Math.max(0, uB);
+            const beyond = [], SC = secSceneMM(), ZT = SC ? (inB ? SC.tris.filter(x => !x.bid || x.bid === BZ.bld.id).map(({ t, lay, bid }) => { if (bid) return { t, lay }; const k = []; for (let i = 0; i < t.length; i += 9) if (triIn(t, i)) for (let j = 0; j < 9; j++) k.push(t[i + j]); return { t: k, lay }; }).filter(x => x.t.length) : SC.tris) : allT; let footP = null; try { const vx = vwx, vy = vwy, U = (q) => (q[0] - ax) * rx + (q[1] - ay) * ry, Dp = (q) => (q[0] - ax) * vx + (q[1] - ay) * vy, uB = (bx - ax) * rx + (by - ay) * ry, uL = Math.min(0, uB), uH = Math.max(0, uB);
                 // triangles coupés au plan (on ne garde que la partie derrière)
                 const clipT = (t, i) => { const P = [0, 1, 2].map(k => [t[i + 3 * k], t[i + 3 * k + 1], t[i + 3 * k + 2]]), d = P.map(Dp); if (d.every(v => v <= 0)) return []; if (d.every(v => v >= 0)) return [P];
                     const out = []; for (let k = 0; k < 3; k++) { const a = P[k], b = P[(k + 1) % 3], da = d[k], db = d[(k + 1) % 3]; if (da >= 0) out.push(a); if ((da >= 0) !== (db >= 0)) { const f = da / (da - db); out.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]); } }
@@ -362,7 +367,7 @@
                             if (vis) { if (!run) run = [uu, zz]; run[2] = uu; run[3] = zz; } if ((!vis || s2 === n) && run) { if (Math.hypot(run[2] - run[0], run[3] - run[1]) > c * 0.5) { beyond.push([run[0], run[1], run[2], run[3], lay]); budget--; } run = null; } } };
                     /* façade : seulement les traits des ouvrages (murs, menuiseries, toitures, dalles) et pas plus loin que 40 m derrière la façade ; ni cadastre, ni lignes du terrain */
                     const okLay = fac ? new Set(objs.map(o => o.layerId || 'layer-0').concat(objs.flatMap(o => (o.openings || []).map(q => q.layerId)).filter(Boolean))) : null, dMax = fac && footP ? Math.max(...footP.dep) + 40000 : Infinity;
-                    if (SC) SC.edges.forEach(([p, q, lay]) => { if (okLay && !okLay.has(lay || 'layer-0')) return; if (fac && Math.min(Dp(p), Dp(q)) > dMax) return; visEdge(p, q, lay); });   // les traits de la maquette filaire (vues de façade) : murs, menuiseries, toitures continues…
+                    if (SC) SC.edges.forEach(([p, q, lay, bd]) => { if (okLay && !okLay.has(lay || 'layer-0')) return; if (fac && Math.min(Dp(p), Dp(q)) > dMax) return; if (inB && (bd ? bd !== BZ.bld.id : !inB((p[0] + q[0]) / 2, (p[1] + q[1]) / 2))) return; visEdge(p, q, lay); });   // les traits de la maquette filaire (vues de façade) : murs, menuiseries, toitures continues…
                     else { // arêtes vives de chaque objet (bord libre ou angle > 25° entre faces)
                     allT.forEach(({ o, t }) => { const E = new Map(), key = (q) => Math.round(q[0]) + ',' + Math.round(q[1]) + ',' + Math.round(q[2]);
                         for (let i = 0; i < t.length; i += 9) { const P = [0, 1, 2].map(k => [t[i + 3 * k], t[i + 3 * k + 1], t[i + 3 * k + 2]]), e1 = [P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]], e2 = [P[2][0] - P[0][0], P[2][1] - P[0][1], P[2][2] - P[0][2]];
@@ -374,6 +379,13 @@
                         const L2 = Math.hypot(E2[0] - E1[0], E2[1] - E1[1]) || 1, ux2 = (E2[0] - E1[0]) / L2, uy2 = (E2[1] - E1[1]) / L2, fr = Math.min(60, L2 / 4), P3 = (s2, z) => [E1[0] + ux2 * s2, E1[1] + uy2 * s2, z];
                         const rect = (a0, a1, b0, b1) => { visEdge(P3(a0, b0), P3(a1, b0), lay); visEdge(P3(a1, b0), P3(a1, b1), lay); visEdge(P3(a1, b1), P3(a0, b1), lay); visEdge(P3(a0, b1), P3(a0, b0), lay); };
                         if (o.top && o.top !== 'droit') { const pr = opProfile(o, L2, 16).pts; pr.forEach(([x, z], i) => { const q = pr[(i + 1) % pr.length]; visEdge(P3(x, z0 + z), P3(q[0], z0 + q[1]), lay); }); } else rect(0, L2, z0, z1); if (o.kind !== 'baie' && !(o.top && o.top !== 'droit')) rect(fr, L2 - fr, z0 + (o.kind === 'porte' ? 0 : fr), z1 - fr); if (o.kind === 'fen' && L2 > 1000 && !(o.top && o.top !== 'droit')) visEdge(P3(L2 / 2, z0 + fr), P3(L2 / 2, z1 - fr), lay); })); } } } catch (e) { console.error(e); }
+            // façade : fenêtres et portes vues de face (le mur qui fait face au regard, au pied de la façade) : tableau (largeur) × hauteur, appui ou seuil
+            const ops = []; if (fac && footP) { const U = (q) => (q[0] - ax) * rx + (q[1] - ay) * ry, Dp = (q) => (q[0] - ax) * vwx + (q[1] - ay) * vwy, seen = new Set();
+                allT.forEach(({ o: w }) => { if (!isWallHatch(w) || !w.wz || !hasZ(w.wz.b)) return; wallOpeningsFor(w).forEach(o => { if (!o.pts || opHidden(o)) return; const M = (a, b) => [worldToMm((a.x + b.x) / 2), -worldToMm((a.y + b.y) / 2)], E1 = M(o.pts[0], o.pts[3]), E2 = M(o.pts[1], o.pts[2]);
+                    const L2 = Math.hypot(E2[0] - E1[0], E2[1] - E1[1]); if (L2 < 100) return; const al = Math.abs((E2[0] - E1[0]) * rx + (E2[1] - E1[1]) * ry) / L2; if (al < 0.7) return;   // ouverture d'un mur de côté : pas sur cette façade
+                    const um = (U(E1) + U(E2)) / 2, dm = (Dp(E1) + Dp(E2)) / 2; if (dm < -500 || dm > footAt(footP, um) + 1500) return;   // mur du fond, vu à travers : non
+                    const zb = w.wz.b, z0 = zb + (o.sill || 0), z1 = z0 + Math.max(10, o.h || 1000), key = Math.round(um / 50) + ',' + Math.round(z0 / 50); if (seen.has(key)) return; seen.add(key);
+                    ops.push({ ua: Math.min(U(E1), U(E2)), ub: Math.max(U(E1), U(E2)), zb, z0, z1, L: L2, H: z1 - z0, kind: o.kind || 'fen', c: o.layerId || w.layerId }); }); }); }
             // terrain naturel le long de la coupe
             const tin = getTIN(), tn = [];
             if (tin) for (let i = 0; i <= 200; i++) { const f = i / 200, P = facFoot({ A, B, ax, ay, rx, ry, foot: footP }, f), z = tinZ(P.x, P.y, tin); if (hasZ(z)) tn.push([f * ((bx - ax) * rx + (by - ay) * ry), z]); }
@@ -386,10 +398,23 @@
             const all = loopsOut.flatMap(x => x.loop).concat(tn, beyond.flatMap(b => [[b[0], b[1]], [b[2], b[3]]])); let u0 = Infinity, u1 = -Infinity, z0 = Infinity, z1 = -Infinity; all.forEach(q => { u0 = Math.min(u0, q[0]); u1 = Math.max(u1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); });
             const used = new Set(shapes.filter(x => x.cutName).map(x => x.cutName)); let k = 0; while (k < 26 && used.has(String.fromCharCode(65 + k))) k++;
             let name = String.fromCharCode(65 + (k % 26)); if (fac) { const b0 = facName(-ry, rx); name = b0; let n = 2; while (used.has(name)) name = b0 + ' ' + n++; }
-            return { loops: loopsOut, tn, u0, u1, z0, z1, name, A, B, side, ax, ay, rx, ry, L, beyond, fac, foot: footP, lvF }; }
+            const bu = BZ ? (() => { let a = Infinity, b = -Infinity; allT.forEach(({ t }) => { for (let i = 0; i < t.length; i += 3) { const u = (t[i] - ax) * rx + (t[i + 1] - ay) * ry; a = Math.min(a, u); b = Math.max(b, u); } }); return isFinite(a) ? [Math.max(a, Math.min(0, (bx - ax) * rx + (by - ay) * ry)), Math.min(b, Math.max(0, (bx - ax) * rx + (by - ay) * ry))] : null; })() : null;
+            return { loops: loopsOut, tn, u0, u1, z0, z1, name, A, B, side, ax, ay, rx, ry, L, beyond, fac, foot: footP, lvF, ops, bz: BZ ? BZ.points.map(q => ({ x: q.x, y: q.y })) : null, bid: BZ ? BZ.bld.id : null, bu }; }
+        /* façade : le bâtiment regardé = l'emprise la plus proche de la ligne, devant elle, dans sa largeur (coordonnées réelles en mm, y vers le nord) */
+        function facTarget(ax, ay, bx, by, rx, ry, vx, vy) { const uB = (bx - ax) * rx + (by - ay) * ry, uL = Math.min(0, uB), uH = Math.max(0, uB); let best = null, bs = -Infinity;
+            // celui qui occupe le plus la largeur de la ligne (un angle de bâtiment voisin plus proche ne vole pas la façade), à égalité le plus proche
+            bldZones().forEach(Z => { const P = Z.points; let lo = Infinity, hi = -Infinity, dm = Infinity; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / mmToWorld(250)));
+                for (let k = 0; k <= n; k++) { const x = worldToMm(a.x + (b.x - a.x) * k / n), y = -worldToMm(a.y + (b.y - a.y) * k / n), u = (x - ax) * rx + (y - ay) * ry, d = (x - ax) * vx + (y - ay) * vy; if (d <= 0) continue; lo = Math.min(lo, u); hi = Math.max(hi, u); dm = Math.min(dm, d); } }
+                const cov = Math.min(hi, uH) - Math.max(lo, uL); if (!(cov > 0)) return; const sc = cov - dm * 1e-3; if (sc > bs) { bs = sc; best = Z; } });
+            facTarget.sc = bs; return best; }
+        // un point (mm réels) appartient-il au bâtiment de la façade : dans l'emprise, ou à moins de 50 cm d'elle (ce qui n'a pas de n° de bâtiment : appuis, auvents…)
+        function facIn(Z, x, y) { const wx = mmToWorld(x), wy = -mmToWorld(y), P = Z.points; if (pointInPolygon(wx, wy, P)) return true; const m = mmToWorld(500);
+            for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy; let t = l2 ? ((wx - a.x) * dx + (wy - a.y) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t)); if (Math.hypot(wx - a.x - t * dx, wy - a.y - t * dy) < m) return true; } return false; }
         // façade : profondeur du pied de la façade à l'abscisse u (mm), et point du plan correspondant à la fraction f de la ligne
         // façade : le côté de la ligne où se trouve l'ouvrage le plus proche (dans la largeur de la ligne) ; 0 si rien
         function facSide(A, B) { const ax = worldToMm(A.x), ay = -worldToMm(A.y), bx = worldToMm(B.x), by = -worldToMm(B.y), L = Math.hypot(bx - ax, by - ay); if (L < 1) return 0; const tx = (bx - ax) / L, ty = (by - ay) / L, nx = -ty, ny = tx; let dp = Infinity, dn = Infinity;
+            /* d'abord : le côté où se trouve un bâtiment (une terrasse ou un muret devant ne détourne pas le regard) */
+            { const sc = [1, -1].map(sd => { const vx = nx * -sd, vy = ny * -sd; return facTarget(ax, ay, bx, by, vy, -vx, vx, vy) ? facTarget.sc : -Infinity; }); if (isFinite(sc[0]) || isFinite(sc[1])) return sc[0] >= sc[1] ? 1 : -1; }
             shapes.forEach(o => { const l = layers.find(y => y.id === (o.layerId || 'layer-0')); if ((l && l.visible === false) || !is3DObj(o) || o.gen || o.secOf) return; let t; try { t = objTrisMM(o); } catch (e) { t = null; } if (!t) return;
                 for (let i = 0; i < t.length; i += 3) { const u = (t[i] - ax) * tx + (t[i + 1] - ay) * ty; if (u < 0 || u > L) continue; const d = (t[i] - ax) * nx + (t[i + 1] - ay) * ny; if (d > 1) dp = Math.min(dp, d); else if (d < -1) dn = Math.min(dn, -d); } });
             if (!isFinite(dp) && !isFinite(dn)) return 0; return dp <= dn ? -1 : 1; }   /* regard = normale × −côté */
@@ -410,7 +435,7 @@
             const g = secLab(def), mk = (n, col) => { let l = layers.find(x => x.name === g + ' — ' + n); if (!l) { l = { id: generateId(), name: g + ' — ' + n, visible: !(def.fac && n === 'ligne sur le plan'), color: col, dash: 'solid', width: 1, textH: '', hatch: 'lines', hatchScale: 1, group: g }; layers.push(l); } return l.id; };
             def.lay = { d: mk('dessin', '#f472b6'), c: mk('cotes', '#fbbf24'), p: mk('ligne sur le plan', '#f472b6') }; updateLayerUI(); return def.lay; }
         /* réglages de la cotation d'une coupe (fenêtre Y) : pas du TN, écart de la colonne des niveaux au bâtiment, écart mini entre niveaux, chiffre du TN sous le trait, cotes affichées */
-        function secOpt(def) { const o = def.opt || {}; return { tn: o.tn > 0 ? o.tn : 5, col: isFinite(o.col) ? o.col : 1.5, gap: isFinite(o.gap) ? o.gap : 0.45, tnOff: isFinite(o.tnOff) ? o.tnOff : 0.8, on: Object.assign({ F: 1, E: 1, D: 1, P: 1, T: 1 }, o.on || {}), tex: !!o.tex }; }
+        function secOpt(def) { const o = def.opt || {}; return { tn: o.tn > 0 ? o.tn : 5, col: isFinite(o.col) ? o.col : 1.5, gap: isFinite(o.gap) ? o.gap : 0.45, tnOff: isFinite(o.tnOff) ? o.tnOff : 0.8, on: Object.assign({ F: 1, E: 1, D: 1, P: 1, T: 1, O: 1 }, o.on || {}), tex: !!o.tex }; }
         /* façade texturée : la maquette 3D (matériaux, textures, lumière) regardée de face, en projection parallèle, depuis le trait de façade vers le bâtiment ; le fond est rendu transparent, l'image se pose sous les traits de la façade, à l'échelle */
         function facTexImage(D) { if (!window.THREE || !D || !(D.u1 > D.u0) || !(D.z1 > D.z0)) return null; const el = document.getElementById('view3d'); if (!el) return null;
             const was = el.style.display, vis0 = el.style.visibility, open = typeof is3DOpen === 'function' && is3DOpen(); if (!open) { el.style.visibility = 'hidden'; el.style.display = 'block'; }
@@ -418,6 +443,11 @@
             try { place3D(); if (!V3) init3D(); build3DScene(); if (!V3 || !V3.root) return null; V3.root.updateMatrixWorld(true); R = V3.renderer; const rp = V3.root.position, ex = V3.exag || 1, sz = new THREE.Vector2(); R.getSize(sz);
                 keep = { w: sz.x, h: sz.y, pr: R.getPixelRatio(), bg: V3.scene.background, fog: V3.scene.fog, cp: R.clippingPlanes, cc: R.getClearColor(new THREE.Color()).getHex(), ca: R.getClearAlpha() };
                 V3.root.traverse(o => { if ((o.isLine || o.isLineSegments || o.isPoints || o.isSprite) && o.visible) { o.visible = false; hid.push(o); } });   // traits et repères de la 3D : la façade a déjà les siens
+                /* seul le bâtiment de la façade : les autres bâtiments, arbres, voisins et le terrain 3D sont cachés (le terrain fini est dessiné en trait par la façade) */
+                if (D.bz && D.bz.length >= 3) { const Z = { points: D.bz }, bb = new THREE.Box3(), c = new THREE.Vector3(), sz = new THREE.Vector3(); let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; D.bz.forEach(q => { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }); const span = worldToMm(Math.hypot(x1 - x0, y1 - y0)) / 1000 + 4;
+                    V3.root.traverse(o => { if (!o.visible || !(o.isMesh || o.isInstancedMesh)) return; if (o.isInstancedMesh) { o.visible = false; hid.push(o); return; } bb.setFromObject(o); if (bb.isEmpty()) return; bb.getCenter(c); bb.getSize(sz);
+                        let sh = null; for (let q = o; q && q !== V3.root && !sh; q = q.parent) sh = q.userData && (q.userData.shape || q.userData.edgeOf || q.userData.paroiOf) || null;
+                        if (sh && sh.bid && D.bid ? sh.bid !== D.bid : (Math.hypot(sz.x, sz.y) > span || !facIn(Z, (c.x - rp.x) * 1000, (c.y - rp.y) * 1000))) { o.visible = false; hid.push(o); } }); }
                 const hw = (D.u1 - D.u0) / 2000, hh = (D.z1 - D.z0) / 2000 * ex, cu = (D.u0 + D.u1) / 2, cz = (D.z0 + D.z1) / 2, vx = -D.ry, vy = D.rx, depth = (D.foot ? Math.max(...D.foot.dep) : 0) / 1000 + 45;
                 const W = Math.round(Math.max(256, Math.min(3000, hw * 2 * 110))), H = Math.round(Math.max(64, Math.min(3000, W * hh / hw)));
                 const cam = new THREE.OrthographicCamera(-hw, hw, hh, -hh, 0.02, depth), px = (D.ax + D.rx * cu) / 1000 + rp.x, py = (D.ay + D.ry * cu) / 1000 + rp.y, pz = (cz / 1000 - (V3.zmin || 0)) * ex + rp.z;
@@ -434,10 +464,10 @@
             (window.spOpenState = window.spOpenState || {})['cut3d'] = true; openSelectionParamModal(); draw(); if (secStale(L) && !SEC_BUSY.has(id)) secForce(id); }
         function secOptHTML(L) { const d = L.cutDef, O = secOpt(d), id = d.id, num = (k, v, lab, unit, mn, mx) => `<span>${lab}</span><span><input class="mf-in" style="width:4.5rem" value="${nfr(v, 2)}" onchange="secOptSet('${id}','${k}',this.value)"> ${unit}</span>`;
             const chk = (k, lab) => `<label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox"${O.on[k] ? ' checked' : ''} onchange="secOptSet('${id}','on.${k}',this.checked)"> ${lab}</label>`;
-            return `<div style="font-weight:600;margin:6px 0 4px">Cotation de la coupe</div><div style="display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center">${num('tn', O.tn, 'Terrain naturel : une cote tous les', 'm')}${num('col', O.col, 'Colonne des niveaux : écart au bâtiment', 'm')}${num('gap', O.gap, 'Écart mini entre deux niveaux', 'm')}${num('tnOff', O.tnOff, 'Chiffre du TN sous le trait', 'm')}</div>
+            return `<div style="font-weight:600;margin:6px 0 4px">Cotation de la coupe</div><div style="display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center">${d.fac ? '' : num('tn', O.tn, 'Terrain naturel : une cote tous les', 'm')}${num('col', O.col, 'Colonne des niveaux : écart au bâtiment', 'm')}${num('gap', O.gap, 'Écart mini entre deux niveaux', 'm')}${num('tnOff', O.tnOff, d.fac ? 'Chiffre des petites cotes sous le trait' : 'Chiffre du TN sous le trait', 'm')}</div>
                 <label style="display:flex;gap:6px;align-items:center;cursor:pointer;margin:2px 0 8px"><input type="checkbox"${d.auto ? ' checked' : ''} onchange="secOptSet('${id}','auto',this.checked)"> Mise à jour automatique (sinon : pastille ⟳ sur la coupe)</label>
                 ${d.fac ? `<label style="display:flex;gap:6px;align-items:center;cursor:pointer;margin:2px 0 8px"><input type="checkbox"${O.tex ? ' checked' : ''} onchange="secOptSet('${id}','tex',this.checked)"> Façade texturée (enduits, pierres, tuiles, menuiseries… comme au rendu 3D)</label>` : ''}
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin-top:8px">${chk('F', 'Faîtages, acrotères')}${chk('E', 'Égouts')}${chk('D', 'Dessus de dalle')}${chk('P', 'Plateformes')}${chk('T', 'Terrain naturel')}</div>`
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin-top:8px">${chk('F', 'Faîtages, acrotères')}${chk('E', 'Égouts')}${chk('D', 'Dessus de dalle')}${d.fac ? chk('O', 'Fenêtres et portes') + chk('T', 'Terrain fini') : chk('P', 'Plateformes') + chk('T', 'Terrain naturel')}</div>`
                 + MF.acts([['Remettre les cotes à leur place', `secOptSet('${id}','reset',1)`, 'Les cotes déplacées à la main reviennent à leur place automatique']]); }
         function secOptSet(id, k, v) { const L = shapes.find(x => x.cutDef && x.cutDef.id === id); if (!L) return; const d = L.cutDef; d.opt = d.opt || {};
             if (k === 'reset') { delete d.lvOff; shapes.forEach(x => { if (x.secOf === id && x.type === 'text' && x.lvKey && x.lvRef) { x.x = x.lvRef.x; x.y = x.lvRef.y; } }); }   /* sinon le recalcul relirait leur place déplacée */ else if (k === 'auto' || k === 'tex') {} else if (k.startsWith('on.')) { d.opt.on = Object.assign({}, d.opt.on || {}); d.opt.on[k.slice(3)] = v ? 1 : 0; } else { const n = t2Num(v); if (!isFinite(n) || n < 0 || n > 100 || (k === 'tn' && n < 0.5)) { updateCommandMessageText('COUPE : valeur non valable.'); return; } d.opt[k] = Math.round(n * 100) / 100; }
@@ -466,23 +496,25 @@
             const hatch = (P, mat, col) => tag(Object.assign({ type: 'hatch', layerId: lid, loops: [P.map(Wp).map(q => ({ x: q.x, y: q.y }))], hatchMat: mat, gen2: 1 }, col ? { colOf: col } : {}));
             // couleurs : celles des calques des objets représentés (terrain, plateforme, mur, toiture…)
             const tnPt = shapes.find(x => x.type === 'point' && hasZ(x.z) && !x.secOf), tnCol = tnPt ? tnPt.layerId : ((layers.find(l => /terrain/i.test(l.name)) || {}).id);
-            let u0 = D.u0, u1 = D.u1, z0 = D.z0, z1 = D.z1, zbot = null, TNs = null, PFs = null, FMp = null;
+            let u0 = D.u0, u1 = D.u1, z0 = D.z0, z1 = D.z1, zbot = null, TNs = null, PFs = null, FMp = null, tfCol = null;
             // terrain : TN et projet (plateformes, talus) échantillonnés le long de la ligne
             const tin = getTIN(); let FM = null; try { FM = tin ? finishedModel(null, tin, null, false) : null; } catch (e) { FM = null; } FMp = FM;
             if (tin) { const N = 240, T = [], Pj = [], U = []; const A = D.A, B = D.B;
                 const govN = {}, G = []; for (let i = 0; i <= N; i++) { const f = i / N, lx = A.x + (B.x - A.x) * f, ly = A.y + (B.y - A.y) * f, Pf = D.fac ? facFoot(D, f) : { x: lx, y: ly }, wx = Pf.x, wy = Pf.y, zt = tinZ(wx, wy, tin); if (!hasZ(zt)) continue; let zp = zt, gk = -1; if (FM) { const r = FM.at(wx, wy); if (r && r.gov >= 0 && hasZ(r.z)) { zp = r.z; govN[r.gov] = (govN[r.gov] || 0) + 1; if (r.kind === 1) gk = r.gov; } }
                     U.push((worldToMm(lx) - D.ax) * D.rx + (-worldToMm(ly) - D.ay) * D.ry); T.push(zt); Pj.push(zp); G.push(gk); }
                 const gTop = Object.keys(govN).sort((a, b) => govN[b] - govN[a])[0], pjCol = gTop !== undefined && FM && FM.P[gTop] && FM.P[gTop].s ? FM.P[gTop].s.layerId : tnCol;
-                if (U.length > 1) { const ord = U.map((u, k) => k).sort((a, b) => U[a] - U[b]), u = ord.map(k => U[k]), t = ord.map(k => T[k]), pj = ord.map(k => Pj[k]), gv = ord.map(k => G[k]); TNs = { u, t }; PFs = { u, pj, gv };
+                tfCol = pjCol; if (U.length > 1) { const ord = U.map((u, k) => k).sort((a, b) => U[a] - U[b]), u = ord.map(k => U[k]), t = ord.map(k => T[k]), pj = ord.map(k => Pj[k]), gv = ord.map(k => G[k]); TNs = { u, t }; PFs = { u, pj, gv };
                     z0 = Math.min(z0, ...t, ...pj); z1 = Math.max(z1, ...t, ...pj); u0 = Math.min(u0, u[0]); u1 = Math.max(u1, u[u.length - 1]);
-                    const zb = z0 - Math.max(1500, (z1 - z0) * 0.15); zbot = zb; const low = u.map((x, k) => [x, Math.min(t[k], pj[k])]);
-                    out.push(hatch(low.concat([[u[u.length - 1], zb], [u[0], zb]]), 'terre', tnCol));
+                    const zb = z0 - Math.max(1500, (z1 - z0) * 0.15); zbot = zb; const low = u.map((x, k) => [x, D.fac ? pj[k] : Math.min(t[k], pj[k])]);
+                    out.push(hatch(low.concat([[u[u.length - 1], zb], [u[0], zb]]), 'terre', D.fac ? pjCol : tnCol));
+                    if (D.fac) out.push(poly(u.map((x, k) => [x, pj[k]]), { open: true, width: 2, name: 'Terrain fini', colOf: pjCol }));   /* façade : le terrain fini seul (ni TN, ni déblai, ni remblai) */
+                    else {
                     // remblai (projet au-dessus du TN) hachuré grave ; déblai (TN au-dessus du projet) en contour tireté
                     const runs = (test) => { const R = []; let cur = null; u.forEach((x, k) => { if (test(k)) { if (!cur) { cur = []; R.push(cur); } cur.push(k); } else cur = null; }); return R.filter(r => r.length > 1); };
                     runs(k => pj[k] - t[k] > 5).forEach(r => out.push(hatch(r.map(k => [u[k], pj[k]]).concat(r.slice().reverse().map(k => [u[k], t[k]])), 'gnt', pjCol)));
                     runs(k => t[k] - pj[k] > 5).forEach(r => out.push(poly(r.map(k => [u[k], t[k]]).concat(r.slice().reverse().map(k => [u[k], pj[k]])), { dash: 'dashed', width: 1, name: 'Déblai', colOf: pjCol })));
                     out.push(poly(u.map((x, k) => [x, t[k]]), { open: true, dash: 'dashed', width: 1, name: 'TN', colOf: tnCol }));
-                    if (pj.some((z, k) => Math.abs(z - t[k]) > 5)) out.push(poly(u.map((x, k) => [x, pj[k]]), { open: true, width: 2, name: 'Projet', colOf: pjCol }));
+                    if (pj.some((z, k) => Math.abs(z - t[k]) > 5)) out.push(poly(u.map((x, k) => [x, pj[k]]), { open: true, width: 2, name: 'Projet', colOf: pjCol })); }
                      } }   /* le TN est coté tous les 5 m (cotes de la coupe) */
             // vue au-delà : traits fins à la couleur du calque de l'objet
             /* traits bout à bout réunis en polylignes (par calque) : des milliers de petits traits en moins à enregistrer, annuler, accrocher */
@@ -498,15 +530,21 @@
             D.loops.forEach(({ o: ob, loop }) => { out.push(hatch(loop, matOf(ob), ob.layerId)); out.push(poly(loop, { width: 2, colOf: ob.layerId })); });
             // COTATION DYNAMIQUE : niveaux des faîtages, égouts, dessus de dalles (colonne à droite du bâtiment), des plateformes terrassées et du terrain naturel tous les 5 m (posés sur le trait).
             //   Chaque cote est son propre groupe (calque « cotes » de la coupe) : on la déplace où elle se lit le mieux, son rappel suit ; elle garde sa place quand la coupe se recalcule.
-            const OP = secOpt(def), ON = OP.on; const lv = []; D.loops.forEach(({ o: ob, loop }) => { const zs = loop.map(q => q[1]), zmax = Math.max(...zs);
+            const OP = secOpt(def), ON = OP.on, tsz0 = TEXT_WORLD_SIZE; const lv = []; D.loops.forEach(({ o: ob, loop }) => { const zs = loop.map(q => q[1]), zmax = Math.max(...zs);
                 if (ob.solid && ob.solid.kind === 'roof') { const top = loop[zs.indexOf(zmax)]; lv.push({ k: 'Faîtage', z: zmax, u: top[0], c: ob.layerId }); const he = ob.roofDef && ob.roofDef.o && isFinite(ob.roofDef.o.he) && ob.roofDef.o.pans ? ob.roofDef.o.he * 1000 : Math.min(...zs); const lo = loop[zs.indexOf(Math.min(...zs))]; lv.push({ k: 'Égout', z: he, u: lo[0], c: ob.layerId }); }
                 else { const kk = secLvKind(ob); if (kk) lv.push({ k: kk, z: zmax, u: loop[zs.indexOf(zmax)][0], c: ob.layerId, g: ob.groupId }); } });
             (D.lvF || []).forEach(l => lv.push(l));   /* façade : niveaux vus de face */
             { const cl = secLvClean(lv); lv.length = 0; lv.push(...cl); }
             const pt = [];   // cotes posées sur leur point (plateformes, terrain)
-            if (PFs) { let k = 0; const { u, pj, gv } = PFs; while (k < u.length) { const g = gv[k]; let e = k; while (e + 1 < u.length && gv[e + 1] === g) e++; if (ON.P && g >= 0 && e > k && u[e] - u[k] > 400) { const m = Math.round(k + (e - k) / 4), P = FMp && FMp.P[g] && FMp.P[g].s;   /* au premier quart : loin des cotes du bâtiment */
+            if (PFs) { let k = 0; const { u, pj, gv } = PFs; while (k < u.length) { const g = gv[k]; let e = k; while (e + 1 < u.length && gv[e + 1] === g) e++; if (ON.P && !D.fac && g >= 0 && e > k && u[e] - u[k] > 400) { const m = Math.round(k + (e - k) / 4), P = FMp && FMp.P[g] && FMp.P[g].s;   /* au premier quart : loin des cotes du bâtiment */
                         pt.push({ k: 'Plateforme' + (P && P.name ? ' ' + P.name : ''), z: pj[m], u: u[m], c: P ? P.layerId : null, key: 'P' + g + '_' + Math.round(u[m] / 1000) }); } k = e + 1; } }
-            if (TNs) { const { u, t } = TNs, at = (x) => { let j = 0; while (j < u.length - 2 && u[j + 1] < x) j++; const f = (x - u[j]) / ((u[j + 1] - u[j]) || 1); return t[j] + (t[j + 1] - t[j]) * Math.max(0, Math.min(1, f)); };
+            if (D.fac && PFs) {   /* façade : terrain fini coté aux deux bouts du bâtiment */ const { u, pj } = PFs, at = (x) => { let j = 0; while (j < u.length - 2 && u[j + 1] < x) j++; const f = (x - u[j]) / ((u[j + 1] - u[j]) || 1); return pj[j] + (pj[j + 1] - pj[j]) * Math.max(0, Math.min(1, f)); };
+                const ends = D.bu ? [D.bu[0] - 900, D.bu[1] + 900] : [u[0] + 300, u[u.length - 1] - 300];   /* juste dehors, de part et d'autre du bâtiment */ if (ON.T) ends.forEach((x, i) => pt.push({ k: 'TF', z: at(x), u: x, c: tfCol || tnCol, key: 'T' + i, small: 1 })); }
+            // façade : chaque fenêtre et porte, son tableau × sa hauteur (au-dessus), et le niveau de son appui ou de son seuil
+            if (D.fac) (D.ops || []).forEach(o => out.push(poly([[o.ua, o.z0], [o.ub, o.z0], [o.ub, o.z1], [o.ua, o.z1]], { width: 1, name: 'Tableau', colOf: o.c })));   /* le tableau de chaque baie, toujours tracé */
+            if (D.fac && ON.O) (D.ops || []).forEach((o, i) => { const um = (o.ua + o.ub) / 2, P = Wp([um, o.z1 + 120]), txt = nfr(o.L / 1000, 2) + ' × ' + nfr(o.H / 1000, 2), sz = tsz0 * 0.75; out.push(tag({ type: 'text', layerId: lidC, x: P.x - txt.length * sz * 0.27, y: P.y, content: txt, size: sz, colOf: o.c, opDim: 1 }));   /* centré au-dessus du linteau */
+                pt.push({ k: o.kind === 'porte' || o.kind === 'garage' || o.z0 - o.zb < 50 ? 'Seuil' : 'Appui', z: o.z0, u: um, c: o.c, key: 'O' + Math.round(um / 100) + '_' + Math.round(o.z0 / 100), small: 1 }); });
+            if (TNs && !D.fac) { const { u, t } = TNs, at = (x) => { let j = 0; while (j < u.length - 2 && u[j + 1] < x) j++; const f = (x - u[j]) / ((u[j + 1] - u[j]) || 1); return t[j] + (t[j + 1] - t[j]) * Math.max(0, Math.min(1, f)); };
                 const st = Math.max(500, OP.tn * 1000); if (ON.T) for (let x = Math.ceil(u[0] / st) * st; x <= u[u.length - 1] + 1; x += st) pt.push({ k: 'TN', z: at(x), u: x, c: tnCol, key: 'T' + Math.round(x / 1000), small: 1 }); }
             let uB = -Infinity; D.loops.forEach(({ loop }) => loop.forEach(q => { if (q[0] > uB) uB = q[0]; })); const seen = new Set(), xm = (isFinite(uB) ? uB : u1) + OP.col * 1000, tsz = TEXT_WORLD_SIZE; let zPrev = Infinity;   // colonne des niveaux juste à droite du bâtiment (pas au bout du terrain)
             const mark = (l, key, Mx, Mz) => { const P = Wp([l.u, l.z]), O0 = (def.lvOff && def.lvOff[key]) || { dx: 0, dy: 0 }, O = key[0] === 'T' ? O0 : { dx: O0.dx, dy: 0 },   /* une cote de niveau glisse sur sa ligne de niveau (le rappel s'allonge ou se raccourcit) ; celle du TN se place librement */ g = gid + '-lv-' + key, mv = (q) => ({ x: q.x + O.dx, y: q.y + O.dy }), sz = l.small ? tsz * 0.8 : tsz, hh = l.small ? 220 : 300;

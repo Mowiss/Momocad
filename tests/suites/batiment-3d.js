@@ -218,6 +218,24 @@ module.exports = { name: 'batiment-3d', run: async (H, t) => {
         sectionPlace(sectionData(W(14, 4), W(34, 4), facSide(W(14, 4), W(34, 4)), true), W(24, -80)); const d2 = shapes.find(x => x.cutDef && x.cutDef.fac).cutDef; r.fac = lab(d2.id);
         shapes = keepS; layers = keepL; updateLayerUI(); invalidateCache(); saveState(); return r; });
     t.eq('toit terrasse : la coupe et la façade cotent le dessus de l\'acrotère', acr, { cut: ['Acrotère 103,40'], fac: ['Acrotère 103,40'] });
+    // vue de façade = le bâtiment regardé seul + le terrain fini : un voisin dont l'angle est plus près de la ligne n'apparaît pas ; tableaux L × H, appui / seuil, TF aux deux bouts
+    const fs1 = await ev(async () => { await loadThree(); const keepS = shapes, keepL = layers.slice(); shapes = []; const m = mmToWorld(1000), r = {}, W = (x, y) => ({ x: x * m, y: -y * m }), R = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => ({ x: x * m, y: -y * m }));
+        for (let i = -2; i <= 8; i++) for (let j = -3; j <= 4; j++) shapes.push({ type: 'point', layerId: 'layer-0', x: i * 3 * m, y: -j * 3 * m, z: 100000, zk: 1 });
+        const A = { type: 'poly', layerId: 'layer-0', points: R(0, 0, 10, 8) }, B = { type: 'poly', layerId: 'layer-0', points: R(11, -3, 15, 2) }; shapes.push(A, B); const ZA = bldMake(A, 'Maison', 100000, 3000), ZB = bldMake(B, 'Voisin', 100000, 3000);
+        const wl = wallLayerId({ layers: [{ mat: 'parpaing', e: 200 }] }), wall = (bid, g, x0, y0, x1, y1) => { const h = { type: 'hatch', layerId: wl, loops: [R(x0, y0, x1, y1)], wallMat: 'parpaing', groupId: g, wz: { b: 100000, t: 102700 }, bid, lvl: 'rdc' }; shapes.push(h); return h; };
+        const S = wall(ZA.bld.id, 'a0', 0, 0, 10, 0.2); wall(ZA.bld.id, 'a1', 9.8, 0, 10, 8); wall(ZA.bld.id, 'a2', 0, 7.8, 10, 8); wall(ZA.bld.id, 'a3', 0, 0, 0.2, 8);
+        [[11, -3, 15, -2.8], [14.8, -3, 15, 2], [11, 1.8, 15, 2], [11, -3, 11.2, 2]].forEach((q, k) => wall(ZB.bld.id, 'b' + k, ...q));
+        S.openings = [{ a: W(2, 0.1), b: W(4, 0.1), kind: 'fen', sill: 900, h: 1250, layerId: wl }, { a: W(6, 0.1), b: W(7, 0.1), kind: 'porte', sill: 0, h: 2150, layerId: wl }]; S.openings.forEach(o => { o.pts = openingPts(S, o.a, o.b); });
+        invalidateCache(); saveState(); const P1 = W(-1, -4), P2 = W(13, -4), sd = facSide(P1, P2), D = sectionData(P1, P2, sd, true); r.cible = D.bid === ZA.bld.id; r.nom = D.name;
+        const uV = (x) => Math.abs(((worldToMm(W(x, 0).x) - D.ax) * D.rx + (-worldToMm(W(x, 0).y) - D.ay) * D.ry)); r.voisin = D.beyond.every(b => Math.min(Math.abs(b[0]), Math.abs(b[2])) < uV(10.6)) ;
+        r.baies = (D.ops || []).map(o => o.kind + ' ' + Math.round(o.L) + '×' + Math.round(o.H)).sort();
+        sectionPlace(D, W(5, -30)); const id = shapes.find(x => x.cutDef).cutDef.id, T = shapes.filter(x => x.secOf === id && x.type === 'text').map(x => x.content);
+        r.textes = ['2,00 × 1,25', '1,00 × 2,15'].every(t => T.includes(t)) && T.some(t => /^Appui 100,90/.test(t)) && T.some(t => /^Seuil 100,00/.test(t)) && T.filter(t => /^TF /.test(t)).length === 2 && !T.some(t => /^TN /.test(t));
+        r.tf = shapes.some(x => x.secOf === id && x.name === 'Terrain fini') && !shapes.some(x => x.secOf === id && (x.name === 'TN' || x.name === 'Déblai'));
+        r.tableaux = shapes.filter(x => x.secOf === id && x.name === 'Tableau').length === 2;
+        shapes = keepS; layers = keepL; updateLayerUI(); invalidateCache(); saveState(); return r; });
+    t.eq('façade = le bâtiment regardé seul (pas le voisin plus près de la ligne) et le terrain fini ; chaque baie tracée avec son tableau × sa hauteur, appui ou seuil ; TF aux deux bouts, ni TN ni déblai', fs1,
+        { cible: true, nom: 'sud', voisin: true, baies: ['fen 2000×1250', 'porte 1000×2150'], textes: true, tf: true, tableaux: true });
     // vue de façade : ligne tracée devant, rien de coupé, regard vers le bâtiment, nom selon l'orientation, terrain lu au pied du mur, niveaux de la toiture
     const fa = await ev(async () => { await loadThree(); const keepS = shapes, keepL = layers.slice(); shapes = []; const m = mmToWorld(1000), r = {}, R = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => ({ x: x * m, y: -y * m })), W = (x, y) => ({ x: x * m, y: -y * m });
         for (let i = 0; i <= 10; i++) for (let j = 0; j <= 6; j++) shapes.push({ type: 'point', layerId: 'layer-0', x: i * 5 * m, y: -j * 5 * m, z: 100000 + j * 300, zk: 1 });
