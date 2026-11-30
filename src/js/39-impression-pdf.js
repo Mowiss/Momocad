@@ -247,6 +247,7 @@
             return col;
         }
         // Ligne « texte » : texte de l'objet (Y), sinon celui du calque
+        function ltHOf(s) { const l = layers.find(x => x.id === (s.layerId || 'layer-0')), v = parseFloat(String(s.ltH || (l && l.textH) || '').replace(',', '.')); return v > 0 ? v : 0; }
         function ltTextOf(s) { const l = layers.find(x => x.id === (s.layerId || 'layer-0')); return String((s.ltText || (l && l.ltText) || 'TEXTE')).trim() || 'TEXTE'; }
         function linePathPts(s, dx, dy) {
             if (s.type === 'line') return [{ x: s.x1 + dx, y: s.y1 + dy }, { x: s.x2 + dx, y: s.y2 + dy }];
@@ -367,8 +368,8 @@
             else if (dash === 'dotted') targetCtx.setLineDash([2/lineScale, 4/lineScale]);
             else if (dash === 'center') targetCtx.setLineDash([16/lineScale, 6/lineScale, 2/lineScale, 6/lineScale]);
             else if (dash === 'text' && ['line', 'poly', 'circle', 'arc'].includes(s.type)) {   // ---PVC120---PVC120---
-                ltt = ltTextOf(s); ltF = 10 / lineScale; targetCtx.font = ltF + 'px Arial, sans-serif';
-                ltD = 34 / lineScale; ltG = targetCtx.measureText(ltt).width + 8 / lineScale; targetCtx.setLineDash([ltD, ltG]);
+                ltt = ltTextOf(s); const lh = ltHOf(s); ltF = lh > 0 ? mmToWorld(lh) : 10 / lineScale; targetCtx.font = ltF + 'px Arial, sans-serif';   /* hauteur du texte : celle de la ligne, sinon du calque (mm), sinon taille d'écran constante */
+                ltD = ltF * 3.4; ltG = targetCtx.measureText(ltt).width + ltF * 0.8; targetCtx.setLineDash([ltD, ltG]);   /* traits et blancs à l'échelle du texte : un gros texte garde de l'air autour de lui */
             }
             else targetCtx.setLineDash([]);
             if (s.type === 'line' && s.wall) { drawWall(targetCtx, s, dx, dy, lineScale, sel, isPrinting); }

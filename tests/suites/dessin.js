@@ -251,4 +251,12 @@ module.exports = { name: 'dessin', run: async (H, t) => {
         document.querySelector('#pi-wiz [data-a=brk]').click(); const brk = mode === 'pline' && brkDraw && activeLayerId === lid; setMode('select-box'); piWClose(); shapes = keepS; invalidateCache(); saveState();
         return { n0, n1, gone, brk }; });
     t.eq('import PDF, étape Talus : liste des lignes, suppression, tracé d\'une ligne sur le calque des talus', tw, { n0: 2, n1: 1, gone: true, brk: true });
+    // ligne à texte (-T-) : traits et blancs proportionnels à la hauteur du texte (calque, ou ligne) ; sans hauteur, taille d'écran
+    const lt = await ev(() => { const keep = shapes; const L = ensureLayer('LTT', '#ec4899'), lay = layers.find(l => l.id === L); Object.assign(lay, { dash: 'text', ltText: 'de propriété', textH: '' });
+        const s1 = { type: 'line', layerId: L, x1: 0, y1: 0, x2: mmToWorld(60000), y2: 0 }; shapes = [s1]; invalidateCache();
+        const rec = () => { const D = []; const o = CanvasRenderingContext2D.prototype.setLineDash; CanvasRenderingContext2D.prototype.setLineDash = function (a) { if (a && a.length === 2) D.push(a.slice()); return o.call(this, a); }; try { draw(); } finally { CanvasRenderingContext2D.prototype.setLineDash = o; } return D.find(d => d[0] > 0) || null; };
+        const a = rec(); lay.textH = '2'; const b = rec(); s1.ltH = 4; const c = rec(); shapes = keep; invalidateCache(); draw();
+        const r = (d) => d ? Math.round(d[0] / d[1] * 100) : 0, mm = (d) => d ? Math.round(d[0] / mmToWorld(1) * 10) / 10 : 0;
+        return { auto: !!a, calque: mm(b), ligne: mm(c), memeRythme: Math.abs(r(b) - r(c)) <= 3 }; });
+    t.eq('ligne à texte : traits et blancs à l\'échelle du texte (2 mm → trait 6,8 mm ; 4 mm sur la ligne → 13,6 mm), même rythme', lt, { auto: true, calque: 6.8, ligne: 13.6, memeRythme: true });
 } };
