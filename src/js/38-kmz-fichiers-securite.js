@@ -101,7 +101,7 @@
         }
         /* PARTAGER : le plan (.mmc) ET le lien de MomoCAD, d'un coup, par le menu de partage du système (messagerie, mail, Drive…) ;
            sans ce menu (ordinateur sans partage de fichiers) : le plan est téléchargé et le lien copié, à joindre soi-même */
-        const MC_URL = 'https://mowiss.github.io/momocad/';
+        const MC_URL = 'https://mowiss.github.io/Momocad/';
         const mcAppUrl = () => /^https?:$/.test(location.protocol) ? location.origin + location.pathname : MC_URL;
         /* Le plan part en .json (le même contenu qu'un .mmc) : Android n'accepte de partager que des types de fichiers connus, et le .mmc n'en fait pas partie */
         async function mcShare(nameHint) {
