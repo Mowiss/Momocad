@@ -347,6 +347,20 @@
                         n++; break; } }); });
             if (n) invalidateCache(); return n; }
         function wallChainEnd() { const C = wallChain; if (!C || !C.shapes || !C.shapes.length) return; const S = C.shapes.filter(x => shapes.includes(x)); if (wallButt(S)) { saveState(); draw(); } if (S.some(x => x.wallCx)) return;   /* paroi complexe : déjà d'un seul bloc */ wallFuse(S).then(n => { if (n >= 1) { saveState(); invalidateCache(); draw(); updateCommandMessageText(n > 1 ? 'PAROI : ' + n + ' tronçons en contact fusionnés en un seul contour.' : 'PAROI : arrêtée contre la paroi existante, sans chevauchement.'); } }); }
+        /* ---- PAROI EN ARC (pièces en fer à cheval d'un earthship, murs ronds) : touche A pendant le tracé, puis un point de passage et la fin ;
+           l'arc est posé en tronçons courts (≤ 30 cm et ≤ 6°) qui s'enchaînent en onglet comme une paroi droite : couches, angles, 3D, métrés compris */
+        let wallArc = null;
+        function wallArcPts(A, M, B) { const ax = A.x, ay = A.y, bx = M.x, by = M.y, cx = B.x, cy = B.y, d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by)); if (Math.abs(d) < 1e-9) return null;
+            const a2 = ax * ax + ay * ay, b2 = bx * bx + by * by, c2 = cx * cx + cy * cy, ux = (a2 * (by - cy) + b2 * (cy - ay) + c2 * (ay - by)) / d, uy = (a2 * (cx - bx) + b2 * (ax - cx) + c2 * (bx - ax)) / d, R = Math.hypot(ax - ux, ay - uy);
+            const t0 = Math.atan2(ay - uy, ax - ux), tm = Math.atan2(by - uy, bx - ux), t1 = Math.atan2(cy - uy, cx - ux), nrm = (t) => { while (t < 0) t += 2 * Math.PI; while (t >= 2 * Math.PI) t -= 2 * Math.PI; return t; };
+            let sw = nrm(t1 - t0); if (nrm(tm - t0) > sw) sw -= 2 * Math.PI;   /* le sens qui passe par le point milieu */
+            const step = Math.min(6 * Math.PI / 180, mmToWorld(300) / R), n = Math.max(2, Math.ceil(Math.abs(sw) / step)), out = []; for (let i = 1; i <= n; i++) { const t = t0 + sw * i / n; out.push({ x: ux + R * Math.cos(t), y: uy + R * Math.sin(t) }); }
+            out[out.length - 1] = { x: cx, y: cy }; return { pts: out, c: { x: ux, y: uy }, R, sw }; }
+        function wallArcKey() { if (!wallStart) { updateCommandMessageText('PAROI EN ARC : cliquez d\'abord le début du mur, puis A.'); return; } wallArc = wallArc ? null : { mid: null }; updateCommandMessage(); draw(); }
+        function wallArcClick(x, y) { if (!wallArc.mid) { wallArc.mid = { x, y }; updateCommandMessage(); draw(); return; } const A = wallArcPts(wallStart, wallArc.mid, { x, y }); wallArc = null; if (!A) { wallAddTo(x, y); return; } wallAddPts(A.pts);
+            updateCommandMessageText('PAROI EN ARC : rayon ' + calculateRealDistance(A.R) + ', ' + Math.round(Math.abs(A.sw) * 180 / Math.PI) + '° (' + A.pts.length + ' tronçons). Continuez : clic = droit, A = nouvel arc, Échap pour finir.'); }
+        // plusieurs points d'un coup (un arc) : une seule reconstruction de la chaîne et un seul retour arrière
+        function wallAddPts(L) { if (!L.length) return; const last = L[L.length - 1]; for (let i = 0; i < L.length - 1; i++) { if (!wallChain || wallChain.shapes.some(sh => !shapes.includes(sh)) || wallChain.closed) wallChain = { pts: [{ x: wallStart.x, y: wallStart.y }], shapes: [], lid: wallLayerId(wallTool), gid: 'grp-' + Date.now() + '-' + Math.floor(Math.random() * 100000) }; wallChain.pts.push({ x: L[i].x, y: L[i].y }); wallStart = { x: L[i].x, y: L[i].y }; } wallAddTo(last.x, last.y); }
         function wallAddTo(x2, y2) {
             // chaîne perdue (annuler, autre paroi…) : on repart du point courant
             if (!wallChain || wallChain.shapes.some(sh => !shapes.includes(sh)) || wallChain.closed) wallChain = { pts: [{ x: wallStart.x, y: wallStart.y }], shapes: [], lid: wallLayerId(wallTool), gid: 'grp-' + Date.now() + '-' + Math.floor(Math.random() * 100000) };

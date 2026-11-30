@@ -131,7 +131,8 @@
             if (e.button === 0 && t2MouseDown(sx, sy, e)) return;
             if (mode === 'wall' && e.button === 0 && wallTool) {
                 const w = screenToWorld(sx, sy), sn = findSnap(w.x, w.y); let px = sn ? sn.x : w.x, py = sn ? sn.y : w.y;
-                if (!wallStart) { wallStart = { x: px, y: py }; wallChain = null; }
+                if (!wallStart) { wallStart = { x: px, y: py }; wallChain = null; wallArc = null; }
+                else if (wallArc) wallArcClick(px, py);   /* paroi en arc : point de passage, puis fin */
                 else { const t = wallTarget(px, py, e.shiftKey); if (Math.hypot(t.x - wallStart.x, t.y - wallStart.y) > 1e-6) wallAddTo(t.x, t.y); }
                 updateCommandMessage(); draw(); return;
             }
@@ -723,6 +724,7 @@
             if (!e.ctrlKey && !e.altKey && !e.metaKey && mode !== 'print' && mode !== 'preview') {
                 const k = e.key.length === 1 ? e.key.toUpperCase() : '';
                 const yn = mode === 'select-box' && selectedShapes.length > 0 && !cmdBuffer && (k === 'Y' || k === 'N');   // Paramétrer la sélection [Y/N]
+                if (k === 'A' && mode === 'wall' && wallStart && !cmdBuffer && !typedInput) { e.preventDefault(); wallArcKey(); return; }   /* paroi en cours : A = le prochain tronçon est un arc */
                 if (/^[A-Z]$/.test(k) && !yn && !(isScaleMode() && k === 'X') && cmdBuffer.length < 3) { e.preventDefault(); cmdBuffer += k; draw(); return; }
                 if (cmdBuffer) {
                     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); runCmdAlias(); return; }

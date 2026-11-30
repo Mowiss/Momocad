@@ -116,4 +116,13 @@ module.exports = { name: 'murs', run: async (H, t) => {
         const avg = (L) => L.reduce((a, b) => a + b, 0) / (L.length || 1), dg = avg(top.g) - avg(bot.g), df = avg(top.f) - avg(bot.f), want = 2.5 * Math.tan(20 * Math.PI / 180); close3D();
         return { glace: Math.abs(Math.abs(dg) - want) < 0.05, ossature: top.f.length > 0 && Math.abs(Math.abs(df) - want) < 0.08, ensemble: Math.sign(dg) === Math.sign(df) }; });
     t.eq('verrière inclinée (paroi vitrée penchée de 20°) : la glace et son ossature alu penchent ensemble', vr, { glace: true, ossature: true, ensemble: true });
+    // 10) earthship : paroi en arc (pièce en fer à cheval) tracée à la souris : début, A, point de passage, fin ; puis un tronçon droit
+    await ev(() => { const m = mmToWorld(1000); shapes = [{ type: 'poly', layerId: 'layer-0', points: [{ x: -2 * m, y: 5 * m }, { x: 9 * m, y: 5 * m }, { x: 9 * m, y: -4 * m }, { x: -2 * m, y: -4 * m }] }]; zoomExtents(); shapes = []; invalidateCache(); draw(); startWall('w-beton20'); });
+    const W = async (x, y) => H.W(x, y); await H.click(await W(0, 0)); await H.p.keyboard.press('a'); await H.wait(100);
+    const msgA = await ev(() => (document.getElementById('command-msg') || document.querySelector('#command-bar') || {}).textContent || '');
+    await H.click(await W(3, 3)); await H.click(await W(6, 0)); await H.click(await W(6, -2)); await H.p.keyboard.press('Escape'); await H.wait(200);
+    const arc = await ev(() => { const m = mmToWorld(1000), W2 = shapes.filter(x => x.wallMat), pts = W2.flatMap(x => (x.loops || [x.points]).flat()).filter(Boolean), c = { x: 3 * m, y: 0 };
+        const d = pts.filter(q => q.y < -0.01 * m || q.y > 0.01 * m).filter(q => q.x > 0.1 * m && q.x < 5.9 * m).map(q => Math.hypot(q.x - c.x, q.y - c.y) / m);   /* points de l'arc (hors du tronçon droit) */
+                return { n: W2.length, rayon: d.length > 10 && d.every(r => r > 2.75 && r < 3.25), haut: Math.round(Math.max(...pts.map(q => -q.y)) / m * 10) / 10, droit: pts.some(q => Math.abs(q.x - 6 * m) < 0.3 * m && Math.abs(q.y - 2 * m) < 0.3 * m)   /* (6 ; −2) à l'écran = y monde +2 m */ }; });
+    t.eq('paroi en arc à la souris (A, point de passage, fin) : demi-cercle de 3 m de rayon en tronçons, puis un tronçon droit', { msg: /point de passage/.test(msgA), n: arc.n > 20, rayon: arc.rayon, haut: arc.haut >= 3 && arc.haut <= 3.3, droit: arc.droit }, { msg: true, n: true, rayon: true, haut: true, droit: true });
 } };
