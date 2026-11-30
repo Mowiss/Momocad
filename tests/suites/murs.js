@@ -39,4 +39,18 @@ module.exports = { name: 'murs', run: async (H, t) => {
         close3D(); return { volumes: M.length <= 3, mats, nH: nH > 10, isolant: mats.includes('isolant'), tableaux: rev > 0 && revPlaco === rev, below, poignee: parts >= 7 }; })()`));
     t.eq('3D : mur à couches = un volume (béton et plaque en parement, l\'isolant jamais visible), tableaux en plaque, pas d\'arête sous le mur, porte avec poignée des deux côtés', v,
         { volumes: true, mats: ['beton', 'placo'], nH: true, isolant: false, tableaux: true, below: 0, poignee: true });
+
+    // 3) cloison arrêtée « au contact » d'un mur en biais : le bout suit la face du mur (plus de jour en coin), toutes couches ; et à l'ouverture d'un ancien plan
+    const b = await ev(new Function(`return (async () => { const m = mmToWorld(1000), pt = (x, y) => ({ x: x * m, y: -y * m }), Y = (q) => -q.y / m; shapes = []; selectedShapes = [];
+        startWallCx(WALL_CX[0]); wallStart = pt(0, 0); wallChain = null; wallAddTo(pt(8, 0).x, pt(8, 0).y); wallChainEnd(); setMode('select-box'); await new Promise(r => setTimeout(r, 300));
+        const gA = shapes.find(x => x.wallMat).groupId, top = Math.max(...shapes.filter(x => x.groupId === gA && x.type === 'hatch').flatMap(h => h.loops[0].map(Y)));
+        const mk = () => { startWallCx(WALL_CX[0]); wallStart = pt(3, top); wallChain = null; wallAddTo(pt(3 + 4 * Math.cos(1.05), top + 4 * Math.sin(1.05)).x, pt(3 + 4 * Math.cos(1.05), top + 4 * Math.sin(1.05)).y); };
+        const gap = (g) => { const V = shapes.filter(x => x.groupId === g && x.type === 'hatch' && !x.stud && x.wallMat !== 'metal').flatMap(h => h.loops[0].map(Y)).filter(y => y < top + 0.3); return { n: V.length, ecart: Math.max(...V.map(y => Math.abs(y - top))) * 1000 }; };
+        // sans raccord (ancien plan) : le coin bâille
+        mk(); const gB = shapes.filter(x => x.wallMat && x.groupId !== gA)[0].groupId, avant = gap(gB); wallChain = null; setMode('select-box');
+        const fix = wallButt(), apres = gap(gB);
+        // nouveau tracé : raccordé dès la fin de la paroi
+        shapes = shapes.filter(x => x.groupId !== gB); mk(); wallChainEnd(); setMode('select-box'); await new Promise(r => setTimeout(r, 300)); const gC = shapes.filter(x => x.wallMat && x.groupId !== gA)[0].groupId, neuf = gap(gC);
+        return { avant: avant.ecart > 20, fix, apres: apres.ecart < 0.1 && apres.n >= 2, neuf: neuf.ecart < 0.1 && neuf.n >= 2 }; })()`));
+    t.eq('Cloison posée au contact d\'un mur en biais : sans raccord un coin bâille ; raccordée (à la pose, et à l\'ouverture d\'un plan), le bout épouse la face du mur, toutes couches', b, { avant: true, fix: 1, apres: true, neuf: true });
 } };

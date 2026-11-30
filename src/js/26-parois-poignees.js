@@ -322,7 +322,31 @@
                     if (ops.some(o => o && o.pts && (pointInPolygon(m.x, m.y, o.pts) || o.pts.some((q, k) => segD(m, q, o.pts[(k + 1) % o.pts.length]) < eps)))) continue;   // ouverture
                     add.push({ type: 'line', layerId: h.layerId, x1: a.x, y1: a.y, x2: b.x, y2: b.y, wallMat: h.wallMat, groupId: h.groupId, zk: h.zk, lvs: h.lvs, bid: h.bid, lvl: h.lvl, wz: h.wz ? Object.assign({}, h.wz) : undefined }); } });
             add.forEach(x => { Object.keys(x).forEach(k => x[k] === undefined && delete x[k]); shapes.push(x); }); return add.length; }
-        function wallChainEnd() { const C = wallChain; if (!C || !C.shapes || !C.shapes.length) return; const S = C.shapes.filter(x => shapes.includes(x)); if (S.some(x => x.wallCx)) return;   /* paroi complexe : déjà d'un seul bloc */ wallFuse(S).then(n => { if (n >= 1) { saveState(); invalidateCache(); draw(); updateCommandMessageText(n > 1 ? 'PAROI : ' + n + ' tronçons en contact fusionnés en un seul contour.' : 'PAROI : arrêtée contre la paroi existante, sans chevauchement.'); } }); }
+        // ABOUTS DE PAROI : une paroi arrêtée « au contact » d'un mur en biais garde un bout d'équerre → un coin touche, l'autre bâille (jusqu'à plusieurs cm).
+        //      Chaque bout dont l'axe touche (à 3 mm près) le bord d'une autre paroi du même niveau est prolongé ou recoupé jusqu'à ce bord, toutes couches et traits compris.
+        //      S : formes des parois à raccorder (toutes si absent). Renvoie le nombre de bouts raccordés.
+        function wallButt(S) { const all = shapes.filter(h => isWallHatch(h) && h.loops && h.loops[0] && h.loops[0].length >= 3), tol = mmToWorld(3), eps = mmToWorld(1.5);
+            const segD = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy; let t = l2 ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy); };
+            const G = new Map(); (S || shapes).forEach(x => { if (x.wallMat && x.groupId && x.wp && x.wp.P && x.wp.P.length >= 2 && !x.wp.c) { if (!G.has(x.groupId)) G.set(x.groupId, []); G.get(x.groupId).push(x); } });
+            let n = 0;
+            G.forEach((mem, gid) => { const grp = shapes.filter(x => x.groupId === gid && x.wallMat), lvl = mem[0].lvl || 'rdc', P = mem[0].wp.P, Wt = (mem[0].wp.t && mem[0].wp.t.layers ? mem[0].wp.t.layers.reduce((a, L) => a + (+L.e || 0), 0) : 0) || 300, W = mmToWorld(Wt);
+                const others = all.filter(h => h.groupId !== gid && (h.lvl || 'rdc') === lvl);
+                [[P[0], P[1]], [P[P.length - 1], P[P.length - 2]]].forEach(([E, Q]) => { const l = Math.hypot(E.x - Q.x, E.y - Q.y); if (l < eps) return; const v = { x: (E.x - Q.x) / l, y: (E.y - Q.y) / l }, pr = { x: -v.y, y: v.x };   // v : vers l'extérieur du bout
+                    const cand = []; others.forEach(h => { const L = h.loops[0]; L.forEach((a, i) => { const b = L[(i + 1) % L.length], le = Math.hypot(b.x - a.x, b.y - a.y); if (le < eps) return; const d = segD(E, a, b); if (d > tol) return;
+                        const nF = { x: -(b.y - a.y) / le, y: (b.x - a.x) / le }, dot = Math.abs(v.x * nF.x + v.y * nF.y); if (dot >= 0.2) cand.push({ d, dot, a, nF }); }); });
+                    if (!cand.length) return; cand.sort((p, q) => (q.dot - p.dot) || (p.d - q.d)); const lim = Math.max(mmToWorld(400), W * 3);
+                    const near = (q) => { const ax = (q.x - E.x) * v.x + (q.y - E.y) * v.y, lat = Math.abs((q.x - E.x) * pr.x + (q.y - E.y) * pr.y); return Math.abs(ax) < eps && lat < W * 2 + tol; };
+                    const onWall = (q) => others.some(h => h.loops[0].some((a, i) => segD(q, a, h.loops[0][(i + 1) % h.loops[0].length]) < tol));
+                    // le bord retenu : celui où TOUS les coins du bout retombent sur le contour d'une paroi (une face en plusieurs morceaux, un coin d'ouverture : on n'envoie pas un coin dans le vide)
+                    for (const c of cand) { const vn = v.x * c.nF.x + v.y * c.nF.y, to = (q) => { const sMv = ((c.a.x - q.x) * c.nF.x + (c.a.y - q.y) * c.nF.y) / vn; return Math.abs(sMv) > lim ? null : { x: q.x + v.x * sMv, y: q.y + v.y * sMv, s: sMv }; };
+                        const pts = []; grp.forEach(x => { if (x.type === 'hatch' && x.loops) x.loops.forEach(L => L.forEach(q => { if (near(q)) pts.push({ q, h: x }); })); });
+                        const T = pts.map(o => to(o.q)); if (!T.length || T.some(t => !t) || T.every(t => Math.abs(t.s) < mmToWorld(0.05))) { if (T.length && T.every(t => t && Math.abs(t.s) < mmToWorld(0.05))) break; continue; }
+                        if (!pts.every((o, i) => o.h.stud || o.h.wallMat === 'metal' || onWall(T[i]))) continue;
+                        pts.forEach((o, i) => { o.q.x = T[i].x; o.q.y = T[i].y; });
+                        grp.forEach(x => { if (x.type !== 'line') return; [['x1', 'y1'], ['x2', 'y2']].forEach(([kx, ky]) => { const q = { x: x[kx], y: x[ky] }; if (!near(q)) return; const t = to(q); if (t) { x[kx] = t.x; x[ky] = t.y; } }); });
+                        n++; break; } }); });
+            if (n) invalidateCache(); return n; }
+        function wallChainEnd() { const C = wallChain; if (!C || !C.shapes || !C.shapes.length) return; const S = C.shapes.filter(x => shapes.includes(x)); if (wallButt(S)) { saveState(); draw(); } if (S.some(x => x.wallCx)) return;   /* paroi complexe : déjà d'un seul bloc */ wallFuse(S).then(n => { if (n >= 1) { saveState(); invalidateCache(); draw(); updateCommandMessageText(n > 1 ? 'PAROI : ' + n + ' tronçons en contact fusionnés en un seul contour.' : 'PAROI : arrêtée contre la paroi existante, sans chevauchement.'); } }); }
         function wallAddTo(x2, y2) {
             // chaîne perdue (annuler, autre paroi…) : on repart du point courant
             if (!wallChain || wallChain.shapes.some(sh => !shapes.includes(sh)) || wallChain.closed) wallChain = { pts: [{ x: wallStart.x, y: wallStart.y }], shapes: [], lid: wallLayerId(wallTool), gid: 'grp-' + Date.now() + '-' + Math.floor(Math.random() * 100000) };
