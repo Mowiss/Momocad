@@ -267,4 +267,9 @@ module.exports = { name: 'dessin', run: async (H, t) => {
         shapes = []; E(); shapes.push({ type: 'circle', layerId: 'layer-0', x: 6 * m, y: 0, r: 6 * m }); trimShapeAt(0, 0); const c = shapes.filter(x => x.type === 'arc'); R.cercle = c.length === 1 && Math.abs(((c[0].endAngle - c[0].startAngle + 4 * Math.PI) % (2 * Math.PI)) - (2 * Math.PI - 0.66)) < 0.05;
         shapes = keep; invalidateCache(); return R; });
     t.eq('Ajuster avec une ellipse : arc coupé (deux morceaux de 0,6 rad), ellipse coupée par l\'arc, cercle coupé par l\'ellipse', aj, { arc: '0.62,0.62', arcOk: true, ellipse: true, cercle: true });
+    // zoom du navigateur bloqué (Ctrl + / -, Ctrl + molette, pincement), Ctrl+0 permis ; la molette avec Ctrl arrive quand même au dessin
+    const zb = await ev(() => { const k = (key, code) => { const e = new KeyboardEvent('keydown', { key, code, ctrlKey: true, bubbles: true, cancelable: true }); document.body.dispatchEvent(e); return e.defaultPrevented; };
+        let recu = false; const h = () => { recu = true; }; canvas.addEventListener('wheel', h); const w = new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, bubbles: true, cancelable: true, clientX: 300, clientY: 300 }); canvas.dispatchEvent(w); canvas.removeEventListener('wheel', h);
+        const z = camera.zoom; return { plus: k('+', 'Equal'), moins: k('-', 'Minus'), pave: k('+', 'NumpadAdd'), zero: k('0', 'Digit0'), molette: w.defaultPrevented, recu, rosace: getComputedStyle(document.getElementById('view-rose')).display !== 'none' }; });
+    t.eq('zoom du navigateur bloqué (Ctrl + / −, pavé, Ctrl + molette), Ctrl+0 permis pour revenir à 100 %, le dessin reçoit toujours la molette, rosace affichée', zb, { plus: true, moins: true, pave: true, zero: false, molette: true, recu: true, rosace: true });
 } };

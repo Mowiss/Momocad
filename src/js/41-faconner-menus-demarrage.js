@@ -676,6 +676,15 @@
             const ln = (layers.find(l => l.id === activeLayerId) || {}).name || '';
             updateCommandMessageText(selectedShapes.length ? 'TOUT SÉLECTIONNÉ : ' + selectedShapes.length + ' objet(s)' + (layerOnly ? ' du calque « ' + ln + ' »' : ' (calques affichés, sans les fonds de plan)') + '. Échap pour désélectionner.' : (layerOnly ? 'Aucun objet sur le calque « ' + ln + ' ».' : 'Aucun objet à sélectionner.'));
             try { updatePropertiesPopup(); } catch (e) {} draw(); }
+        /* zoom du navigateur bloqué (Ctrl + molette, Ctrl + / -, pincement du pavé tactile) : il dérègle l'affichage (rosace, palettes, bulles).
+           Ctrl+0 reste permis : il remet le navigateur à 100 %. Si la page s'ouvre déjà zoomée, un message le dit. */
+        const zoomKey = (e) => (e.ctrlKey || e.metaKey) && !e.altKey && (['+', '-', '=', '_'].includes(e.key) || ['Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract'].includes(e.code));
+        window.addEventListener('keydown', (e) => { if (zoomKey(e)) e.preventDefault(); }, true);
+        window.addEventListener('wheel', (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false, capture: true });   // la molette avec Ctrl garde son effet dans le dessin, seul le zoom de la page est empêché
+        ['gesturestart', 'gesturechange'].forEach(t => window.addEventListener(t, (e) => e.preventDefault(), { passive: false }));
+        let zoomWarned = false; const zoomCheck = () => { if (zoomWarned || !window.outerWidth || !window.innerWidth || document.body.classList.contains('mc-phone')) return; const z = window.outerWidth / window.innerWidth;
+            if (Math.abs(z - 1) > 0.09 && Math.abs(z - (window.devicePixelRatio || 1)) < 0.12) { zoomWarned = true; try { mcToast('Le navigateur est zoomé à ' + Math.round(z * 100) + ' % : l\'affichage de MomoCAD peut se dérégler. Ctrl+0 pour revenir à 100 %.'); } catch (er) {} } };
+        setTimeout(zoomCheck, 1500); window.addEventListener('resize', () => setTimeout(zoomCheck, 300));
         document.addEventListener('keydown', (e) => {
             if (typeof e.key !== 'string') return;   // remplissage automatique du navigateur (adresse, ville…) : un « keydown » sans touche, rien à faire
             if ((e.ctrlKey || e.metaKey) && (e.code === 'KeyA' || e.key.toLowerCase() === 'a') && !e.shiftKey && !is3DOpen()) {   // Ctrl+A : tout le dessin ; Ctrl+Alt+A : tout le calque actif
