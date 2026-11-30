@@ -22,7 +22,7 @@
                 sc <= 500 ? ok('échelle 1:' + nfr(sc, 0)) : warn('échelle 1:' + nfr(sc, 0) + ' (d\'habitude 1:100 à 1:500)');
                 seen(s => is3DObj(s) || isWallHatch(s) || s.bld) ? ok('construction dans la fenêtre') : bad('la construction n\'est pas dans la fenêtre');
                 seen(s => s.type === 'dim') ? ok('cotes') : warn('pas de cote : distances aux limites, dimensions');
-                seen(s => (s.type === 'text' && /\d{3}[,.]\d{2}/.test(String(s.content || ''))) || (s.type === 'point' && hasZ(s.z) && s.lvl) || s.lvKey) ? ok('altitudes (NGF)') : warn('pas d\'altitude NGF lisible (cotes de niveau, points cotés)');
+                seen(s => (s.type === 'text' && /\d{3}[,.]\d{1,2}\b|NGF/.test(String(s.content || ''))) || (s.type === 'point' && hasZ(s.z)) || s.lvKey)   /* point topo coté (altitude affichée au plan), cote de niveau, texte « 817,31 » */ ? ok('altitudes (NGF)') : warn('pas d\'altitude NGF lisible (cotes de niveau, points cotés)');
                 P.some(v => v.north) ? ok('nord') : bad('pas de nord : bouton N au-dessus de la fenêtre'); return out; }
             if (kind === 'coupe') { const C = M.filter(s => s.cutDef && s.type === 'line' && !s.cutDef.fac).map(s => s.cutDef.id);
                 if (!C.length) { bad('aucune coupe dessinée (outil Trait de coupe)'); return out; }
@@ -33,8 +33,9 @@
                 const shown = F.filter(s => seen(x => x.secOf === s.cutDef.id)); if (!shown.length) { bad('aucune façade dans les fenêtres de cette pièce'); return out; }
                 ok(shown.map(s => secLab(s.cutDef)).join(', ')); if (F.length < 4) warn(F.length + ' façade' + (F.length > 1 ? 's' : '') + ' dessinée' + (F.length > 1 ? 's' : '') + ' (en général toutes : 4)');
                 const stale = shown.filter(s => secStale(s)); if (stale.length) warn(stale.length + ' façade(s) à rafraîchir (pastille orange)'); return out; }
-            if (kind === 'notice') { paperTxt.length ? ok('texte de la notice') : bad('notice à rédiger (texte sur la feuille)'); return out; }
-            const im = (L.vps || []).some(v => v.kind === 'img' || v.v3); im ? ok(kind === 'photo' ? 'photo posée' : 'image posée') : bad(kind === 'photo' ? 'pas de photo (palette Présentation › Image)' : 'pas d\'image ni de vue 3D');
+            if (kind === 'notice') { const D = (L.vps || []).filter(v => v.kind === 'doc');
+                if (D.some(docTouched) || paperTxt.length) ok('texte de la notice'); else if (D.length) warn('notice : les rubriques sont posées, le texte reste à écrire (double-clic dans le cadre)'); else bad('notice à rédiger (texte sur la feuille)'); return out; }
+            const im = (L.vps || []).some(v => (v.kind === 'img' && v.src) || v.v3);   /* un cadre photo encore vide ne compte pas */ im ? ok(kind === 'photo' ? 'photo posée' : 'image posée') : bad(kind === 'photo' ? 'pas de photo (double-clic dans le cadre pour l\'importer)' : 'pas d\'image ni de vue 3D');
             if (kind === 'photo') warn('angle de prise de vue à repérer sur le plan de situation et le plan de masse'); return out; }
         // le dossier : ses pièces, trouvées ou manquantes, et leurs contrôles
         function dosCheck() { const M = typeof lpModelShapes === 'function' && layoutOn ? lpModelShapes() : shapes, res = [];
@@ -52,4 +53,15 @@
                 <div style="margin:4px 0 0 24px;display:flex;flex-direction:column;gap:1px">${r.items.filter(x => x.st !== 'ok' || r.st === 'ok').slice(0, 7).map(x => `<span style="color:${DOS_SYM[x.st][1]}">${DOS_SYM[x.st][0]} ${esc(x.t)}</span>`).join('')}</div></div>`; }).join('');
             openTopoModal('✔ Contrôle du dossier', `<div style="font-size:13px;color:#e5e7eb;min-width:360px;max-width:560px"><div style="margin-bottom:8px">${n.ok} pièce${n.ok > 1 ? 's' : ''} ✓ prête${n.ok > 1 ? 's' : ''} · ${n.warn} ⚠ à vérifier · ${n.bad} ✗ incomplète${n.bad > 1 ? 's' : ''}</div><div style="max-height:62vh;overflow:auto">${rows}</div>
                 <div style="color:#9ca3af;font-size:12px;margin-top:6px">Contrôle indicatif : il lit ce que montrent les fenêtres de chaque présentation (code PCMI… / DP… au début de son nom). Le service instructeur reste juge des pièces demandées.</div></div>`, [['Fermer', () => closeTopoModal(), true]]); }
+        /* le contrôle, c'est Momo prof qui le fait : dans sa bulle, la pièce ouverte (ou tout le dossier), point par point, et le chemin vers ce qui manque */
+        function dosMomo(all) { lpSync(); const R = dosCheck(); if (!R.length) { mcToast('Aucun dossier PC ou DP dans les présentations : menu des présentations › + Nouveau PC ou + Nouvelle DP.'); return; }
+            const cur = layoutData && R.find(r => r.i === layouts.indexOf(layoutData)), back = { label: '⬅ Revenir au conseil de la pièce', ico: '🎓', fn: () => lpAdvise(layoutData) }, a = { deep: [] };
+            if (!all && cur) { const n = cur.items.filter(x => x.st !== 'ok').length;
+                Object.assign(a, { code: cur.code, title: n ? 'Il reste ' + n + ' point' + (n > 1 ? 's' : '') + ' à revoir' : 'Cette pièce est prête 👍', why: n ? 'Voici ce que j\'ai lu dans les fenêtres de la feuille :' : 'J\'ai tout trouvé : la pièce peut partir.', checkLab: 'Mon contrôle de ' + cur.code, check: cur.items,
+                    btns: [{ ico: '📋', label: 'Contrôle tout le dossier', sub: 'Toutes les pièces du ' + (cur.set === 'dp' ? 'DP' : 'PC') + ', d\'un coup d\'œil', fn: () => dosMomo(true) }, back] }); }
+            else { const n = { ok: 0, warn: 0, bad: 0 }; R.forEach(r => n[r.st]++); const bad = R.filter(r => r.st !== 'ok');
+                Object.assign(a, { code: 'Dossier', title: bad.length ? n.ok + ' pièce' + (n.ok > 1 ? 's' : '') + ' prête' + (n.ok > 1 ? 's' : '') + ', ' + bad.length + ' à reprendre' : 'Tout le dossier est prêt 👍', why: 'Contrôle indicatif : je lis ce que montrent les fenêtres de chaque pièce. Le service instructeur reste juge.', checkLab: 'Les pièces',
+                    check: R.map(r => ({ st: r.st, t: r.code + ' ' + r.title + (r.st === 'ok' ? '' : ' : ' + r.items.filter(x => x.st !== 'ok').map(x => x.t).slice(0, 2).join(' ; ')) })),
+                    btns: bad.filter(r => r.i >= 0).slice(0, 4).map(r => ({ ico: r.st === 'bad' ? '✗' : '⚠', label: 'Aller au ' + r.code, sub: r.title, fn: () => { dosGo(r.i); setTimeout(() => dosMomo(false), 250); } })).concat(layoutData && lpAdvOf(layoutData) ? [back] : []) }); }
+            loadTuto((ok) => { if (ok && window.MomoTuto && typeof MomoTuto.advise === 'function') MomoTuto.advise(a); else dosPanel(); }); }
         function dosGo(i) { closeTopoModal(); try { lpMenuClose(); } catch (e) {} if (!layoutOn) toggleLayout(true); lpSwitch(i); }

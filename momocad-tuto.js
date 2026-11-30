@@ -825,6 +825,7 @@
     #mt-bubble { display:none; z-index:80; pointer-events:auto; position:absolute; left:10px; bottom:118px; width:400px; max-width:calc(100vw - 260px); max-height:calc(100vh - 170px); overflow:auto; background:#111827f5; color:#e5e7eb; border:1.5px solid #7c3aed; border-radius:16px; padding:14px 16px 12px; font-size:14px; line-height:1.55; box-shadow:0 12px 32px #0009; backdrop-filter: blur(4px); transition: border-color .3s; }
     #mt-bubble.done { border-color:#22c55e; }
     #mt-bubble .mt-deep p { margin:0 0 8px; } #mt-bubble .mt-deep ul, #mt-bubble .mt-do ul { list-style:disc; } #mt-bubble .mt-deep ol { list-style:decimal; } #mt-bubble .mt-deepbtn { margin-top:4px; width:100%; }
+.mt-ctlbtn { margin-top:4px; width:100%; }
     #mt-bubble .mt-h { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
     #mt-bubble .mt-n { color:#a78bfa; font-size:11.5px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; white-space:nowrap; }
     #mt-bubble .mt-t { font-weight:800; color:#fff; font-size:16.5px; line-height:1.3; margin:0 0 8px; display:flex; align-items:center; gap:8px; }
@@ -967,6 +968,7 @@
     function jump() { momo.classList.remove('jump'); void momo.getBoundingClientRect(); momo.classList.add('jump'); }
     function act(a) {
         if (a.startsWith('adv:')) { advPage = +a.slice(4); render(); return; }
+        if (a.startsWith('btn:')) { const A = advice, x = A && A.btns && A.btns[+a.slice(4)]; try { if (x && x.fn) x.fn(); } catch (e) {} return; }   // boutons d'un conseil (contrôle de la pièce, du dossier…)
         if (a.startsWith('ask:')) { const A = advice, x = A && A.ask && A.ask.acts[+a.slice(4)]; if (A && A.ask) { const keep = A.ask; A.ask = null; render(); try { if (x && x.fn) x.fn(); } catch (e) { A.ask = keep; render(); } } return; }
         if (a === 'pin') { pinned = !pinned; root.classList.toggle('pinned', pinned); render(); return; }
         if (a === 'x') return setOpen(false);
@@ -1011,10 +1013,12 @@
             hatSet('toque'); const a = advice, row = (k, v) => v ? `<div style="display:flex;gap:8px;margin:3px 0"><b style="color:#fbbf24;min-width:62px">${k}</b><span>${v}</span></div>` : '';
             bubble.innerHTML = `<div class="mt-h"><span class="mt-n">${E(a.code || 'Conseil')} · le conseil de Momo</span>${headBtns('Réduire la bulle')}</div>
                 <div class="mt-t">${E(a.title || '')}</div>${a.why ? `<div class="mt-why">${a.why}</div>` : ''}
-                <div class="mt-do"><span class="mt-lab">La pièce</span>${row('Vue', a.vue)}${row('Échelle', a.echelle)}${row('Cotes', a.cotes)}</div>
+                ${a.vue || a.echelle || a.cotes ? `<div class="mt-do"><span class="mt-lab">La pièce</span>${row('Vue', a.vue)}${row('Échelle', a.echelle)}${row('Cotes', a.cotes)}</div>` : ''}
+                ${a.check && a.check.length ? `<div class="mt-do"><span class="mt-lab">${E(a.checkLab || 'Mon contrôle')}</span>${a.check.map(c => { const S = { ok: ['✓', '#bbf7d0'], warn: ['⚠', '#fde68a'], bad: ['✗', '#fecaca'] }[c.st] || ['•', '#e5e7eb']; return `<div class="mt-ck" style="display:flex;gap:7px;margin:3px 0;color:${S[1]}"><b style="min-width:14px">${S[0]}</b><span>${E(c.t)}</span></div>`; }).join('')}</div>` : ''}
                 ${a.items && a.items.length ? `<div class="mt-do"><span class="mt-lab">Ce qui doit y être</span><ul>${a.items.map(t => '<li>' + t + '</li>').join('')}</ul></div>` : ''}
                 ${a.more ? `<div class="mt-more">💡 ${a.more}</div>` : ''}
                 ${a.ask ? `<div class="mt-more" style="border-left-color:#bef264;color:#ecfccb;background:#bef26412">❓ ${a.ask.q}</div><div class="mt-menu" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${a.ask.acts.map((x, i) => `<button type="button" class="mt-link" data-a="ask:${i}">${E(x.label)}</button>`).join('')}</div>` : ''}
+                ${a.btns && a.btns.length ? a.btns.map((x, i) => `<button type="button" class="mt-tu mt-big mt-ctlbtn" data-a="btn:${i}"><span class="mt-ico">${x.ico || '✔'}</span><span class="mt-tt">${E(x.label)}</span>${x.sub ? `<span class="mt-td">${E(x.sub)}</span>` : ''}</button>`).join('') : ''}
                 ${a.deep && a.deep.length ? `<button type="button" class="mt-tu mt-big mt-deepbtn" data-a="adv:0"><span class="mt-ico">📖</span><span class="mt-tt">Pour approfondir</span><span class="mt-td">${a.deep.length} page${a.deep.length > 1 ? 's' : ''} : à quoi sert cette pièce, ce que l'instructeur regarde, les pièges, comment la faire ici.</span></button>` : ''}`;
             momo.classList.remove('talk'); void momo.getBoundingClientRect(); momo.classList.add('talk'); place(); return;
         }
