@@ -106,4 +106,14 @@ module.exports = { name: 'murs', run: async (H, t) => {
         close3D(); R.fixe = gF === 1 && slide === 0; R.porte = gP === 1 && leafGlass;
         R.lumiere = lumOpLights(host.openings[0]) && lumOpLights(host.openings[1]) && !lumOpLights({ kind: 'porte' }) && !lumOpLights({ kind: 'garage' }); return R; })()`));
     t.eq('châssis fixe sans montant (une glace, pas de vantail) et porte vitrée (glace dans le vantail, elle fait entrer le jour) : choisis dans la fenêtre de l\'ouverture', cv, { choixFen: 'true,false', choixPorte: 'false,true', marques: 'true,true', fixe: true, porte: true, lumiere: true });
+    // 9) earthship : verrière inclinée — une paroi vitrée (véranda) penchée : la glace ET son ossature alu penchent ensemble
+    const vr = await ev(async () => { const m = mmToWorld(1000), pt = (x, y) => ({ x: x * m, y: -y * m }); shapes = []; selectedShapes = [];
+        startWall('w-veranda'); wallStart = pt(0, 0); wallChain = null; wallAddTo(pt(6, 0).x, pt(6, 0).y); wallChainEnd(); setMode('select-box');
+        const w = shapes.find(x => x.wallMat === 'verre'); shapes.filter(x => x.type === 'hatch' && x.wallMat).forEach(x => x.wz = { b: 0, t: 2500, tilt: 20 }); invalidateCache(); saveState();
+        await loadThree(); await open3D(); await new Promise(r => setTimeout(r, 400)); const rp = V3.root.position, v = new THREE.Vector3(), top = { g: [], f: [] }, bot = { g: [], f: [] };
+        V3.root.updateMatrixWorld(true); V3.root.traverse(o => { if (!o.isMesh || !o.userData.shape || o.userData.shape.wallMat !== 'verre') return; const k = o.material && o.material.transparent ? 'g' : 'f', P = o.geometry.attributes.position;
+            for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); const z = v.z - rp.z; if (z > 2.45) top[k].push(v.y); if (z < 0.05) bot[k].push(v.y); } });
+        const avg = (L) => L.reduce((a, b) => a + b, 0) / (L.length || 1), dg = avg(top.g) - avg(bot.g), df = avg(top.f) - avg(bot.f), want = 2.5 * Math.tan(20 * Math.PI / 180); close3D();
+        return { glace: Math.abs(Math.abs(dg) - want) < 0.05, ossature: top.f.length > 0 && Math.abs(Math.abs(df) - want) < 0.08, ensemble: Math.sign(dg) === Math.sign(df) }; });
+    t.eq('verrière inclinée (paroi vitrée penchée de 20°) : la glace et son ossature alu penchent ensemble', vr, { glace: true, ossature: true, ensemble: true });
 } };
