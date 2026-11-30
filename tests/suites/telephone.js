@@ -60,16 +60,17 @@ module.exports = { name: 'telephone', page: { phone: true }, run: async (H, t) =
     // Tests depuis le téléphone : étude annuelle seulement (ni dates ni sondes) ; orage historique le plus défavorable → test d'écoulement et note pluviométrique (PDF)
     await ev(() => { window.__pdfs = []; const keep = window.jspdf, J = keep.jsPDF; window.jspdf = Object.assign({}, keep, { jsPDF: function (o) { const d = new J(o); d.save = (fn) => { __pdfs.push({ fn, pages: d.getNumberOfPages(), txt: d.output().length }); }; return d; } });
         ecLatLon = () => ({ lat: 44.56, lon: 6.08 });   // plan d'essai non géoréférencé : le point du site est imposé
+        // heures du site sans fuseau (comme l'archive météo les donne) : la date lue est la date locale, quel que soit le fuseau de la machine qui fait tourner les tests
         const H = [], P = []; for (let i = 0; i < 24 * 400; i++) { const d = new Date(Date.UTC(2018, 0, 1) + i * 3600e3); H.push(d.toISOString().slice(0, 13) + ':00'); P.push(0); }
         [[500, [2, 6, 12, 4]], [3000, [8, 31, 22, 9, 3]], [6000, [5, 9, 30, 30, 10]]].forEach(([i0, v]) => v.forEach((x, k) => { P[i0 + k] = x; }));   // 3 orages : la plus forte pointe (31 mm/h, 73 mm) et le plus gros cumul (84 mm, pointe 30) ; sur ce terrain plat, c'est le cumul qui laisse le plus d'eau
         window.fetch = async (u) => ({ ok: /archive-api\.open-meteo/.test(u), status: 200, json: async () => ({ hourly: { time: H, precipitation: P } }) }); });
     await ev(() => document.getElementById('ph-tests').click()); await H.wait(200);
     const t0 = await ev(() => ({ cartes: [...document.querySelectorAll('#ph-menu .ph-ct')].map(e => e.textContent), dates: document.querySelectorAll('#ph-menu .ph-chips').length, sonde: /sonde/i.test(document.getElementById('ph-menu').textContent), annuelle: !!document.getElementById('ph-an-go') }));
     await ev(() => phPluvioGo()); await p.waitForFunction(() => __pdfs.length >= 1, null, { timeout: 120000 }).catch(() => {}); await H.wait(200);
-    const t3 = await ev(() => { const T = pluvioNote && pluvioNote.test; return { pdf: (__pdfs[0] || {}).fn, orage: T && T.storm ? [new Date(T.storm.start).getUTCDate() + '/' + (new Date(T.storm.start).getUTCMonth() + 1), T.storm.peak, T.storm.tot, T.storm.h] : null, pluie: T ? Math.round(T.rainV) > 0 : false, res: /retenue/.test(document.getElementById('ph-pv-res').textContent) }; });
+    const t3 = await ev(() => { const T = pluvioNote && pluvioNote.test; return { pdf: (__pdfs[0] || {}).fn, orage: T && T.storm ? [new Date(T.storm.start).getDate() + '/' + (new Date(T.storm.start).getMonth() + 1), T.storm.peak, T.storm.tot, T.storm.h] : null, pluie: T ? Math.round(T.rainV) > 0 : false, res: /retenue/.test(document.getElementById('ph-pv-res').textContent) }; });
     await ev(() => document.querySelector('#ph-menu .ph-close').click());
     t.eq('Tests au téléphone : soleil et lumière = la seule étude annuelle (plus de dates ni de sondes) ; orages historiques essayés sur le terrain fini, le plus défavorable gardé (84 mm en 5 h plutôt que la pointe de 31 mm/h), note pluviométrique en PDF',
-        { t0, t3 }, { t0: { cartes: ['☀️ Soleil et lumière', '💧 Pluvio'], dates: 0, sonde: false, annuelle: true }, t3: { pdf: 'maison_note_pluvio.pdf', orage: ['7/9', 30, 84, 5], pluie: true, res: true } });
+        { t0, t3 }, { t0: { cartes: ['☀️ Soleil et lumière', '💧 Pluvio'], dates: 0, sonde: false, annuelle: true }, t3: { pdf: 'maison_note_pluvio.pdf', orage: ['8/9', 30, 84, 5], pluie: true, res: true } });
     // Partager (téléphone) : deux façons. « Plan + lien » : le plan en .json (accepté par le partage Android) et le lien de MomoCAD.
     // « Visionneuse tout-en-un » : UN fichier .html (visionneuse + plan) ; on l'ouvre, la maison s'affiche sans rien toucher.
     const sh = await ev(async () => { window.__got = []; navigator.share = async (d) => { __got.push(d); }; navigator.canShare = (d) => !!(d && d.files && d.files.length);
