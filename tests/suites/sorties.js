@@ -318,5 +318,11 @@ module.exports = { name: 'sorties', timeout: 240, run: async (H, t) => {
         R.noir = ![...docEd.ed.querySelectorAll('span')].some(e => /Gap|AB 123|854|Dupont/.test(e.textContent) && /219,\s*39,\s*119|#db2777/i.test(e.getAttribute('style') || '')); R.bouton = !!document.querySelector('#doc-ed button[data-c=docFill]');
         docSave(); MS.splice(MS.indexOf(par), 1); cartoucheData.clientName = keepC; toggleLayout(false); return R; });
     t.eq('notice : adresse, parcelle, surface (cadastre) et demandeur remplis d\'après le plan de situation et le cartouche, en noir, bouton 📍 Remplir', nr, { adresse: true, parcelle: true, surface: true, demandeur: true, noir: true, bouton: true });
+    // PDF : les largeurs de texte se mesurent avec la police du PDF (mots placés là où le PDF les écrit : plus de blancs ni de débords), m² s'écrit m2
+    const pm = await ev(() => { const doc = new jspdf.jsPDF({ unit: 'mm', format: 'a4' }), k = 4, c = new PdfCtx(doc, k, false); c.font = '12px Helvetica, Arial, sans-serif';
+        const t = 'Le terrain présente une pente faible', w = c.measureText(t).width; doc.setFont('helvetica', 'normal'); doc.setFontSize(12 / k / 0.3528); const wp = doc.getTextWidth(t) * k;
+        const c2 = new PdfCtx(doc, k, false); c2.font = 'bold italic 12px "Times New Roman", Times, serif'; const wb = c2.measureText(t).width;
+        return { meme: Math.abs(w - wp) < 0.01, police: Math.abs(wb - w) > 0.5, carre: c._pdfTxt('854 m²') === '854 m2' }; });
+    t.eq('PDF : largeur des textes mesurée avec la police du PDF (gras, italique, Times compris), m² écrit m2', pm, { meme: true, police: true, carre: true });
     await ev(() => { lpResetAll(); cartoucheData.site = ''; saveCartoucheData(); });
 } };

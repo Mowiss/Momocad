@@ -922,10 +922,14 @@
             createLinearGradient() { const g = { __c: null, addColorStop(o, c) { if (g.__c === null) g.__c = c; } }; return g; } createRadialGradient() { return this.createLinearGradient(); } createPattern() { return { __c: '#c8c8c8' }; }
             getImageData(x, y, w, h) { return { data: new Uint8ClampedArray(Math.max(1, w * h * 4)), width: w, height: h }; } putImageData() {}
             // textes
-            measureText(t) { this._mc.font = this.s.font; return this._mc.measureText(t); }
+            /* largeur d'un texte mesurée avec la police du PDF elle-même (et non celle de l'écran) : les mots se placent là où le PDF les écrit — plus de blancs ni de débords */
+            _pdfTxt(t) { return String(t == null ? '' : t).replace(/²/g, '2').replace(/³/g, '3').replace(/[→⟶]/g, '->').replace(/[←]/g, '<-').replace(/[≈]/g, '~').replace(/[✓✔]/g, 'v').replace(/[^\x20-\x7e -ÿŒœŠšŸŽžƒˆ˜–—‘’‚“”„†‡•…‰‹›€™′″²³]/g, ''); }
+            _pdfFont() { const fs = String(this.s.font || ''), bold = /bold|[6-9]00/.test(fs), it = /italic|oblique/.test(fs), fam = /courier|monospace/i.test(fs) ? 'courier' : /times|georgia|(^|[\s,"])serif/i.test(fs) && !/sans-serif[^,]*$/i.test(fs.split(',')[0]) ? 'times' : 'helvetica';
+                const m = this.s.m, sx = Math.hypot(m[0], m[1]) || 1; this.doc.setFont(fam, bold && it ? 'bolditalic' : bold ? 'bold' : it ? 'italic' : 'normal'); this.doc.setFontSize(this._fontPx() * sx / this.k / 0.3528); return sx; }
+            measureText(t) { try { const txt = this._pdfTxt(t); if (txt && this.doc && this.doc.getTextWidth) { const sx = this._pdfFont(); return { width: this.doc.getTextWidth(txt) * this.k / sx }; } } catch (e) {} this._mc.font = this.s.font; return this._mc.measureText(t); }
             _fontPx() { const m = /([\d.]+)px/.exec(this.s.font || ''); return m ? +m[1] : 10; }
             fillText(t, x, y, maxW) { t = String(t == null ? '' : t); if (!t.trim()) return; const d = this.doc, c = this._gray(this._style(this.s.fillStyle), true), a = c.a * this.s.globalAlpha; if (a <= 0.003) return;
-                const txt = t.replace(/[→⟶]/g, '->').replace(/[←]/g, '<-').replace(/[≈]/g, '~').replace(/[✓✔]/g, 'v').replace(/[^\x20-\x7e -ÿŒœŠšŸŽžƒˆ˜–—‘’‚“”„†‡•…‰‹›€™′″²³]/g, '');
+                const txt = this._pdfTxt(t);   /* m² et m³ : les polices du PDF n'ont pas l'exposant, il s'écrit m2 / m3 */
                 if (!txt.trim()) return; const m = this.s.m, sx = Math.hypot(m[0], m[1]), px = this._fontPx(); let mm = px * sx / this.k; const bold = /bold|[6-9]00/.test(this.s.font || ''), it = /italic|oblique/.test(this.s.font || '');
                 let w = this.measureText(t).width; if (maxW > 0 && w > maxW) { mm *= maxW / w; w = maxW; }
                 const fs = String(this.s.font || ''), fam = /courier|monospace/i.test(fs) ? 'courier' : /times|georgia|(^|[\s,"])serif/i.test(fs) && !/sans-serif[^,]*$/i.test(fs.split(',')[0]) ? 'times' : 'helvetica'; d.setFont(fam, bold && it ? 'bolditalic' : bold ? 'bold' : it ? 'italic' : 'normal'); d.setFontSize(mm / 0.3528); d.setTextColor(Math.round(c.r), Math.round(c.g), Math.round(c.b)); this._alpha(a);
