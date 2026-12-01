@@ -136,8 +136,8 @@ module.exports = { name: 'murs', run: async (H, t) => {
     // mur penché à plusieurs tronçons : chacun penche perpendiculairement à lui-même (aucun ne se tord) ; les angles comblés par un coin, en plan et en 3D
     const pt = await H.ev(async () => { const m = mmToWorld(1000), keep = shapes; shapes = []; shapes.push(...wallChainShapes([{ x: 0, y: -4 * m }, { x: 0, y: 0 }, { x: 4 * m, y: 2 * m }, { x: 11 * m, y: 2 * m }, { x: 11 * m, y: -2 * m }], { align: 'gauche', layers: [{ mat: 'verre', e: 70 }] }, false, 'layer-0', 'g-pt', null));
         shapes.filter(x => x.wallMat).forEach(x => x.wz = { b: 100000, t: 102500 }); const G = shapes.filter(isWallHatch); G.forEach(x => x.wz.tilt = 20); invalidateCache();
-        const N = G.map(h => wallTiltN(h)), perp = G.every((h, i) => { const L = h.loops[0], A = L[0], B = L[1], ux = B.x - A.x, uy = B.y - A.y, l = Math.hypot(ux, uy) || 1; return Math.abs((ux * N[i].x + uy * N[i].y) / l) < 0.02 || Math.hypot(ux, uy) < mmToWorld(200); });
+        const N = G.map(h => wallTiltN(h)), perp = G.every((h, i) => { if (!N[i]) return true; const L = h.loops[0], A = L[0], B = L[1], ux = B.x - A.x, uy = B.y - A.y, l = Math.hypot(ux, uy) || 1; return Math.abs((ux * N[i].x + uy * N[i].y) / l) < 0.02 || Math.hypot(ux, uy) < mmToWorld(200); }), droits = N.filter(n => !n).length;
         const C = wallTiltCorners(G); await loadThree(); await open3D(); await new Promise(r => setTimeout(r, 400)); let glass = 0; V3.root.traverse(o => { if (o.isMesh && o.material && o.material.transparent && o.geometry.attributes.position.count === 24) glass++; }); close3D();
-        shapes = keep; invalidateCache(); draw(); return { perp, coins: C.length, coins3D: glass >= C.length && C.length > 0 }; });
-    t.eq('mur penché à plusieurs tronçons : chacun penche droit devant lui, les angles comblés (plan et 3D)', pt, { perp: true, coins: 3, coins3D: true });
+        shapes = keep; invalidateCache(); draw(); return { perp, droits, coins: C.length, coins3D: glass >= C.length && C.length > 0 }; });
+    t.eq('mur penché à plusieurs tronçons : le biais et le centre penchent droit devant eux, les 2 retours d\'about restent droits contre le mur, les angles comblés en vitrage (plan et 3D)', pt, { perp: true, droits: 2, coins: 3, coins3D: true });
 } };

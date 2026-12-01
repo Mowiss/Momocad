@@ -400,7 +400,7 @@
             const th = 0.5 * Math.atan2(2 * b, a - c); let ux = Math.cos(th), uy = Math.sin(th); if (ux < -1e-9 || (Math.abs(ux) <= 1e-9 && uy < 0)) { ux = -ux; uy = -uy; }
             return { c: { x: cx, y: cy }, u: { x: ux, y: uy }, n: { x: -uy, y: ux }, G }; }
         // cisaillement 3D : chaque point monte de (Z − pied) et glisse de cette hauteur × tan(angle) vers le côté choisi (vue 3D : x = est, y = nord, z exagéré)
-        // chaque tronçon d'un mur penché penche perpendiculairement à lui-même (il reste un rectangle penché, rien ne se tord) ; c'est l'angle entre deux tronçons qui absorbe la différence
+        // chaque tronçon d'un mur penché penche perpendiculairement à lui-même (il reste un rectangle penché, rien ne se tord) ; les retours en travers restent droits ; c'est l'angle entre deux tronçons qui absorbe la différence
         const WTN = new WeakMap();
         function wallTiltN(h, A0) { const L = h.loops && h.loops[0]; if (!L || L.length < 3) return null; const A = A0 || wallTiltAxis(h); if (!A) return null; const key = L.length + ':' + L[0].x + ':' + L[0].y + ':' + A.n.x; const c0 = WTN.get(h); if (c0 && c0.k === key) return c0.n;
             let cx = 0, cy = 0; L.forEach(q => { cx += q.x; cy += q.y; }); cx /= L.length; cy /= L.length; let a = 0, b = 0, c = 0; L.forEach(q => { const dx = q.x - cx, dy = q.y - cy; a += dx * dx; b += dx * dy; c += dy * dy; });
@@ -408,7 +408,7 @@
             let e0 = Infinity, e1 = -Infinity; L.forEach(q => { const t = (q.x - cx) * Math.cos(th) + (q.y - cy) * Math.sin(th); e0 = Math.min(e0, t); e1 = Math.max(e1, t); });
             if (h.stud || !(l1 > 0) || l1 < 2.2 * Math.max(l2, 1e-12) || worldToMm(e1 - e0) < 600) n = { x: A.n.x, y: A.n.y };   /* morceau trapu ou court (coin, montant d'ossature) : il suit le mur */
             else { n = { x: -Math.sin(th), y: Math.cos(th) }; const dt = n.x * A.n.x + n.y * A.n.y;
-                if (Math.abs(dt) > 0.3) { if (dt < 0) n = { x: -n.x, y: -n.y }; } else if (n.x * (cx - A.c.x) + n.y * (cy - A.c.y) < 0) n = { x: -n.x, y: -n.y }; }   /* retour d'about : penche vers l'extérieur du mur */
+                if (Math.abs(dt) >= 0.5) { if (dt < 0) n = { x: -n.x, y: -n.y }; } else n = null; }   /* retour d'about (en travers du mur) : il reste droit, collé au mur qu'il rejoint ; l'angle le complète en pointe */
             WTN.set(h, { k: key, n }); return n; }
         // cisaillement 3D : chaque point monte de (Z − pied) et glisse de cette hauteur × tan(angle) vers le côté choisi (vue 3D : x = est, y = nord, z exagéré)
         function wallShear3D(h, Zm, exag) { const t = wallTilt(h); if (!t || !h.wz || !hasZ(h.wz.b)) return null; const n = wallTiltN(h); if (!n) return null;
@@ -431,7 +431,12 @@
             const PC = window.polygonClipping; cls.forEach(c => { let rings = c.G.map(x => x.loops[0]);
                 if (PC && c.G.length > 1) try { const U = PC.union(...c.G.map(x => [x.loops[0].map(q => [q.x, q.y])])); rings = U.map(P => P[0].slice(0, -1).map(([x, y]) => ({ x, y }))); } catch (e) {}
                 wallTiltRings(ctx, rings, c.o.dx, c.o.dy, isPrinting); });
-            wallTiltCorners(G).forEach(C => { const col = isPrinting ? '#000' : '#bef264'; ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 1.2 / ls; ctx.setLineDash([6 / ls, 4 / ls]); ctx.beginPath();   /* l'angle : les sommets des deux tronçons reliés */
+            wallTiltCorners(G).forEach(C => { const col = isPrinting ? '#000' : '#bef264'; ctx.save();
+                const Q = [C.I, C.O].flatMap(q => [{ x: q.x, y: q.y }, { x: q.x + C.da.dx, y: q.y + C.da.dy }, { x: q.x + C.db.dx, y: q.y + C.db.dy }]).sort((a, b) => a.x - b.x || a.y - b.y), cr = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x), lo = [], hi = [];
+                Q.forEach(q => { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }); Q.slice().reverse().forEach(q => { while (hi.length >= 2 && cr(hi[hi.length - 2], hi[hi.length - 1], q) <= 0) hi.pop(); hi.push(q); });
+                const hull = lo.slice(0, -1).concat(hi.slice(0, -1));   /* la pièce d'angle vue de dessus : toute la place qu'elle couvre, du pied aux deux sommets */
+                if (hull.length >= 3) { ctx.beginPath(); hull.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); if (!isPrinting) { ctx.fillStyle = 'rgba(190,242,100,0.13)'; ctx.fill(); } ctx.strokeStyle = col; ctx.lineWidth = 1.2 / ls; ctx.setLineDash([6 / ls, 4 / ls]); ctx.stroke(); }
+                ctx.strokeStyle = col; ctx.lineWidth = 1.2 / ls; ctx.setLineDash([6 / ls, 4 / ls]); ctx.beginPath();   /* l'angle : les sommets des deux tronçons reliés */
                 ctx.moveTo(C.I.x + C.da.dx, C.I.y + C.da.dy); ctx.lineTo(C.I.x + C.db.dx, C.I.y + C.db.dy); ctx.moveTo(C.O.x + C.da.dx, C.O.y + C.da.dy); ctx.lineTo(C.O.x + C.db.dx, C.O.y + C.db.dy); ctx.stroke(); ctx.restore(); }); }
         function wallTiltRings(ctx, rings, dx, dy, isPrinting) { const ls = camera.zoom;
             const col = isPrinting ? '#000' : '#bef264'; ctx.save(); ctx.setLineDash([]);
