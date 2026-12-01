@@ -133,4 +133,11 @@ module.exports = { name: 'murs', run: async (H, t) => {
         const p0 = px(); shapes.filter(isWallHatch).forEach(x => x.wz.tilt = 20); const p1 = px(); shapes.filter(isWallHatch).forEach(x => x.wz.tilt = -20); const p2 = px(); const L0 = Hh.loops[0][0], o = wallTiltOff(Hh), q = worldToScreen(L0.x + o.dx, L0.y + o.dy), sn = findSnap(L0.x + o.dx + 3 / camera.zoom, L0.y + o.dy + 2 / camera.zoom), snap = !!sn && Math.hypot(sn.x - L0.x - o.dx, sn.y - L0.y - o.dy) < 1e-6; shapes = keep; invalidateCache(); draw();
         return { avant: p0[1] - p0[2] < 10, teinte: p1[1] - p1[2] > 8, autreCote: p2[1] - p2[2] < 10, snap }; });
     t.eq('mur penché vu en plan : la bande couverte se voit du côté où il penche (rien de l\'autre côté), angles du sommet accrochables', tp, { avant: true, teinte: true, autreCote: true, snap: true });
+    // mur penché à plusieurs tronçons : chacun penche perpendiculairement à lui-même (aucun ne se tord) ; les angles comblés par un coin, en plan et en 3D
+    const pt = await H.ev(async () => { const m = mmToWorld(1000), keep = shapes; shapes = []; shapes.push(...wallChainShapes([{ x: 0, y: -4 * m }, { x: 0, y: 0 }, { x: 4 * m, y: 2 * m }, { x: 11 * m, y: 2 * m }, { x: 11 * m, y: -2 * m }], { align: 'gauche', layers: [{ mat: 'verre', e: 70 }] }, false, 'layer-0', 'g-pt', null));
+        shapes.filter(x => x.wallMat).forEach(x => x.wz = { b: 100000, t: 102500 }); const G = shapes.filter(isWallHatch); G.forEach(x => x.wz.tilt = 20); invalidateCache();
+        const N = G.map(h => wallTiltN(h)), perp = G.every((h, i) => { const L = h.loops[0], A = L[0], B = L[1], ux = B.x - A.x, uy = B.y - A.y, l = Math.hypot(ux, uy) || 1; return Math.abs((ux * N[i].x + uy * N[i].y) / l) < 0.02 || Math.hypot(ux, uy) < mmToWorld(200); });
+        const C = wallTiltCorners(G); await loadThree(); await open3D(); await new Promise(r => setTimeout(r, 400)); let glass = 0; V3.root.traverse(o => { if (o.isMesh && o.material && o.material.transparent && o.geometry.attributes.position.count === 24) glass++; }); close3D();
+        shapes = keep; invalidateCache(); draw(); return { perp, coins: C.length, coins3D: glass >= C.length && C.length > 0 }; });
+    t.eq('mur penché à plusieurs tronçons : chacun penche droit devant lui, les angles comblés (plan et 3D)', pt, { perp: true, coins: 3, coins3D: true });
 } };
