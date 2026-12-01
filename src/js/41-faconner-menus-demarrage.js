@@ -863,7 +863,7 @@
             }
             // Mode échelle : accepte x[n] (multiplier) ou /[n] (diviser), en plus des chiffres.
             if (isScaleMode() && selectedShapes.length > 0) {
-                if (/^[0-9.,]$/.test(e.key)) { e.preventDefault(); typedInput += e.key.replace(',', '.'); draw(); return; }
+                if (/^[0-9.,]$/.test(e.key) || ((e.key === '/' || e.key === '*') && !typedInput)) { e.preventDefault(); typedInput += e.key.replace(',', '.').replace('*', 'x'); draw(); return; }
                 else if (e.key === 'Backspace') { e.preventDefault(); typedInput = typedInput.slice(0, -1); draw(); return; }
                 else if ((e.key === 'Enter' || e.key === ' ') && typedInput.length > 0) { e.preventDefault(); applyScaleFromTyped(); return; }
             }

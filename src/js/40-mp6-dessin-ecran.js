@@ -198,10 +198,10 @@
             }
             else if (mode === 'rotate') { if (selectedShapes.length === 0) msg = "ROTATION : Cliquez sur un objet."; else if (!rotateCenter) msg = "ROTATION : Point de base (centre de rotation)."; else msg = "ROTATION : Angle de rotation (valeur + Espace)."; }
             else if (isScaleMode()) {
-                const lbl = mode === 'scale-up' ? "AGRANDIR" : "RÉDUIRE", op = mode === 'scale-up' ? "×" : "÷";
+                const lbl = mode === 'scale-up' ? "ÉCHELLE" : "RÉDUIRE";
                 if (selectedShapes.length === 0) msg = lbl + " : Sélectionnez des éléments (ou cliquez un objet).";
-                else if (!scaleCenter) msg = lbl + " : tapez le facteur (" + op + (typedInput || "n") + ") + Espace, ou cliquez le point de base.";
-                else msg = lbl + " : 2e point pour définir le facteur (ou " + op + "n + Espace).";
+                else if (!scaleCenter) msg = lbl + " : tapez le facteur" + (typedInput ? " = " + typedInput.replace('.', ',') : " (2 = double, 0,5 = moitié, /4 = divisé par 4)") + " + Espace, ou cliquez le point de base.";
+                else msg = lbl + " : 2e point pour définir le facteur (ou le facteur + Espace).";
             }
             else if (mode === 'trim') msg = "AJUSTER : Cliquez sur la portion à supprimer.";
             else if (mode === 'extend') msg = "PROLONGER : Cliquez près de l'extrémité à étendre.";

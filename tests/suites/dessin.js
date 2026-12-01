@@ -100,7 +100,7 @@ module.exports = { name: 'dessin', run: async (H, t) => {
     t.eq('plan PDF : talus lu (tête 460→461, pied 457), tracés dans le calque « talus » sans les croix des points', tl, { talus: 1, lines: 2, head: [460000, 461000], foot: [457000, 457000], mid: true, pts: 4, vec: true, rect: true, tiny: 0, hit: true, vecs: true, tin: true });
     // plan PDF écrit en police filaire (chaque chiffre en petits traits, pas de vrai texte) : échelle lue dans le nom du fichier, carroyage et cotes relus quand même
     await H.ev(() => { shapes = []; geoOrigin = { x: 0, y: 0 }; saveState(); });
-    await H.p.setInputFiles('#bgimage-input', path.join(__dirname, '..', 'fixtures', 'filaire-200.pdf')); await H.wait(2500);
+    await H.p.setInputFiles('#bgimage-input', path.join(__dirname, '..', 'fixtures', 'filaire-200.pdf')); await H.wait(800); for (let w = 0; w < 60 && !(await H.ev(() => !!document.getElementById('bg-ech').value && document.getElementById('bg-grid-row').style.display === 'flex')); w++) await H.wait(250);   /* lecture du PDF : plus longue quand la machine est chargée */
     const fq = require(path.join(__dirname, '..', 'fixtures', 'filaire_pts.json'));
     const fl = await H.ev(async (truth) => { const r0 = { ech: document.getElementById('bg-ech').value, grid: document.getElementById('bg-grid-row').style.display === 'flex' }; await insertBgImage();
         const bg = shapes.find(x => x.type === 'bgimage'); if (!bg) return r0; selectedShapes = [bg]; pdfTopoDialog(bg); document.getElementById('pi-pts').checked = true; [...document.querySelectorAll('#tm-actions button')].find(b => /Importer/.test(b.textContent)).click();

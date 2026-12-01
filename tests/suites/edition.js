@@ -121,7 +121,7 @@ module.exports = { name: 'edition', run: async (H, t) => {
 
     // volets : paragraphe long réduit à 2 lignes avec « plus ▾ », accroches en cartes avec leur icône, onglets du volet Y avec leur nom, courbes de niveau en rangées alignées
     const vu = await ev(async () => { const long = 'Texte d\'aide volontairement long pour vérifier le repli. '.repeat(8); openTopoModal('Essai', MF.hint(long), [['Fermer', closeTopoModal, true]]);
-        await new Promise(r => setTimeout(r, 150)); const h = [...document.querySelectorAll('#tm-body .mf-hint')].find(x => x.title), c0 = !!h && h.textContent.length < h.title.length && /…$/.test(h.textContent); closeTopoModal();
+        const hOk = () => { const h = [...document.querySelectorAll('#tm-body .mf-hint')].find(x => x.title); return !!h && h.textContent.length < h.title.length; }; for (let w = 0; w < 30 && !hOk(); w++) await new Promise(r => setTimeout(r, 100));   /* le résumé se fait après l'affichage */ const h = [...document.querySelectorAll('#tm-body .mf-hint')].find(x => x.title), c0 = !!h && h.textContent.length < h.title.length && /…$/.test(h.textContent); closeTopoModal();
         openSnapModal(); const ic = [...document.querySelectorAll('#snap-modal .sn-ic svg')].length, cards = document.querySelectorAll('#snap-modal .sn-card').length; closeSnapModal();
         const m = mmToWorld(1000); shapes.push({ type: 'point', layerId: 'layer-0', x: 0, y: 0, z: 100000 }, { type: 'point', layerId: 'layer-0', x: 10 * m, y: 0, z: 101000 }, { type: 'point', layerId: 'layer-0', x: 0, y: 10 * m, z: 102000 }); tinCache = null;
         openContoursDialog(); const rows = !!document.querySelector('#tm-body .mf-row #ct-eq') && !!document.querySelector('#tm-body .mf-fig svg'); closeTopoModal();
@@ -158,9 +158,26 @@ module.exports = { name: 'edition', run: async (H, t) => {
     for (const [x, y] of [[0, 0], [2, 0], [10, 5], [10, 9]]) await H.click(await H.W(x, y));
     const cal = (await ptsM()).map(q => q.map(v => Math.round(v * 10) / 10));   /* clics sur des points libres : au pixel près */
     t.eq('caler sur une référence : le trait 0→2 m posé sur le trait voulu de 4 m vertical (déplacé, tourné de 90°, échelle × 2)', { st0, cal }, { st0: 'align:1', cal: [[10, 5], [10, 9], [8, 9], [8, 5]] });
-    await mkR(); await H.tool('btn-align-st'); for (const [x, y] of [[0, 0], [2, 0]]) await H.click(await H.W(x, y)); await p.keyboard.type('5'); await p.keyboard.press('Space'); await p.waitForTimeout(200);
-    t.eq('étirer dans une direction : 2 m tapés 5 m → allongé dans ce sens seulement, le point fixe ne bouge pas', await ptsM(), [[0, 0], [5, 0], [5, 1], [0, 1]]);
-    const im = await ev(() => { const A = { p1: { x: 0, y: 0 }, p2: { x: 0, y: 10 } }, s = { type: 'bgimage', x: 0, y: 20, w: 40, h: 40, rot: 0 }; selectedShapes = [s]; const X = alStXform(A, { x: 3, y: 15 }); alStOn(s, A, X); selectedShapes = []; return [s.x, s.y, s.w, s.h]; });
-    t.eq('étirer une image importée : seule sa hauteur change (suivant son côté le plus proche), le centre suit', im, [0, 30, 40, 60]);
+    // ÉCHELLE : un seul bouton ; « /4 » divise, « 0,5 » réduit
+    await mkR(); await H.tool('btn-scale-up'); await p.keyboard.type('/4'); await p.keyboard.press('Space'); await p.waitForTimeout(150);
+    const sc = (await ptsM()).map(q => q.map(v => Math.round(v * 1000) / 1000)), one = await ev(() => !document.getElementById('btn-scale-down') && !document.getElementById('btn-align-st'));
+    t.ok('échelle : un seul bouton, « /4 » + Espace divise par 4', one && Math.abs(sc[1][0] - sc[0][0] - 0.5) < 1e-3 && Math.abs(sc[2][1] - sc[1][1] - 0.25) < 1e-3, JSON.stringify(sc));
+    // RETENDRE : 4 clous (3 coins posés, 1 tiré) : chaque clou tombe pile, la toile se déforme entre eux
+    await mkR(); await H.tool('btn-warp'); const wp0 = await ev(() => mode + ':' + t2.wp.step);
+    for (const [x, y] of [[0, 0], [10, 5], [2, 0], [14, 5], [0, 1], [10, 7]]) await H.click(await H.W(x, y));
+    await H.click(await H.W(2, 1)); await H.click(await H.W(15, 8)); const wmsg = await ev(() => wpMsg()); await p.keyboard.press('Space'); await p.waitForTimeout(200);
+    const wr = (await ptsM()).map(q => q.map(v => Math.round(v * 10) / 10));
+    t.eq('retendre : 4 clous à la souris, chaque coin tombe sur son clou (le 4e tiré hors du parallélogramme)', { wp0, n: /4 clous/.test(wmsg), wr }, { wp0: 'warp:1', n: true, wr: [[10, 5], [14, 5], [15, 8], [10, 7]] });
+    const wq = await ev(() => { const F = wpFn([{ a: { x: 0, y: 0 }, b: { x: 1, y: 1 } }, { a: { x: 10, y: 0 }, b: { x: 21, y: 1 } }, { a: { x: 0, y: 10 }, b: { x: 1, y: 21 } }]), q = F(5, 5);   /* 3 clous = transformation affine exacte */
+        const id = 'vt1'; vecStore[id] = vecMake(100, 100, [{ p: [[0, 0], [100, 0], [100, 100]], c: 0 }]); const s = { type: 'pdfvec', x: 50, y: 50, w: 100, h: 100, rot: 0, vecId: id }; wpVec(s, (x, y) => ({ x: x * 2, y })); const v = vecStore[s.vecId], m = vecM(s), e = vecW(m, v.xy[2], v.xy[3]);
+        return [q.x, q.y, s.vecId !== id, e.x, e.y].map(v => typeof v === 'number' ? Math.round(v * 1000) / 1000 : v); });
+    t.eq('retendre : 3 clous = affine exacte ; un plan PDF vectoriel suit point par point (l\'ancien gardé pour annuler)', wq, [11, 11, true, 200, 0]);
+    const wi = await ev(async () => { const cv = document.createElement('canvas'); cv.width = 40; cv.height = 20; const g = cv.getContext('2d'); g.fillStyle = '#f00'; g.fillRect(0, 0, 20, 20); g.fillStyle = '#00f'; g.fillRect(20, 0, 20, 20);
+        basemapStore.wt = cv.toDataURL(); bmImg('wt'); for (let i = 0; i < 50 && !bmImg('wt'); i++) await new Promise(r => setTimeout(r, 20));
+        const s = { type: 'bgimage', x: 20, y: 10, w: 40, h: 20, rot: 0, mapId: 'wt', pdfTopo: { t: [] } }, ok = wpImg(s, (x, y) => ({ x: x + x * y / 20, y }));   /* le bas de l'image s'étire vers la droite */
+        const im = bmImg(s.mapId) || await new Promise(r => { const I = new Image(); I.onload = () => r(I); I.src = basemapStore[s.mapId]; }), c2 = document.createElement('canvas'); c2.width = im.naturalWidth; c2.height = im.naturalHeight; c2.getContext('2d').drawImage(im, 0, 0);
+        const px = (x, y) => Array.from(c2.getContext('2d').getImageData(Math.round((x - (s.x - s.w / 2)) / s.w * (c2.width - 1)), Math.round((y - (s.y - s.h / 2)) / s.h * (c2.height - 1)), 1, 1).data);
+        return { ok, w: Math.round(s.w), h: Math.round(s.h), lu: !s.pdfTopo, bleuEnBas: px(70, 19)[2] > 200, rougeEnHaut: px(10, 1)[0] > 200, videEnHaut: px(70, 1)[3] < 30 }; });
+    t.eq('retendre une image : redessinée déformée (le bas tiré à droite), les cotes lues dans le PDF retirées', wi, { ok: true, w: 80, h: 20, lu: true, bleuEnBas: true, rougeEnHaut: true, videEnHaut: true });
     await ev(() => { shapes = []; selectedShapes = []; setMode('select-box'); invalidateCache(); draw(); });
 } };

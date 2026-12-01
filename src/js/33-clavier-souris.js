@@ -13,9 +13,9 @@
                 if (mode === 'rotate' && rotateCenter && selectedShapes.length) { e.preventDefault(); t2.rotCopy = !t2.rotCopy; draw(); return true; }
             }
             if (mode === 'rotate' && rotateCenter && t2.rotCopy && ok && typedInput && isFinite(t2Num(typedInput))) { e.preventDefault(); t2RotCopy(-t2Num(typedInput) * Math.PI / 180); return true; }
+            if (mode === 'warp' && t2.wp && wpKey(e, k, ok, bs)) return true;
             // CALER : Espace valide la sélection ; à la 2e longueur, une valeur tapée = sa longueur (direction donnée par la souris)
             if (mode === 'align' && t2.al) { const A = t2.al;
-                if ((k === 'e' || k === 'E') && !typedInput && A.step <= 2) { e.preventDefault(); startAlign(!A.st); if (t2.al && A.step) Object.assign(t2.al, { step: A.step, p1: A.p1 }); return true; }
                 if (A.step === 0 && ok && selectedShapes.length) { e.preventDefault(); A.step = 1; draw(); return true; }
                 if (A.step === 4) { if (typing(/^[0-9.,]$/)) return true; if (ok && typedInput) { e.preventDefault(); const v = t2Num(typedInput); if (v > 0) { const q = t2Pt(currentX, currentY), d = Math.hypot(q.x - A.q1.x, q.y - A.q1.y) || 1; alApply({ x: A.q1.x + (q.x - A.q1.x) / d * T2W(v), y: A.q1.y + (q.y - A.q1.y) / d * T2W(v) }); } return true; } }
                 if (bs) { e.preventDefault(); return true; } }
@@ -76,31 +76,11 @@
             updateCommandMessageText('ÉCHELLE PAR RÉFÉRENCE : ' + calculateRealDistance(R.ref) + ' → ' + calculateRealDistance(newLenW) + ' (facteur × ' + t2Fr(+f.toFixed(5)) + ').');
         }
         // CALER SUR UNE RÉFÉRENCE : un trait de l'objet (P1→P2) vient se poser sur un trait voulu (Q1→Q2) : déplacé, tourné et mis à l'échelle d'un coup
-        function startAlign(st) { setMode('align'); t2.al = { step: selectedShapes.length ? 1 : 0, st: !!st }; const b = document.getElementById(st ? 'btn-align-st' : 'btn-align'); if (b) { document.querySelectorAll('.tool-btn').forEach(x => x.classList.remove('active')); b.classList.add('active'); } draw(); }
-        // ÉTIRER (déformer dans une seule direction) : le 1er point de référence reste fixe ; une image / un PDF s'étire suivant son côté le plus proche du trait
-        function alAxis(A) { const dx = A.p2.x - A.p1.x, dy = A.p2.y - A.p1.y, L = Math.hypot(dx, dy) || 1, im = selectedShapes.find(s => s.type === 'bgimage' || s.type === 'pdfvec');
-            if (!im) return { x: dx / L, y: dy / L, im: null }; const c = Math.cos(im.rot || 0), sn = Math.sin(im.rot || 0), ex = { x: c, y: sn }, ey = { x: -sn, y: c };
-            const u = Math.abs(dx * ex.x + dy * ex.y) >= Math.abs(dx * ey.x + dy * ey.y) ? ex : ey; return { x: u.x, y: u.y, im }; }
-        function alStXform(A, q2) { const u = alAxis(A), P = (A.p2.x - A.p1.x) * u.x + (A.p2.y - A.p1.y) * u.y, Q = (q2.x - A.p1.x) * u.x + (q2.y - A.p1.y) * u.y; if (!(Math.abs(P) > 1e-9) || !(Math.abs(Q) > 1e-9)) return null; return { st: true, u, f: Q / P, P: Math.abs(P), Q: Math.abs(Q) }; }
-        function alStOn(s, A, X) { const u = X.u, f = X.f, o = A.p1, m = (p) => { const d = ((p.x - o.x) * u.x + (p.y - o.y) * u.y) * (f - 1); return { x: p.x + d * u.x, y: p.y + d * u.y }; }, mv = (p) => { const q = m(p); p.x = q.x; p.y = q.y; };
-            const xy = (kx, ky) => { const q = m({ x: s[kx], y: s[ky] }); s[kx] = q.x; s[ky] = q.y; };
-            xPtsOf(s).forEach(h => h.forEach(mv));
-            if (s.type === 'line' || s.type === 'slope') { xy('x1', 'y1'); xy('x2', 'y2'); }
-            else if (s.type === 'dim') { xy('x1', 'y1'); xy('x2', 'y2'); xy('ox', 'oy'); }
-            else if (s.type === 'poly') s.points.forEach(mv);
-            else if (s.type === 'hatch') s.loops.forEach(l => l.forEach(mv));
-            else if (s.type === 'dim-angle') [s.vertex, s.p1, s.p2].forEach(mv);
-            else if (s.type === 'dimr') { xy('x', 'y'); xy('ax', 'ay'); xy('lx', 'ly'); }
-            else if (s.type === 'detail') { xy('tx', 'ty'); xy('lx', 'ly'); }
-            else if (s.type === 'bgimage' || s.type === 'pdfvec') { xy('x', 'y'); const c = Math.cos(s.rot || 0), sn = Math.sin(s.rot || 0), ax = Math.abs(u.x * c + u.y * sn), ay = Math.abs(-u.x * sn + u.y * c);
-                if (ax > 0.999) s.w *= Math.abs(f); else if (ay > 0.999) s.h *= Math.abs(f); else { const g = Math.sqrt(Math.abs(f)); s.w *= g; s.h *= g; } }
-            else if (s.x !== undefined && s.y !== undefined) xy('x', 'y'); }   /* cercle, texte, point… : déplacés, pas déformés */
-        function alStep3(A) { return A.st ? 4 : 3; }
+        function startAlign() { setMode('align'); t2.al = { step: selectedShapes.length ? 1 : 0 }; draw(); }
         function alXform(A, q2) { const P = Math.hypot(A.p2.x - A.p1.x, A.p2.y - A.p1.y), Q = Math.hypot(q2.x - A.q1.x, q2.y - A.q1.y); if (!(P > 1e-9) || !(Q > 1e-9)) return null;
             return { dx: A.q1.x - A.p1.x, dy: A.q1.y - A.p1.y, th: Math.atan2(q2.y - A.q1.y, q2.x - A.q1.x) - Math.atan2(A.p2.y - A.p1.y, A.p2.x - A.p1.x), f: Q / P, P, Q }; }
         function alOn(s, A, X) { translateShape(s, X.dx, X.dy); if (Math.abs(X.th) > 1e-9) applyRotationToShape(s, A.q1.x, A.q1.y, X.th); if (Math.abs(X.f - 1) > 1e-9) applyScaleToShape(s, A.q1.x, A.q1.y, X.f); }
-        function alApply(q2) { const A = t2.al, X = A && (A.st ? alStXform(A, q2) : alXform(A, q2)); if (!X) return; selectedShapes.forEach(s => A.st ? alStOn(s, A, X) : alOn(s, A, X)); invalidateCache && invalidateCache(); t2.al = null; typedInput = ''; saveState(); draw();
-            if (A.st) { updateCommandMessageText('ÉTIRÉ : ' + calculateRealDistance(X.P) + ' → ' + calculateRealDistance(X.Q) + ' dans une seule direction (× ' + t2Fr(+X.f.toFixed(5)) + ').'); return; }
+        function alApply(q2) { const A = t2.al, X = A && alXform(A, q2); if (!X) return; selectedShapes.forEach(s => alOn(s, A, X)); invalidateCache && invalidateCache(); t2.al = null; typedInput = ''; saveState(); draw();
             let deg = (X.th * 180 / Math.PI) % 360; if (deg > 180) deg -= 360; if (deg < -180) deg += 360;
             updateCommandMessageText('CALÉ : ' + calculateRealDistance(X.P) + ' → ' + calculateRealDistance(X.Q) + ' (échelle × ' + t2Fr(+X.f.toFixed(5)) + '), rotation ' + t2Fr(+(-deg).toFixed(2)) + '°.'); }
         function t2MouseDown(sx, sy, e) {
@@ -113,11 +93,12 @@
                 if (A.pick === 'path') { const t = findShapeAt(w.x, w.y); if (t2IsPath(t) && !A.sel.includes(t)) { A.path = t; A.pick = null; t2ArrayPanel(); draw(); } else updateCommandMessageText('RÉSEAU : cliquez une droite, une polyligne, un arc ou un cercle (pas un des objets à répéter).'); return true; }
                 return true;
             }
+            if (mode === 'warp' && t2.wp) return wpDown(w);
             if (mode === 'align' && t2.al) {
                 const A = t2.al, p = t2Pt(w.x, w.y);
                 if (A.step === 0) { const t = findShapeAt(w.x, w.y); if (t) { const g = expandGroups([t]), had = g.every(x => selectedShapes.includes(x)); selectedShapes = had ? selectedShapes.filter(x => !g.includes(x)) : selectedShapes.concat(g.filter(x => !selectedShapes.includes(x))); } draw(); return true; }
                 if (A.step === 1) { A.p1 = { x: p.x, y: p.y }; A.step = 2; }
-                else if (A.step === 2) { if (Math.hypot(p.x - A.p1.x, p.y - A.p1.y) < 1e-9) return true; A.p2 = { x: p.x, y: p.y }; if (A.st) { A.q1 = A.p1; A.step = 4; typedInput = ''; } else A.step = 3; }
+                else if (A.step === 2) { if (Math.hypot(p.x - A.p1.x, p.y - A.p1.y) < 1e-9) return true; A.p2 = { x: p.x, y: p.y }; A.step = 3; }
                 else if (A.step === 3) { A.q1 = { x: p.x, y: p.y }; A.step = 4; typedInput = ''; }
                 else { alApply({ x: p.x, y: p.y }); return true; }
                 draw(); return true;
@@ -180,12 +161,10 @@
             if (mode === 'move' && moveBasePoint && n) return msg + (t2.moveCopy ? '  [COPIE : l\'original reste — C pour déplacer sans copier]' : '  (C = garder l\'original : copie)');
             if (mode === 'rotate' && rotateCenter && n) return msg + (t2.rotCopy ? '  [COPIE : l\'original reste — C pour tourner sans copier]' : '  (C = garder l\'original : copie)');
             if (isScaleMode() && n && !t2.sref && !scaleCenter) msg += '  —  R = par référence (ex. caler un plan scanné)';
-            if (mode === 'align' && t2.al && t2.al.st) { const A = t2.al; return 'ÉTIRER DANS UNE DIRECTION : ' + [n ? 'cliquez d\'autres objets (re-clic = retirer), puis Espace.' : 'cliquez l\'image, le PDF ou les traits à étirer, puis Espace.',
-                'cliquez le point FIXE (un bout d\'une longueur connue du plan).', 'cliquez l\'autre bout de cette longueur (donne la direction de l\'étirement).', '',
-                'cliquez où ce bout doit arriver, ou tapez la vraie longueur' + (ty ? ' = ' + ty + ' ' + U : '') + ' + Espace.  (E = caler avec rotation)'][A.step]; }
+            if (mode === 'warp') return wpMsg();
             if (mode === 'align') { const A = t2.al || { step: 0 }; return 'CALER SUR UNE RÉFÉRENCE : ' + [n ? 'cliquez d\'autres objets à caler (re-clic = retirer), puis Espace.' : 'cliquez l\'objet à caler (le plan importé…), puis Espace.',
                 'trait de RÉFÉRENCE sur l\'objet : cliquez son 1er point (il viendra sur le 1er point voulu).', 'trait de RÉFÉRENCE : cliquez son 2e point.',
-                'trait VOULU : cliquez son 1er point (là où va le 1er point de référence).', 'trait VOULU : cliquez son 2e point — l\'objet prend sa longueur ET son angle (ou tapez la longueur' + (ty ? ' = ' + ty + ' ' + U : '') + ' + Espace).'][A.step] + (A.step <= 2 ? '  (E = étirer dans une seule direction)' : ''); }
+                'trait VOULU : cliquez son 1er point (là où va le 1er point de référence).', 'trait VOULU : cliquez son 2e point — l\'objet prend sa longueur ET son angle (ou tapez la longueur' + (ty ? ' = ' + ty + ' ' + U : '') + ' + Espace).'][A.step]; }
             if (isScaleMode() && t2.sref) { const R = t2.sref; return 'ÉCHELLE PAR RÉFÉRENCE : ' + (R.step === 0 ? 'cliquez le point de base (il ne bouge pas).' : R.step === 1 ? 'cliquez le 1er point d\'une longueur connue (ex. un bord de bâtiment).' : R.step === 2 ? 'cliquez le 2e point de cette longueur.' : 'longueur actuelle ' + calculateRealDistance(R.ref) + ' : tapez sa vraie longueur' + (ty ? ' = ' + ty + ' ' + U : '') + ' + Espace (ou cliquez-la).'); }
             if (t2.arrayPending && mode === 'select-box') return 'RÉSEAU : sélectionnez les objets à répéter, puis Espace (ou recliquez le bouton Réseau).';
             switch (mode) {
@@ -263,19 +242,18 @@
                 c.restore();
                 const I = t2MsInfo(cur); if (I && I.n >= 2) t2Label(c, cur.x, cur.y, 'L ' + calculateRealDistance(I.seg) + (I.n > 2 ? ' · Σ ' + calculateRealDistance(I.tot) : '') + (I.area > 0 ? ' · ' + fmtSurface(I.area) : ''), '#67e8f9');
             }
+            if (mode === 'warp') wpPreview(c);
             if (mode === 'align' && t2.al && t2.al.p1) {
                 const A = t2.al, z = camera.zoom, q = t2Pt(currentX, currentY), seg = (a, b, col, lab) => { c.save(); c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 3 / z; c.setLineDash([]); c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
                     [a, b].forEach(o => { c.beginPath(); c.arc(o.x, o.y, 4 / z, 0, 2 * Math.PI); c.fill(); }); c.restore(); if (lab) t2Label(c, b.x, b.y, lab); };
                 let q2 = A.step === 4 ? q : null; if (q2 && typedInput) { const v = t2Num(typedInput), d = Math.hypot(q.x - A.q1.x, q.y - A.q1.y) || 1; if (v > 0) q2 = { x: A.q1.x + (q.x - A.q1.x) / d * T2W(v), y: A.q1.y + (q.y - A.q1.y) / d * T2W(v) }; }
-                if (q2 && A.st) { const u = alAxis(A), t = (q2.x - A.p1.x) * u.x + (q2.y - A.p1.y) * u.y; q2 = { x: A.p1.x + t * u.x, y: A.p1.y + t * u.y }; }
-                const tf = A.st ? alStOn : alOn;
-                if (q2) { const X = A.st ? alStXform(A, q2) : alXform(A, q2); if (X) { c.save(); c.globalAlpha = 0.5; selectedShapes.forEach(s0 => { if (s0.type === 'bgimage' || s0.type === 'pdfvec') return; const s = JSON.parse(JSON.stringify(s0)); tf(s, A, X); drawSingleShape(c, s, false, false, 0, 0); }); c.restore();
+                const tf = alOn;
+                if (q2) { const X = alXform(A, q2); if (X) { c.save(); c.globalAlpha = 0.5; selectedShapes.forEach(s0 => { if (s0.type === 'bgimage' || s0.type === 'pdfvec') return; const s = JSON.parse(JSON.stringify(s0)); tf(s, A, X); drawSingleShape(c, s, false, false, 0, 0); }); c.restore();
                     const box = (() => { const L = selectedShapes.map(s0 => { const s = JSON.parse(JSON.stringify(s0)); tf(s, A, X); return s; }), im = L.filter(s => s.type === 'bgimage' || s.type === 'pdfvec');
                         im.forEach(s => { const C = bgCorners(s); c.save(); c.strokeStyle = '#bef264'; c.lineWidth = 2 / z; c.setLineDash([6 / z, 4 / z]); c.beginPath(); C.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)); c.closePath(); c.stroke(); c.restore(); });
                         return im.length ? null : getShapesBoundingBox(L); })(); if (box) { c.save(); c.strokeStyle = '#bef264'; c.lineWidth = 1.5 / z; c.setLineDash([6 / z, 4 / z]); c.strokeRect(box.minX, box.minY, box.maxX - box.minX, box.maxY - box.minY); c.restore(); } } }
-                if (A.st && q2) seg(A.p1, q2, '#bef264', 'voulu ' + calculateRealDistance(Math.hypot(q2.x - A.p1.x, q2.y - A.p1.y)));
                 seg(A.p1, A.p2 || q, '#f59e0b', 'réf. ' + calculateRealDistance(Math.hypot((A.p2 || q).x - A.p1.x, (A.p2 || q).y - A.p1.y)));
-                if (A.q1 && !A.st) seg(A.q1, q2 || q, '#bef264', 'voulu ' + calculateRealDistance(Math.hypot((q2 || q).x - A.q1.x, (q2 || q).y - A.q1.y)));
+                if (A.q1) seg(A.q1, q2 || q, '#bef264', 'voulu ' + calculateRealDistance(Math.hypot((q2 || q).x - A.q1.x, (q2 || q).y - A.q1.y)));
             }
             if (isScaleMode() && t2.sref) {
                 const R = t2.sref; c.save(); c.strokeStyle = '#10b981'; c.fillStyle = '#10b981'; c.lineWidth = 1.5 / z; c.setLineDash([4 / z, 4 / z]);
@@ -290,7 +268,7 @@
         function t2SnapUsed() {
             if (gripDrag) return true;
             if (mode === 'select-box') return false;
-            if (['trim', 'extend', 'hatch', 'print', 'preview', 'join', 'chamfer', 'fillet', 'extrude', 'sweep', 'sweeppick', 'pierce', 'bool', 'tilt', 'stack', 'elevate', 'cubpick', 'dim-angle', 'divide', 'array', 'lengthen', 'dim-rad', 'dim-dia', 'calibrate', 'align', 'paint', 'texpick', 'texclear'].includes(mode)) {
+            if (['trim', 'extend', 'hatch', 'print', 'preview', 'join', 'chamfer', 'fillet', 'extrude', 'sweep', 'sweeppick', 'pierce', 'bool', 'tilt', 'stack', 'elevate', 'cubpick', 'dim-angle', 'divide', 'array', 'lengthen', 'dim-rad', 'dim-dia', 'calibrate', 'align', 'warp', 'paint', 'texpick', 'texclear'].includes(mode)) {
                 if (mode === 'array' && t2.arr && t2.arr.pick === 'center') return true;
                 if (mode === 'calibrate' && calTarget) return true;
                 return false;

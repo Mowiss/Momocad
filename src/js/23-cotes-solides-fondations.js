@@ -60,9 +60,9 @@
         // Saisie clavier de l'échelle : un nombre n => ×n (Agrandir) ou ÷n (Réduire).
         function applyScaleFromTyped() {
             if (selectedShapes.length === 0) return;
-            const v = parseFloat(typedInput.trim());
+            const div = /^\s*\//.test(typedInput), v = parseFloat(typedInput.replace(/^\s*[\/x×*]/, '').trim());
             if (isNaN(v) || v <= 0) { updateCommandMessageText("ÉCHELLE : valeur invalide."); typedInput = ""; return; }
-            const f = (mode === 'scale-down') ? 1 / v : v;
+            const f = ((mode === 'scale-down') !== div) ? 1 / v : v;   /* « /4 » divise par 4, « 0,5 » réduit de moitié */
             // centre = point de base s'il est posé, sinon centre de la sélection
             let cx, cy;
             if (scaleCenter) { cx = scaleCenter.x; cy = scaleCenter.y; }
