@@ -244,4 +244,14 @@ module.exports = { name: 'fichiers', timeout: 240, run: async (H, t) => {
         const P2 = mcPrompt('Nom ?', ''); await w(30); document.querySelector('#mc-dlg .mc-dlg-in').value = 'plan B'; document.querySelector('#mc-dlg .mc-dlg-ok').click(); R.valide = (await P2) === 'plan B';
         mcAlert('essai'); R.message = /essai/.test((document.getElementById('mc-toast') || {}).textContent || ''); return R; });
     t.eq('dialogues de MomoCAD à la place de ceux du navigateur : garder / supprimer un calque, saisir un nom (Échap = annuler), message', dl, { boite: true, garde: true, supprime: true, saisie: true, echap: true, valide: true, message: true });
+    // paroi réduite à ses traits (remplissage perdu) : refaite sur son tracé à l'ouverture, réglages et 3D revenus
+    const fr = await H.ev(async () => { const m = mmToWorld(1000); shapes = []; const N = wallChainShapes([{ x: 0, y: 0 }, { x: 6 * m, y: 0 }, { x: 9 * m, y: -3 * m }], { align: 'gauche', layers: [{ mat: 'verre', e: 70 }] }, false, 'layer-0', 'g-ver', { b: 100000, t: 102500 });
+        const lines = N.filter(x => x.type === 'line'); lines.forEach(x => x.wz = { b: 100000, t: 102500 }); const txt = JSON.stringify(Object.assign(projectData(), { shapes: lines }));
+        loadProjectText(txt, 'v.mmc'); await new Promise(r => setTimeout(r, 400)); const G = shapes.filter(x => x.groupId === 'g-ver'), toast = [...document.querySelectorAll('.mc-toast, #mc-toast')].map(e => e.textContent).join(' ');
+        selectedShapes = G.slice(); openSelectionParamModal(); const ch = [...document.querySelectorAll('#selparam-modal details[data-k]')].map(d => d.dataset.k); closeSelectionParamModal(); selectedShapes = [];
+        const r = { hatch: G.filter(x => x.type === 'hatch').length, tilt: ch.includes('walltilt'), ver: ch.includes('wallver'), dit: /refaite\(s\) sur leur tracé/.test(toast) }; shapes = []; saveState(); return r; });
+    t.eq('paroi réduite à ses traits : refaite à l\'ouverture (remplissage, inclinaison et réglages véranda revenus, et on le dit)', fr, { hatch: 2, tilt: true, ver: true, dit: true });
+    // bandeau des coordonnées : sa largeur ne rétrécit pas d'un mouvement de souris à l'autre
+    const bw = await H.ev(() => { const el = document.getElementById('cursor-coords'), W = []; [[1940785.29, 3266471.64], [5, 3], [1940785.2, 3266471]].forEach(([x, y]) => { currentX = mmToWorld(x * 1000); currentY = -mmToWorld(y * 1000); updateCursorCoords(); W.push(el.getBoundingClientRect().width); }); return W[0] > 0 && W.every(w => w >= W[0] - 0.5); });
+    t.ok('bandeau des coordonnées : ne sautille plus (largeur qui ne rétrécit pas, chiffres alignés)', bw);
 } };

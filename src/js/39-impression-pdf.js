@@ -751,9 +751,11 @@
         function updateCursorCoords() {
             const el = document.getElementById('cursor-coords'); if (!el) return;
             const k = UNIT_MM[currentUnit] || 1;
-            let t = 'X ' + fmtNum(realX(currentX) / k) + '   Y ' + fmtNum(realY(currentY) / k) + ' ' + currentUnit; { const P = (geoOrigin.x || geoOrigin.y) ? detectCRS() : null; if (P) t += ' · ' + (P.code === 'L93' ? 'L93' : P.code); }
+            const sx = String(fmtNum(realX(currentX) / k)), sy = String(fmtNum(realY(currentY) / k)); el._pl = Math.max(el._pl || 0, sx.length, sy.length);
+            let t = 'X ' + sx.padStart(el._pl, ' ') + '   Y ' + sy.padStart(el._pl, ' ') + ' ' + currentUnit;   /* chiffres alignés à droite, largeur qui ne rétrécit pas : le bandeau ne sautille plus */ { const P = (geoOrigin.x || geoOrigin.y) ? detectCRS() : null; if (P) t += ' · ' + (P.code === 'L93' ? 'L93' : P.code); }
             if (currentZs && currentZs.length) t += '   Z ' + currentZs.slice(0, 3).map(fmtZ).join(' / ') + (currentZs.length > 3 ? ' …' : '') + ' m';
-            el.textContent = t;
+            el.textContent = t; el.style.whiteSpace = 'pre';
+            const w = el.scrollWidth; if (!(w <= (el._mw || 0))) { el._mw = w; el.style.minWidth = w + 'px'; }   /* la place ne fait que grandir (Z qui apparaît…) : rien ne bouge autour */
         }
 
         // ---------- Recadrage rapide du logo (carré) ----------

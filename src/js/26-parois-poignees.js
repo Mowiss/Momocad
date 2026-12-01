@@ -311,6 +311,11 @@
         }
         // BORDURES DES PAROIS : chaque côté libre d'une paroi a son trait. Un côté sans trait (ni contre une autre paroi du même matériau, ni dans une ouverture)
         //      reçoit le sien. Sert après une fusion et à l'ouverture d'un plan (plans abîmés par l'ancienne fusion : bordures disparues).
+        // paroi dont il ne reste que les traits (le remplissage a disparu : plus de 3D, plus de réglages) : refaite sur son tracé gardé
+        function wallFillRepair() { const by = new Map(); shapes.forEach(x => { if (x.wallMat && x.groupId && !x.wallCx) { let g = by.get(x.groupId); if (!g) by.set(x.groupId, g = []); g.push(x); } }); let n = 0;
+            by.forEach((G, gid) => { if (G.some(x => x.type === 'hatch')) return; const src = G.find(x => x.wp && x.wp.P && x.wp.P.length >= 2 && x.wp.t && x.wp.t.layers && x.wp.t.layers.length); if (!src) return;
+                try { const P = src.wp.P.map(q => ({ x: q.x, y: q.y })), N = wallRebuildPath(gid, P, !!src.wp.c, JSON.parse(JSON.stringify(src.wp.t)), G); if (N && N.some(x => x.type === 'hatch')) n++; } catch (e) { console.error(e); } });
+            return n; }
         function wallBordersRepair() { const H = shapes.filter(h => isWallHatch(h) && h.loops && h.loops[0] && h.loops[0].length >= 3), L = shapes.filter(x => x.type === 'line' && x.wallMat), eps = mmToWorld(3), add = [];
             const segD = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy; let t = l2 ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy); };
             H.forEach(h => { const P = h.loops[0], n = P.length; let A2 = 0; for (let i = 0; i < n; i++) A2 += P[i].x * P[(i + 1) % n].y - P[(i + 1) % n].x * P[i].y; const sg = A2 > 0 ? 1 : -1;
