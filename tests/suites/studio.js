@@ -277,6 +277,12 @@ module.exports = { name: 'studio', timeout: 600000, run: async (H, t) => {
         const r = { def: studioNew().refl === true, on: await run(true), off: await run(false), tile: /Reflets sur les vitres/.test(document.getElementById('t2-panel') ? document.getElementById('t2-panel').textContent : '') };
         studio.refl = true; studio.q = kq; studio.res = kr; studioClose(); try { rdClose(); } catch (e) {} shapes = keep; invalidateCache(); build3DScene(); return r; });
     t.eq('reflets sur les vitres au rendu : cochés d\'origine, les vitrages reflètent le décor ; décochés, rien', vr, { def: true, on: true, off: false, tile: true });
+    // carte graphique qui lâche (passes noires) : jamais une photo noire ; le rendu s'arrête et le dit
+    const bk = await ev(async () => { await open3D(); await studioOpen(); const kq = studio.q; studio.q = 'rapide'; V3.rdSize = [80, 45]; V3.rdSpp = 6; const P2 = WebGL2RenderingContext.prototype, r0 = P2.readPixels;
+        P2.readPixels = function (x, y, w, h, f, t, buf) { if (buf && buf.length === 80 * 45 * 4) { buf.fill(0); return; } return r0.apply(this, arguments); };
+        try { studioRender(); for (let i = 0; i < 300 && RD; i++) await new Promise(r => setTimeout(r, 50)); } finally { P2.readPixels = r0; V3.rdSize = null; V3.rdSpp = null; studio.q = kq; }
+        const msg = (document.getElementById('command-text') || {}).textContent || ''; studioClose(); try { rdUI('off'); } catch (e) {} return { photo: !!RD_LAST, dit: /image noire/.test(msg) }; });
+    t.eq('rendu : passes noires (carte graphique saturée) jamais mêlées, pas de photo noire, et on le dit', bk, { photo: false, dit: true });
     // volet 3D allégé : Affichage en mosaïque d'aperçus (plus d'exagération ni de coupe en perspective), pas de photo 360° au studio (elle est dans Décor) ;
     // eau : fond (rochers, algues, poissons) ; rendu : profondeur de champ et brume du lointain
     const v3u = await ev(async () => { const keep = shapes, kq = studio.q, r = {}; shapes = []; const m = mmToWorld(1000), TN = ensureLayer('Terrain naturel', '#bef264');

@@ -553,7 +553,13 @@ body.mc-phone.v3fps #ph-fps { display: block; position: absolute; inset: 0; z-in
 #ph-joy.on #ph-knob { transition: none; background: #bef264; border-color: #1a2e05; }
 #ph-x { position: absolute; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 12px); width: 48px; height: 48px; border-radius: 24px; background: #111827dd; border: 1px solid #6b7280; color: #f9fafb; font: 700 22px system-ui, sans-serif; }
 #ph-photo { position: absolute; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 70px); width: 48px; height: 48px; border-radius: 24px; background: #111827dd; border: 1px solid #6b7280; color: #f9fafb; font: 22px system-ui, sans-serif; }
-body.mc-phone #rd-ov { position: fixed; z-index: 70; } body.mc-phone #rd-ov .rd-card { width: 96%; }
+body.mc-phone #rd-ov { display: none !important; }
+#ph-rd { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: rgba(3,7,18,.82); touch-action: none; }
+#ph-rd .pr-card { width: min(92vw, 520px); background: #1f2937; border: 1px solid #4b5563; border-radius: 14px; padding: 18px; color: #f9fafb; font: 15px system-ui, sans-serif; display: flex; flex-direction: column; gap: 10px; }
+#ph-rd .pr-t { font-weight: 700; font-size: 18px; } #ph-rd .pr-bar { height: 14px; background: #111827; border-radius: 7px; overflow: hidden; } #ph-rd .pr-bar i { display: block; height: 100%; width: 2%; background: #bef264; transition: width .3s; }
+#ph-rd .pr-i { display: flex; justify-content: space-between; color: #d1d5db; font-size: 13px; font-variant-numeric: tabular-nums; gap: 8px; } #ph-rd .pr-h { color: #9ca3af; font-size: 13px; }
+#ph-rd .pr-b { padding: 12px; border-radius: 10px; border: 1px solid #6b7280; background: #374151; color: #f9fafb; font: 600 15px system-ui, sans-serif; } #ph-rd .pr-b.main { background: #bef264; color: #1a2e05; border: 3px solid #1a2e05; }
+#ph-rd .pr-r { display: flex; gap: 8px; } #ph-rd .pr-r .pr-b { flex: 1; } #ph-rd .pr-img { width: 100%; max-height: 55vh; object-fit: contain; border-radius: 8px; background: #0b1220; }
 #ph-fps-t { position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 18px); transform: translateX(-50%); max-width: 62%; padding: 4px 10px; border-radius: 10px; background: #111827bb; color: #e5e7eb; font: 600 12px system-ui, sans-serif; text-align: center; pointer-events: none; animation: ph-fade 1s ease-in 6s forwards; }
 @keyframes ph-fade { to { opacity: 0; } }
 @media (orientation: landscape) {

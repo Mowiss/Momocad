@@ -193,8 +193,8 @@
                 <div class="vf">${run ? '<button type="button" class="vbtn" onclick="if (RD) RD.stop = true">Arrêter (garder l\'image)</button>'
                     : '<button type="button" class="vbtn" onclick="rdUI(\'off\')">Fermer</button><button type="button" class="vbtn" onclick="rdUI(\'off\');studioRender()">↻ Relancer</button><button type="button" class="vbtn pri" onclick="rdSave()">💾 Enregistrer (PNG)</button>' + (typeof lpDossierHasIns === 'function' && lpDossierHasIns() ? '<button type="button" class="vbtn pri" style="background:#bef264;color:#1a2e05;border-color:#1a2e05" onclick="rdToDossier()" title="Pose ce rendu en pleine page dans l\'insertion du dossier (une image par feuille : une nouvelle feuille à chaque ajout)">➕ Ajouter au ' + (layouts.some(L => L.pcCode === 'PCMI6') ? 'PC' : 'DP') + '</button>' : '')}</div></div>`;
             const cv = document.getElementById('rd-cv'), src = run ? RD && RD.prev : RD_LAST && RD_LAST.cv; if (src) { cv.width = src.width; cv.height = src.height; cv.getContext('2d').drawImage(src, 0, 0); } }
-        function rdStep(t, f) { const s = document.getElementById('rd-step'), b = document.getElementById('rd-fill'), tm = document.getElementById('rd-time'); if (s) s.textContent = t; if (b && f !== undefined) b.style.width = (Math.max(0, Math.min(1, f)) * 100).toFixed(1) + '%';
-            if (tm && RD) { const el = (performance.now() - RD.t0) / 1000, rest = RD.n > 1 && RD.tS ? (performance.now() - RD.tS) / 1000 / RD.n * (RD.N - RD.n) : null; tm.textContent = rdSec(el) + (rest !== null ? ' · reste ≈ ' + rdSec(rest) : ''); } }
+        function rdStep(t, f) { [['rd-step', 'rd-fill', 'rd-time'], ['ph-rd-step', 'ph-rd-fill', 'ph-rd-time']].forEach(([a, c, d]) => { const s = document.getElementById(a), b = document.getElementById(c), tm = document.getElementById(d); if (s) s.textContent = t; if (b && f !== undefined) b.style.width = (Math.max(0, Math.min(1, f)) * 100).toFixed(1) + '%';   /* la barre du téléphone suit aussi */
+            if (tm && RD) { const el = (performance.now() - RD.t0) / 1000, rest = RD.n > 1 && RD.tS ? (performance.now() - RD.tS) / 1000 / RD.n * (RD.N - RD.n) : null; tm.textContent = rdSec(el) + (rest !== null ? ' · reste ≈ ' + rdSec(rest) : ''); } }); }
         const rdSec = (s) => s < 60 ? Math.round(s) + ' s' : Math.floor(s / 60) + ' min ' + String(Math.round(s % 60)).padStart(2, '0');
         // rendu → dossier d'urbanisme : image JPEG (2400 px au plus) posée sur l'insertion (PCMI6 / DP6), une feuille de plus à chaque ajout
         function rdToDossier() { if (!RD_LAST) return; const c = RD_LAST.cv, M = 2400, sc = Math.min(1, M / Math.max(c.width, c.height)); let cv = c; if (sc < 1) { cv = document.createElement('canvas'); cv.width = Math.round(c.width * sc); cv.height = Math.round(c.height * sc); cv.getContext('2d').drawImage(c, 0, 0, cv.width, cv.height); }
@@ -211,9 +211,9 @@
             if (scene.background && scene.background.isTexture) try { scene.background.dispose(); } catch (e) {} return seen.size; }
         async function studioRender() {
             if (!V3 || !V3.root || RD) return; const Q = RD_Q[studio.q] || RD_Q.standard, [aw, ah] = ST_FMT[studio.fmt] || ST_FMT['16:9'];
-            let [W, H] = stResWH(); const mx = Math.min(8192, V3.renderer.capabilities.maxTextureSize || 4096); if (W > mx || H > mx) { const k = mx / Math.max(W, H); W = Math.round(W * k); H = Math.round(H * k); }
+            let [W, H] = stResWH(); const mx = Math.min(typeof PHONE !== 'undefined' && PHONE ? 2048 : 8192, V3.renderer.capabilities.maxTextureSize || 4096);   /* téléphone : ombres et reflets en 2048 au plus (sa mémoire graphique) */ if (W > mx || H > mx) { const k = mx / Math.max(W, H); W = Math.round(W * k); H = Math.round(H * k); }
             if (V3.rdSize) { W = V3.rdSize[0]; H = V3.rdSize[1]; }   // (tests) petite image
-            const N = V3.rdSpp || Q.spp; RD = { stop: false, t0: performance.now(), n: 0, N, W, H }; RD.prev = document.createElement('canvas'); RD.prev.width = Math.min(W, 960); RD.prev.height = Math.round(RD.prev.width * H / W);
+            const N = V3.rdSpp || Q.spp; RD = { stop: false, t0: performance.now(), n: 0, N, W, H, black: 0 }; RD_LAST = null; RD.prev = document.createElement('canvas'); RD.prev.width = Math.min(W, 960); RD.prev.height = Math.round(RD.prev.width * H / W);
             V3.noPin = true; if (V3.pinMesh) V3.pinMesh.visible = false;   /* le drapeau est un repère de travail : jamais dans l'image (ni pendant sa préparation) */
             rdUI('run'); rdStep('Affinage de la scène…', 0); await rdWait(); await rdWait();
             if (studio.realHD && realOn() && REAL) {   /* relief réel HD : téléchargé une fois (puis gardé), avancement affiché, 2 min au plus ; « Arrêter » pendant ce temps : rendu avec le relief normal */
@@ -266,13 +266,15 @@
                     if (sh) { const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * Q.soft * 3, d = S0.clone().addScaledVector(su, Math.cos(a) * r).addScaledVector(sv, Math.sin(a) * r).normalize(); rdLightAt(V3.sun, C, d, rr); }
                     if (sky) { const u = Math.random(), a = Math.random() * Math.PI * 2, z = Math.sqrt(u), q = Math.sqrt(1 - u); rdLightAt(sky, C, new THREE.Vector3(Math.cos(a) * q, Math.sin(a) * q, Math.max(0.08, z)), rr); }
                     if (RD.refl) rdReflUpdate(R, RD.refl, rc); v3EnvPlace(rc); R.render(V3.scene, rc); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+                    if (gl.isContextLost()) throw Object.assign(new Error('la carte graphique a lâché (mémoire pleine)'), { rdSoft: 1 });
+                    { let any = false; for (let i = 0; i < buf.length && !any; i += 4 * 97) if (buf[i] | buf[i + 1] | buf[i + 2]) any = true; if (!any) { RD.black++; if (RD.black >= 3 && !RD.n) throw Object.assign(new Error('image noire : la carte graphique n\'a rien dessiné'), { rdSoft: 1 }); continue; } }   /* passe noire (carte graphique saturée) : jamais mêlée à l'image */
                     for (let y = 0; y < H; y++) { const sr = (H - 1 - y) * W * 4, dr = y * W * 3; for (let x = 0; x < W; x++) { const i = sr + x * 4, j = dr + x * 3; acc[j] += buf[i]; acc[j + 1] += buf[i + 1]; acc[j + 2] += buf[i + 2]; } }
-                    RD.n = s + 1;
+                    RD.n++;
                     if (performance.now() - lastPrev > 450 || RD.n === N) { lastPrev = performance.now(); rdCompose(acc, RD.n, W, H, tx, false); px.drawImage(tmp, 0, 0, RD.prev.width, RD.prev.height); const cv = document.getElementById('rd-cv'); if (cv) { if (cv.width !== RD.prev.width) { cv.width = RD.prev.width; cv.height = RD.prev.height; } cv.getContext('2d').drawImage(RD.prev, 0, 0); } }
                     rdStep('Passe ' + RD.n + ' / ' + N + (sh ? ' · ombres' : '') + (sky ? ' · ciel' : ''), RD.n / N); await rdWait(); }
                 if (RD.n) { rdCompose(acc, RD.n, W, H, tx, !!studio.fin); out = tmp; }
                 V3.amb.intensity = amb0; V3.sun.intensity = sun0; V3.sun.position.copy(S0);
-            } catch (e) { console.error(e); updateCommandMessageText('RENDU : interrompu (' + (e && e.message || e) + ').'); }
+            } catch (e) { if (!e || !e.rdSoft) console.error(e); updateCommandMessageText('RENDU : interrompu (' + (e && e.message || e) + ').'); }
             finally {
                 V3.noPin = false; try { v3PinMark(); } catch (e) {} try { rdShadowsOff(); } catch (e) {} if (RD && RD.fogSet) V3.scene.fog = RD.fog0 || null; if (RD && RD.crt) RD.crt.dispose(); if (RD && RD.refl) RD.refl.rt.dispose(); if (R) { try { R.dispose(); R.forceContextLoss(); } catch (e) {} }
                 const n = RD ? RD.n : 0; RD = null; V3.hq = null; try { build3DScene(); v3Sky(); render3D(); } catch (e) { console.error(e); }
@@ -505,5 +507,5 @@
                 if (h.object.userData.opening) { const o = h.object.userData.opening, host = shapes.find(x => (x.openings || []).includes(o)); if (host) openingDialog(host, o, false); } else { selectedShapes = [h.object.userData.shape]; openSelectionParamModal(); } });
             cv.addEventListener('pointerleave', () => d3Mark(null));
             cv.addEventListener('wheel', e => { e.preventDefault(); if (V3.fps) return; V3.dist *= e.deltaY < 0 ? 0.88 : 1.14; V3.dist = Math.max(V3.R * 0.01, Math.min(V3.R * 50, V3.dist)); render3DSoon(true); }, { passive: false });
-            window.addEventListener('resize', () => { if (lp3D.live) { lp3D.pk = ''; draw(); } else if (is3DOpen()) place3D(); });
+            window.addEventListener('resize', () => { if (lp3D.live) { lp3D.pk = ''; draw(); } else if (is3DOpen() && !RD) place3D(); });
         }
