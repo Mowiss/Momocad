@@ -145,8 +145,8 @@
         function wallMerged3D(H, P, Zm, exag, ext) { const PC = window.polygonClipping, ring = (L) => L.map(q => [q.x, q.y]);
             let U; try { U = PC.union(...H.map(h => [ring(h.loops[0])])); } catch (e) { return null; } if (!U || !U.length) return null;
             const wz = H[0].wz, dep = Math.max((wz.t - wz.b) / 1000 * exag, 1e-3), geos = [], so0 = { type: 'hatch', wallMat: H[0].wallMat, wz, groupId: H[0].groupId };
-            U.forEach(poly => { const v2 = (r) => { const R = r.slice(0, -1).map(([x, y]) => { const q = P(x, y); ext(q); return new THREE.Vector2(q.x, q.y); }); return R; };
-                const sh = new THREE.Shape(v2(poly[0])); poly.slice(1).forEach(hr => sh.holes.push(new THREE.Path(v2(hr)))); const g = new THREE.ExtrudeGeometry(sh, { depth: dep, bevelEnabled: false }); g.translate(0, 0, Zm(wz.b)); geos.push(g); });
+            U.forEach(poly => { const v2 = (r) => { const R = (wz && wz.roof ? wallRoofSplit(r.slice(0, -1).map(([x, y]) => ({ x, y }))).map(q => [q.x, q.y]) : r.slice(0, -1)).map(([x, y]) => { const q = P(x, y); ext(q); return new THREE.Vector2(q.x, q.y); }); return R; };
+                const sh = new THREE.Shape(v2(poly[0])); poly.slice(1).forEach(hr => sh.holes.push(new THREE.Path(v2(hr)))); const g = new THREE.ExtrudeGeometry(sh, { depth: dep, bevelEnabled: false }); g.translate(0, 0, Zm(wz.b)); geos.push(wallRoofFit(g, so0, P, Zm)); });
             let g = geos[0]; if (geos.length > 1) { const A = []; geos.forEach(x => { const n = x.index ? x.toNonIndexed() : x; A.push(...n.attributes.position.array); }); g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(A, 3)); g.computeVertexNormals(); }
             // ouvertures de toutes les couches, une seule fois chacune
             const ops = []; H.forEach(h => wallOpeningsFor(h).forEach(o => { if (!ops.includes(o)) ops.push(o); }));

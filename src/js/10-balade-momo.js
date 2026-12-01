@@ -386,7 +386,7 @@
                 const so = { type: 'hatch', wallMat: H[0].wallMat, wz: H[0].wz, loops: [R.U[0][0].slice(0, -1).map(([x, y]) => ({ x, y }))] }; let eg = R.U.length === 1 && R.U[0].length === 1 ? wallEdges3D(so, P, Zm, exag) : null; if (!eg) eg = flatEdgesClean(R.g, new THREE.EdgesGeometry(R.g, 30));
                 const shK = new Set(H.map(h => SH(h) ? SH(h).elements.map(v => v.toFixed(6)).join(',') : '')); if (shK.size > 1) { H.forEach(h => merged.add(h)); H.forEach(h => wallEdgeSplit.add(h)); return; }   /* tronçons penchés chacun à sa façon : arêtes tracées par tronçon */
                 { const S = SH(H[0]); if (S) eg.applyMatrix4(S); }
-                const ls = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x111827, transparent: true, opacity: 0.55 })); ls.userData.edgeOf = H[0]; root.add(ls);
+                const ls = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x111827, transparent: true, opacity: 0.55 })); ls.userData.edgeOf = H[0]; if (v3Flat) root.add(ls);
                 { const a = eg.attributes.position.array; if (a.length < 60000) for (let i = 0; i < a.length; i += 6) { snap(a[i], a[i + 1], a[i + 2], 'end'); snap(a[i + 3], a[i + 4], a[i + 5], 'end'); snap((a[i] + a[i + 3]) / 2, (a[i + 1] + a[i + 4]) / 2, (a[i + 2] + a[i + 5]) / 2, 'mid'); } }
                 H.forEach(h => merged.add(h)); } catch (e) { mcIncident(e, '3D : paroi'); } }); } catch (e) {}
             /* deux parois qui se touchent (béton et doublage dessinés à part) ou se chevauchent : leurs faces confondues scintillent (rayures dans les tableaux) ;
@@ -394,7 +394,7 @@
             try { V3.wallDedupe = wallPartsDedupe(wallParts); } catch (e) { mcIncident(e, '3D : parois qui se touchent'); }
             wallParts.forEach(({ h, gid, tri }) => { if (!tri.length) return; const gi = new THREE.BufferGeometry(); gi.setAttribute('position', new THREE.Float32BufferAttribute(tri, 3)); { const S = SH(h); if (S) gi.applyMatrix4(S); } gi.computeVertexNormals();
                 const m = wallMatMesh(h, gi); m.userData.shape = h; m.userData.wallMerged = gid; root.add(m);
-                if (wallEdgeSplit.has(h)) { const ls = new THREE.LineSegments(flatEdgesClean(gi, new THREE.EdgesGeometry(gi, 30)), new THREE.LineBasicMaterial({ color: 0x111827, transparent: true, opacity: 0.55 })); ls.userData.edgeOf = h; root.add(ls); } });
+                if (wallEdgeSplit.has(h)) { const ls = new THREE.LineSegments(flatEdgesClean(gi, new THREE.EdgesGeometry(gi, 30)), new THREE.LineBasicMaterial({ color: 0x111827, transparent: true, opacity: 0.55 })); ls.userData.edgeOf = h; if (v3Flat) root.add(ls); } });
             // angle entre deux tronçons penchés : un coin plein, du pied commun aux deux sommets
             try { const TH = vis.filter(x => isWallHatch(x) && is3DObj(x) && x.wz && hasZ(x.wz.b) && hasZ(x.wz.t)), byG = new Map(); TH.forEach(x => { if (!x.groupId) return; let L = byG.get(x.groupId); if (!L) byG.set(x.groupId, L = []); L.push(x); });
                 byG.forEach(L => { if (!L.some(x => wallTilt(x))) return; wallTiltCorners(L).forEach(C => { const zb = Zm(C.h.wz.b), zt = Zm(C.h.wz.t), V = (q, d) => P(q.x + (d ? d.dx : 0), q.y + (d ? d.dy : 0)), I = V(C.I), O = V(C.O), IA = V(C.I, C.da), OA = V(C.O, C.da), IB = V(C.I, C.db), OB = V(C.O, C.db);
@@ -416,7 +416,7 @@
                 if (tm && selectedShapes.includes(o)) tm.emissive = new THREE.Color(0x5b1840);
                 if (o.wallMat) wallBack(m); m.userData.shape = o; root.add(m);
                 let eg = o.wallMat ? wallEdges3D(o, P, Zm, exag) : null; if (eg && Sx) eg.applyMatrix4(Sx); if (!eg) { eg = new THREE.EdgesGeometry(g, 30); if (o.wallMat || o.csg || o.type === 'mesh') eg = flatEdgesClean(g, eg); }
-                if (o.type !== 'mesh') { const ls = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x111827, transparent: true, opacity: o.sweep ? 0.45 : 0.55 })); ls.userData.edgeOf = o; root.add(ls); }
+                if (o.type !== 'mesh') { const ls = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x111827, transparent: true, opacity: o.sweep ? 0.45 : 0.55 })); ls.userData.edgeOf = o; if (v3Flat) root.add(ls); }   /* vue 3D : plus de traits noirs (seulement pour les façades dessinées en traits) */
                 { const a = eg.attributes.position.array; if (a.length < 60000) for (let i = 0; i < a.length; i += 6) { snap(a[i], a[i + 1], a[i + 2], 'end'); snap(a[i + 3], a[i + 4], a[i + 5], 'end'); snap((a[i] + a[i + 3]) / 2, (a[i + 1] + a[i + 4]) / 2, (a[i + 2] + a[i + 5]) / 2, 'mid'); } }
             } catch (e) { mcIncident(e, '3D : ' + (o.name || o.type)); } });
             // menuiseries : cadre, vitrage des fenêtres, vantail des portes, dans chaque ouverture
@@ -482,7 +482,6 @@
                         V.forEach((R, ri) => R.forEach((q, i) => { const j = (i + 1) % R.length, r2 = R[j], za = Z[ri][i], zb_ = Z[ri][j]; pp.push(q.x, q.y, Zm(za.zb), r2.x, r2.y, Zm(zb_.zb), r2.x, r2.y, Zm(zb_.zt), q.x, q.y, Zm(za.zb), r2.x, r2.y, Zm(zb_.zt), q.x, q.y, Zm(za.zt)); })); }); }
                 if (!pp.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3)); g.computeVertexNormals();
                 const pt = Zo.s.paroiTex && !v3Flat ? Zo.s.paroiTex : v3Nat() ? 'beton-banche' : null, tm = pt ? texMaterial(pt) : null; const me = new THREE.Mesh(tm ? texGeometry(g, pt === 'beton-banche' ? 2.4 : (TEX_LIB.find(x => x.id === pt) || {}).tile || 1) : g, tm || new THREE.MeshLambertMaterial({ color: 0xb8b6ae, side: THREE.DoubleSide })); me.userData.paroi = true; me.userData.paroiOf = Zo.s; root.add(me);
-                if (!v3Flat) root.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 30), new THREE.LineBasicMaterial({ color: 0x111827, transparent: true, opacity: 0.5 })));
             } catch (e) { console.error(e); } });
             // talus en escalier (réglage par arête) : marches posées sur la pente, du bord de la plateforme jusqu'au pied
             zones.forEach(Zo => { try { const G = platTalus(Zo.s).on ? talusGeom(Zo.s) : null; if (!G || !(G.stairs || []).length) return;
@@ -495,8 +494,7 @@
                             if (!pv || pv.Ns <= j) tri(A[0], A[1], A[2]); if (!nx || nx.Ns <= j) tri(B[0], B[1], B[2]); } });
                     if (!pp.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3)); g.computeVertexNormals();
                     const mid = S.st.mat || 'beton', tm = v3Nat() ? texMaterial(mid) : null, me = new THREE.Mesh(tm ? texGeometry(g, (TEX_LIB.find(x => x.id === mid) || {}).tile || 1) : g, tm || new THREE.MeshLambertMaterial({ color: 0xc8c4bb, side: THREE.DoubleSide }));
-                    if (me.material) me.material.side = THREE.DoubleSide; me.userData.talStair = true; root.add(me);
-                    if (!v3Flat) root.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 30), new THREE.LineBasicMaterial({ color: 0x111827, transparent: true, opacity: 0.45 }))); });
+                    if (me.material) me.material.side = THREE.DoubleSide; me.userData.talStair = true; root.add(me); });
             } catch (e) { console.error(e); } });
             // remblai périphérique : la fouille refermée jusqu'au niveau fini. Dessus plan au niveau fini, contour lissé :
             // bord intérieur = bord de la plateforme, bord extérieur = ligne où le talus de déblai atteint le niveau fini (interpolée entre les nœuds de la grille)

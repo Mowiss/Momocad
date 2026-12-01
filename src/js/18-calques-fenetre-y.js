@@ -373,6 +373,7 @@
                 const hInfo = hasZ(wz.b) && hasZ(wz.t) ? lenTxt(wz.t - wz.b) : '';
                 h += spChapter('wall3d', '▦', 'Mur en 3D', zrow('sp-wzb', 'Niveau bas (N down)', zv(wz.b), 'ex. 0,00') + zrow('sp-wzt', 'Niveau haut (N top)', zv(wz.t), 'ex. 2,50')
                     + MF.row('ou hauteur', MF.num('sp-wzhh', hInfo, '—', 'oninput="spWallH()"'), LUN())
+                    + MF.ck('sp-wroof', 'Haut du mur : <b>jusqu\'au toit</b>', !!wz.roof, '') + MF.hint('Le haut du mur suit le dessous du toit qui le couvre (monte ou descend avec la pente) ; sans toit au-dessus, il reste au niveau haut.')
                     + MF.hint('Les deux niveaux remplis : le mur est extrudé dans la vue 3D. Champs vidés : mur 2D seulement.'), true, hasZ(wz.t) ? zv(wz.b) + ' → ' + zv(wz.t) + ' m' : '2D');
                 { const w1 = selectedShapes.find(x => isWallHatch(x)), A = w1 ? wallTiltAxis(w1) : null, t0 = w1 ? wallTilt(w1) : 0;   // mur penché : angle en degrés, réglé sur le dessin
                   if (A) { spTiltAx = A; h += spChapter('walltilt', '⟋', 'Inclinaison du mur', MF.row('Angle', MF.num('sp-wtilt', t0 ? nfr(t0, Math.abs(t0) % 1 ? 1 : 0) : '0', '0', 'data-orig="' + (t0 ? nfr(t0, Math.abs(t0) % 1 ? 1 : 0) : '0') + '"'), '°')

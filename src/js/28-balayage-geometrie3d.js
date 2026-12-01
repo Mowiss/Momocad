@@ -353,7 +353,28 @@
                 const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3)); return out;
             } catch (e) { return eg; }
         }
-        function objGeom3D(so, P, Zm, exag, ext) { return carveGeom3D(cut3Geom3D(rcpGeom3D(objGeom3D0(so, P, Zm, exag, ext), so, P), so, P, Zm), so, P, Zm); }
+        function objGeom3D(so, P, Zm, exag, ext) { const s1 = so && so.wallMat && so.wz && so.wz.roof && so.loops ? Object.assign({}, so, { loops: so.loops.map(wallRoofSplit) }) : so;
+            return carveGeom3D(cut3Geom3D(rcpGeom3D(wallRoofFit(objGeom3D0(s1, P, Zm, exag, ext), so, P, Zm), so, P), so, P, Zm), so, P, Zm); }
+        // contour d'un mur « jusqu'au toit » : un sommet ajouté là où il passe d'un pan à l'autre (faîtage, noue) pour que son haut casse avec le toit
+        function wallRoofSplit(L) { const pans = shapes.filter(x => x.solid && x.solid.kind === 'roof' && x.type === 'poly' && x.points && x.points.length >= 3 && hasZ(x.points[0].z)); if (pans.length < 2 || !L || L.length < 2) return L;
+            const which = (x, y) => { let best = -1, bz = Infinity; pans.forEach((pn, k) => { if (pointInPolygon(x, y, pn.points)) { const z = roofPanZ(pn, x, y); if (z < bz) { bz = z; best = k; } } }); return best; }, out = [];
+            L.forEach((a, i) => { const b = L[(i + 1) % L.length]; out.push(a); const N = 48; let pk = which(a.x, a.y), pt = 0;
+                for (let k = 1; k <= N; k++) { const t = k / N, w = which(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t); if (w !== pk && w >= 0 && pk >= 0) { let lo = pt, hi = t; for (let r = 0; r < 30; r++) { const m = (lo + hi) / 2; if (which(a.x + (b.x - a.x) * m, a.y + (b.y - a.y) * m) === pk) lo = m; else hi = m; }
+                        const m = (lo + hi) / 2; if (m > 1e-4 && m < 1 - 1e-4) out.push({ x: a.x + (b.x - a.x) * m, y: a.y + (b.y - a.y) * m }); } pk = w; pt = t; } });
+            return out; }
+        // mur « jusqu'au toit » : chaque sommet du haut du mur va sur le dessous du pan de toit qui le couvre (plan du pan : égout + pente)
+        function roofPanZ(pn, x, y) { const Q = pn.points, n = Q.length, i = roofEave(pn), a = Q[i], b = Q[(i + 1) % n], L = Math.hypot(b.x - a.x, b.y - a.y) || 1, nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L;
+            const c = polyCentroid(Q), sg = Math.sign((c.x - a.x) * nx + (c.y - a.y) * ny) || 1; return a.z + worldToMm(((x - a.x) * nx + (y - a.y) * ny) * sg) * (pn.solid.p || 0) / 100; }
+        function wallRoofFit(g, so, P, Zm) { if (!g || !so || !so.wallMat || !so.wz || !so.wz.roof || !hasZ(so.wz.t)) return g; const pans = shapes.filter(x => x.solid && x.solid.kind === 'roof' && x.type === 'poly' && x.points && x.points.length >= 3 && hasZ(x.points[0].z) && !lvlHidden(x)); if (!pans.length) return g;
+            const zT = Zm(so.wz.t), tol = Math.abs(Zm(so.wz.t + 1) - zT) * 0.5 + 1e-9, PL = pans.map(pn => { const S = pn.points.map(q => P(q.x, q.y)), c = polyCentroid(pn.points), R = [pn.points[0], pn.points[1], c], M = R.map(q => { const s2 = P(q.x, q.y); return [s2.x, s2.y, Zm(roofPanZ(pn, q.x, q.y))]; });
+                const [p0, p1, p2] = M, ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2], vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+                return Math.abs(nz) < 1e-12 ? null : { S, z: (x, y) => p0[2] - (nx * (x - p0[0]) + ny * (y - p0[1])) / nz }; }).filter(Boolean);
+            const inS = (S, x, y) => { let c = false; for (let i = 0, j = S.length - 1; i < S.length; j = i++) { const a = S[i], b = S[j]; if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; };
+            const o0 = P(0, 0), o1 = P(mmToWorld(30), 0), tolD = Math.hypot(o1.x - o0.x, o1.y - o0.y), dS = (S, x, y) => { let m = Infinity; for (let i = 0; i < S.length; i++) { const a = S[i], b = S[(i + 1) % S.length], dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / l2)) : 0; m = Math.min(m, Math.hypot(a.x + t * dx - x, a.y + t * dy - y)); } return m; };
+            const pos = g.attributes.position, zb = hasZ(so.wz.b) ? Zm(so.wz.b) : -Infinity; let moved = 0;
+            for (let i = 0; i < pos.count; i++) { if (Math.abs(pos.getZ(i) - zT) > tol) continue; const x = pos.getX(i), y = pos.getY(i); let z = Infinity; PL.forEach(p => { if (inS(p.S, x, y)) z = Math.min(z, p.z(x, y)); }); if (!isFinite(z)) PL.forEach(p => { if (dS(p.S, x, y) < tolD) z = Math.min(z, p.z(x, y)); });   /* mur au ras du bord du toit (sans débord) */
+                if (isFinite(z) && z > zb) { pos.setZ(i, z); moved++; } }
+            if (moved) { pos.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingBox && g.computeBoundingBox(); g.computeBoundingSphere && g.computeBoundingSphere(); } return g; }
         /* découpes de collision (so.carve) : volumes communs retirés à cet objet quand un autre a été gardé entier (contrôle de collisions › « Couper les autres ») ;
            chaque découpe = triangles en coordonnées réelles (mm), le volume commun exact */
         function carveGeom3D(g, so, P, Zm) { if (!g || !so.carve || !so.carve.length) return g; try {

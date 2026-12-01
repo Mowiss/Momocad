@@ -684,7 +684,10 @@
             // mur : niveaux bas / haut sur tous les tronçons (mur 3D si les deux sont remplis)
             if ((val(5) !== null || val(6) !== null) && selectedShapes.every(x => x.wallMat)) {
                 const gb = document.getElementById('sp-wzb').value.trim(), gt = document.getElementById('sp-wzt').value.trim(), b = toZ(gb), t = toZ(gt);
-                selectedShapes.forEach(x => { const tl = x.wz && x.wz.tilt; if (b === undefined && t === undefined) delete x.wz; else x.wz = tl ? { b, t, tilt: tl } : { b, t }; }); }
+                selectedShapes.forEach(x => { const tl = x.wz && x.wz.tilt, rf = x.wz && x.wz.roof; if (b === undefined && t === undefined) delete x.wz; else { x.wz = tl ? { b, t, tilt: tl } : { b, t }; if (rf) x.wz.roof = 1; } }); }
+            // mur jusqu'au toit : tout le mur (toutes ses couches et ses traits)
+            { const wr = document.getElementById('sp-wroof'); if (wr && selectedShapes.some(x => x.wallMat)) { const gids = new Set(selectedShapes.filter(x => x.wallMat).map(x => x.groupId).filter(Boolean));
+                shapes.filter(x => x.wallMat && x.wz && (selectedShapes.includes(x) || gids.has(x.groupId))).forEach(x => { if (wr.checked) x.wz.roof = 1; else delete x.wz.roof; }); } }
             // mur penché : l'angle va à toutes les couches des murs choisis (elles penchent ensemble)
             { const ti = document.getElementById('sp-wtilt'); if (ti && ti.value.trim() !== (ti.dataset.orig || '0') && selectedShapes.some(x => isWallHatch(x))) { const v = spTiltVal(), gids = new Set(selectedShapes.filter(isWallHatch).map(x => x.groupId).filter(Boolean));
                 shapes.filter(x => isWallHatch(x) && (selectedShapes.includes(x) || gids.has(x.groupId))).forEach(x => { if (Math.abs(v) < 0.05) { if (x.wz) delete x.wz.tilt; } else x.wz = Object.assign(x.wz || {}, { tilt: v }); }); } }

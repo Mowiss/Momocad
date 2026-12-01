@@ -1330,4 +1330,19 @@ module.exports = { name: 'batiment-3d', timeout: 480, run: async (H, t) => {   /
     const cn = await ev(async () => { await loadThree(); const g = new THREE.PlaneGeometry(1, 1); g.rotateY(Math.PI / 2); const mesh = new THREE.Mesh(g), k = Math.tan(20 * Math.PI / 180); mesh.matrixAutoUpdate = false; mesh.matrix.set(1, 0, k, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1); mesh.updateMatrixWorld(true);
         const n = cut3Normal({ face: { normal: new THREE.Vector3(1, 0, 0) }, object: mesh }); return [n.x, n.y, n.z].map(v => Math.round(v * 1000) / 1000); });
     t.eq('découpe 3D par la face d\'un mur penché : le plan de coupe est penché comme lui', cn, [0.94, 0, -0.342]);
+    // mur « jusqu'au toit » (case du volet Y) : son haut suit le dessous du toit, pignon cassé au faîtage ; les autres murs ne bougent pas
+    const jt = await ev(async () => { await loadThree(); const keep = shapes, m = mmToWorld(1000); shapes = []; const R = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => ({ x: x * m, y: -y * m }));
+        shapes.push(...wallChainShapes([{ x: 4 * m, y: 0 }, { x: 4 * m, y: -5 * m }], { align: 'axe', layers: [{ mat: 'placo', e: 100 }] }, false, 'layer-0', 'gc', null), ...wallChainShapes([{ x: 2 * m, y: 0 }, { x: 2 * m, y: -5 * m }], { align: 'axe', layers: [{ mat: 'placo', e: 100 }] }, false, 'layer-0', 'gd', null));
+        shapes.filter(x => x.wallMat).forEach(x => x.wz = { b: 100000, t: 102500 });
+        shapes.push(...buildRoof({ type: 'poly', layerId: 'layer-0', points: R(0, 0, 8, 5).map(q => Object.assign(q, { z: 102500 })) }, { pans: 2, he: 102.5, hf: 104.5, e: 0.2, ge: 0.2, fill: false, db: 0.3, dir: 'long' })); saveState();
+        const h = shapes.find(x => x.groupId === 'gc' && x.type === 'hatch'); selectedShapes = expandGroups([h]); openSelectionParamModal(); const ck = document.getElementById('sp-wroof'), r = { case: !!ck }; ck.checked = true; ck.dispatchEvent(new Event('change', { bubbles: true })); applySelectionLayer(); closeSelectionParamModal(); selectedShapes = [];
+        const top = (x) => { const g = objGeom3D(x, P_M, Z_M, 1), p = g.attributes.position, Z = []; for (let i = 0; i < p.count; i++) Z.push(p.getZ(i)); return Z; }, zc = top(h), zd = top(shapes.find(x => x.groupId === 'gd' && x.type === 'hatch'));
+        r.flag = shapes.filter(x => x.groupId === 'gc').every(x => x.wz.roof === 1); r.faitage = Math.abs(Math.max(...zc) - 104.5) < 0.01; r.egout = Math.abs(Math.min(...zc.filter(z => z > 101)) - 102.5) < 0.05; r.autre = Math.abs(Math.max(...zd) - 102.5) < 1e-6;
+        shapes = keep; invalidateCache(); saveState(); return r; });
+    t.eq('mur « jusqu\'au toit » : coché dans son volet Y, son haut suit le dessous du toit (faîtage au milieu, égout aux bouts), les autres murs restent', jt, { case: true, flag: true, faitage: true, egout: true, autre: true });
+    // vue 3D sans traits noirs (arêtes) : les volumes se lisent par leurs faces ; les façades dessinées en traits gardent leurs arêtes
+    const tn = await ev(async () => { await loadThree(); const keep = shapes, m = mmToWorld(1000); shapes = []; shapes.push(...wallChainShapes([{ x: 0, y: 0 }, { x: 6 * m, y: 0 }, { x: 6 * m, y: -4 * m }], { align: 'gauche', layers: [{ mat: 'beton', e: 200 }] }, false, 'layer-0', 'gn', null));
+        shapes.filter(x => x.wallMat).forEach(x => x.wz = { b: 100000, t: 102500 }); shapes.push({ type: 'poly', layerId: 'layer-0', points: [[8, 0], [10, 0], [10, -2], [8, -2]].map(([x, y]) => ({ x: x * m, y: y * m, z: 100000 })), solid: { kind: 'box', H: 1000 } }); saveState();
+        await open3D(); await new Promise(r => setTimeout(r, 300)); let n = 0; V3.root.traverse(o => { if (o.isLineSegments && o.material && o.material.color && o.material.color.getHex() === 0x111827) n++; }); close3D(); shapes = keep; invalidateCache(); saveState(); return n; });
+    t.eq('vue 3D : plus de traits noirs sur les murs et les volumes', tn, 0);
 } };
