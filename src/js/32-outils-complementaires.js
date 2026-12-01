@@ -174,7 +174,7 @@
             if (newMode !== 'array') t2.arr = null;
             if (newMode !== 'select-box') { t2.arrayPending = false; }
             t2.chA = t2.chB = null; t2.lenDyn = null; if (newMode !== 'lengthen') t2.lenSpec = null;
-            t2.ell = null; t2.div = null; t2.dr = null; t2.ms = []; t2.sref = null; t2.polarHit = null; t2Sel = null;
+            t2.ell = null; t2.div = null; t2.dr = null; t2.ms = []; t2.sref = null; t2.al = null; t2.polarHit = null; t2Sel = null;
             if (!['paint', 'texpick', 'texclear'].includes(newMode)) texPaint = null; if (newMode !== 'blkbase') blkPending = null;
             t2PanelClose();
         }

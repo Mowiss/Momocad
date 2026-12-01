@@ -150,4 +150,17 @@ module.exports = { name: 'edition', run: async (H, t) => {
         setMetier('vrd'); r.vrd = !cl('topo') && cl('model') && !cl('nomo') && on('vrd') && !on('bat'); setMetier('bat'); r.bat = cl('topo') && !cl('model') && on('bat'); let st = null; try { st = localStorage.getItem('momocad-metier'); } catch (e) {} r.saved = st === 'bat';
         setMetier('tout'); r.tout = ['modif', 'dessin', 'model', 'topo', 'nomo'].every(id => !cl(id)) && on('tout'); r.allThere = document.querySelectorAll('.pal .tool-btn').length > 40; return r; });
     t.eq('métier (Tout / Bât. / VRD) : palettes utiles dépliées, les autres repliées, mémorisé', mt, { vrd: true, bat: true, saved: true, tout: true, allThere: true });
+    // CALER SUR UNE RÉFÉRENCE (à la souris) : un trait de l'objet vient sur le trait voulu — longueur ET angle ; ÉTIRER : un seul sens
+    const mkR = () => ev(() => { const m = mmToWorld(1000); shapes = [{ type: 'poly', layerId: 'layer-0', closed: true, points: [[0, 0], [2, 0], [2, 1], [0, 1]].map(([x, y]) => ({ x: x * m, y: -y * m })) }]; selectedShapes = []; camera.zoom = 1; camera.x = 0; camera.y = 0;
+        const t = { type: 'poly', layerId: 'layer-0', points: [{ x: -2 * m, y: 2 * m }, { x: 14 * m, y: -12 * m }] }; shapes.push(t); zoomExtents(); shapes.pop(); selectedShapes = [shapes[0]]; invalidateCache(); draw(); });
+    const ptsM = () => ev(() => { const m = mmToWorld(1000); return shapes[0].points.map(p => [+(p.x / m).toFixed(3), +(-p.y / m).toFixed(3)]); });
+    await mkR(); await H.tool('btn-align'); const st0 = await ev(() => mode + ':' + t2.al.step);
+    for (const [x, y] of [[0, 0], [2, 0], [10, 5], [10, 9]]) await H.click(await H.W(x, y));
+    const cal = (await ptsM()).map(q => q.map(v => Math.round(v * 10) / 10));   /* clics sur des points libres : au pixel près */
+    t.eq('caler sur une référence : le trait 0→2 m posé sur le trait voulu de 4 m vertical (déplacé, tourné de 90°, échelle × 2)', { st0, cal }, { st0: 'align:1', cal: [[10, 5], [10, 9], [8, 9], [8, 5]] });
+    await mkR(); await H.tool('btn-align-st'); for (const [x, y] of [[0, 0], [2, 0]]) await H.click(await H.W(x, y)); await p.keyboard.type('5'); await p.keyboard.press('Space'); await p.waitForTimeout(200);
+    t.eq('étirer dans une direction : 2 m tapés 5 m → allongé dans ce sens seulement, le point fixe ne bouge pas', await ptsM(), [[0, 0], [5, 0], [5, 1], [0, 1]]);
+    const im = await ev(() => { const A = { p1: { x: 0, y: 0 }, p2: { x: 0, y: 10 } }, s = { type: 'bgimage', x: 0, y: 20, w: 40, h: 40, rot: 0 }; selectedShapes = [s]; const X = alStXform(A, { x: 3, y: 15 }); alStOn(s, A, X); selectedShapes = []; return [s.x, s.y, s.w, s.h]; });
+    t.eq('étirer une image importée : seule sa hauteur change (suivant son côté le plus proche), le centre suit', im, [0, 30, 40, 60]);
+    await ev(() => { shapes = []; selectedShapes = []; setMode('select-box'); invalidateCache(); draw(); });
 } };
