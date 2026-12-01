@@ -1326,4 +1326,8 @@ module.exports = { name: 'batiment-3d', timeout: 480, run: async (H, t) => {   /
     t.eq('véranda : paroi alu vitrée et toiture de véranda en vitrage, montants (aucun dans la porte), lisses, chevrons tous les mètres, pignons vitrés ; petits carreaux répartis par travée, profilé réglable', ver, { preset: true, opt: true, roof: true, glass: true, posts: true, rafters: true, yv: true, muntins: true, kept: true });
     t.eq('ensoleillement : soleil d\'équinoxe, pièce à baie sud au soleil autour de midi, pièce fermée jamais, dehors toute la journée ; note, Y, enregistrement', sol,
         { placed: true, sun: true, win: true, closed: true, out: true, cls: true, note: true, y: true, h: true, stale: true, saved: true });
+    // découpe 3D sur la face d'un mur penché : le plan suit la pente du mur (pas la verticale)
+    const cn = await ev(async () => { await loadThree(); const g = new THREE.PlaneGeometry(1, 1); g.rotateY(Math.PI / 2); const mesh = new THREE.Mesh(g), k = Math.tan(20 * Math.PI / 180); mesh.matrixAutoUpdate = false; mesh.matrix.set(1, 0, k, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1); mesh.updateMatrixWorld(true);
+        const n = cut3Normal({ face: { normal: new THREE.Vector3(1, 0, 0) }, object: mesh }); return [n.x, n.y, n.z].map(v => Math.round(v * 1000) / 1000); });
+    t.eq('découpe 3D par la face d\'un mur penché : le plan de coupe est penché comme lui', cn, [0.94, 0, -0.342]);
 } };

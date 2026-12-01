@@ -80,12 +80,14 @@
         function cut3Hits(e) { const cv = V3.renderer.domElement, r = cv.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), V3.camera);
             return ray.intersectObjects(V3.root.children, true).filter(h => h.object.isMesh && h.object.visible !== false && h.face && !(h.object.userData && h.object.userData.pinMark)); }
         const cut3ShapeOf = (o) => { let q = o; while (q) { if (q.userData && q.userData.shape) return q.userData.shape; q = q.parent; } return null; };
+        // normale de la face cliquée dans la scène : par la matrice des normales (un mur penché est cisaillé : sa face n'est plus verticale)
+        function cut3Normal(h) { return h.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(h.object.matrixWorld)).normalize(); }
         function cut3Click(e) { const C = V3.cut3; if (!C) return; const H = cut3Hits(e);
             if (!C.s) { const h = H.find(x => { const s = cut3ShapeOf(x.object); return s && is3DObj(s); }); if (!h) { updateCommandMessageText('DÉCOUPE 3D : cliquez un volume (mur, dalle, toit, poutre…).'); return; }
                 C.s = cut3ShapeOf(h.object); C.h = cut3Real(h.point); selectedShapes = [C.s]; build3DScene(); render3D();
                 updateCommandMessageText('DÉCOUPE 3D — ' + d3ObjName(C.s) + ' : cliquez le plan qui le coupe (une face de mur, de toit, de dalle…) ; le bout cliqué disparaît. Échap : annuler.'); return; }
             const h = H.find(x => cut3ShapeOf(x.object) !== C.s) || H[0]; if (!h) { updateCommandMessageText('DÉCOUPE 3D : cliquez une face (mur, toit, dalle…) qui coupe le volume.'); return; }
-            const nw = h.face.normal.clone().transformDirection(h.object.matrixWorld).normalize(), ex = V3.exag || 1, p = cut3Real(h.point); let n = [nw.x, nw.y, nw.z * ex]; const L = Math.hypot(...n); n = n.map(v => v / L);
+            const nw = cut3Normal(h), ex = V3.exag || 1, p = cut3Real(h.point); let n = [nw.x, nw.y, nw.z * ex]; const L = Math.hypot(...n); n = n.map(v => v / L);
             cut3Apply(C.s, p, n, C.h); }
         // coupe l'objet s (et les couches de son mur) par le plan (p, n) en mm réels ; le côté du point h disparaît. Vérifiée : si rien n'est enlevé, on n'y touche pas.
         function cut3Apply(s, p, n, h) { const d = (h[0] - p[0]) * n[0] + (h[1] - p[1]) * n[1] + (h[2] - p[2]) * n[2]; if (Math.abs(d) < 1) { cut3Stop('DÉCOUPE 3D : le point cliqué est sur le plan ; recommencez en cliquant la partie à enlever.'); return false; }
