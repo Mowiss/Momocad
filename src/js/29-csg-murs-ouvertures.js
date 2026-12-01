@@ -404,9 +404,25 @@
             const k = Math.tan(t * Math.PI / 180) / (exag || 1), nx = A.n.x, ny = -A.n.y, l = Math.hypot(nx, ny) || 1, ax = k * nx / l, ay = k * ny / l, zb = Zm(h.wz.b);
             return new THREE.Matrix4().set(1, 0, ax, -ax * zb, 0, 1, ay, -ay * zb, 0, 0, 1, 0, 0, 0, 0, 1); }
         // repère au plan : une flèche vers le côté où le mur penche, avec l'angle
+        // mur penché vu en plan : le haut du mur (en tirets, il est au-dessus) décalé de hauteur × tan(angle) vers le côté où il penche, ses arêtes inclinées, et la bande qu'il couvre
+        // décalage en plan du sommet d'un mur penché (null : droit ou sans niveaux)
+        function wallTiltOff(h, A0) { const t = wallTilt(h), wz = h.wz || {}; if (!t || !hasZ(wz.b) || !hasZ(wz.t) || !(wz.t > wz.b)) return null; const A = A0 || wallTiltAxis(h); if (!A) return null;
+            const d = mmToWorld(wz.t - wz.b) * Math.tan(Math.abs(t) * Math.PI / 180), s = Math.sign(t); return { dx: A.n.x * s * d, dy: A.n.y * s * d, z: wz.t }; }
+        function wallTiltPlan(ctx, h, A, t, isPrinting) { const G = (A.G || [h]).filter(x => x.loops && x.loops[0] && x.loops[0].length >= 3), wz = h.wz || {}; if (!G.length || !hasZ(wz.b) || !hasZ(wz.t) || !(wz.t > wz.b)) return;
+            const d = mmToWorld(wz.t - wz.b) * Math.tan(Math.abs(t) * Math.PI / 180), s = Math.sign(t), dx = A.n.x * s * d, dy = A.n.y * s * d, ls = camera.zoom; if (d * ls < 1.5) return;
+            let rings = G.map(x => x.loops[0]); const PC = window.polygonClipping;
+            if (PC && G.length > 1) try { const U = PC.union(...G.map(x => [x.loops[0].map(q => [q.x, q.y])])); rings = U.map(P => P[0].slice(0, -1).map(([x, y]) => ({ x, y }))); } catch (e) {}
+            const col = isPrinting ? '#000' : '#bef264'; ctx.save(); ctx.setLineDash([]);
+            if (!isPrinting) { ctx.fillStyle = 'rgba(190,242,100,0.13)'; rings.forEach(R => R.forEach((a, i) => { const b = R[(i + 1) % R.length]; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(b.x + dx, b.y + dy); ctx.lineTo(a.x + dx, a.y + dy); ctx.closePath(); ctx.fill(); })); }   /* la bande balayée par le mur, du pied au sommet */
+            ctx.strokeStyle = col; ctx.lineWidth = 1.2 / ls; ctx.setLineDash([6 / ls, 4 / ls]);
+            rings.forEach(R => { ctx.beginPath(); R.forEach((q, i) => i ? ctx.lineTo(q.x + dx, q.y + dy) : ctx.moveTo(q.x + dx, q.y + dy)); ctx.closePath(); ctx.stroke();   /* le sommet du mur */
+                R.forEach((q, i) => { const a = R[(i + R.length - 1) % R.length], b = R[(i + 1) % R.length], u1x = q.x - a.x, u1y = q.y - a.y, u2x = b.x - q.x, u2y = b.y - q.y, l1 = Math.hypot(u1x, u1y) || 1, l2 = Math.hypot(u2x, u2y) || 1;
+                    if (Math.abs((u1x * u2y - u1y * u2x) / (l1 * l2)) < 0.05) return; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x + dx, q.y + dy); ctx.stroke(); }); });   /* arêtes inclinées, aux angles du mur */
+            ctx.restore(); }
         function drawWallTilt2D(ctx, isPrinting) { const seen = new Set(), ls = camera.zoom;
             shapes.forEach(h => { if (!isWallHatch(h) || !wallTilt(h)) return; const k = h.groupId || h; if (seen.has(k)) return; seen.add(k); const l = layers.find(x => x.id === (h.layerId || 'layer-0')); if ((l && l.visible === false) || lvlHidden(h)) return;
-                const A = wallTiltAxis(h); if (!A) return; const t = wallTilt(h), s = Math.sign(t), nx = A.n.x * s, ny = A.n.y * s, L = 34 / ls, x0 = A.c.x, y0 = A.c.y, x1 = x0 + nx * L, y1 = y0 + ny * L, hw = 7 / ls;
+                const A = wallTiltAxis(h); if (!A) return; const t = wallTilt(h), s = Math.sign(t), nx = A.n.x * s, ny = A.n.y * s, L = 34 / ls;
+                wallTiltPlan(ctx, h, A, t, isPrinting); const x0 = A.c.x, y0 = A.c.y, x1 = x0 + nx * L, y1 = y0 + ny * L, hw = 7 / ls;
                 ctx.save(); ctx.setLineDash([]); ctx.strokeStyle = ctx.fillStyle = isPrinting ? '#000' : '#bef264'; ctx.lineWidth = 2 / ls; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
                 ctx.beginPath(); ctx.moveTo(x1 + nx * hw, y1 + ny * hw); ctx.lineTo(x1 - ny * hw * 0.7, y1 + nx * hw * 0.7); ctx.lineTo(x1 + ny * hw * 0.7, y1 - nx * hw * 0.7); ctx.closePath(); ctx.fill();
                 ctx.font = `bold ${12 / ls}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const tx = x1 + nx * 18 / ls, ty = y1 + ny * 18 / ls, txt = nfr(Math.abs(t), Math.abs(t) % 1 ? 1 : 0) + '°';

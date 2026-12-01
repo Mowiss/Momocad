@@ -33,6 +33,8 @@
                 if (snapSettings.center && (s.type === 'circle' || s.type === 'arc' || s.type === 'basemap')) pts.push({x: s.x, y: s.y});
                 if (snapSettings.center && s.type === 'poly' && s.ell) { const c = shapeCenterOf(s); if (c) pts.push(c); }
                 if (snapSettings.endpoint && s.type === 'bgimage') pts.push(...bgCorners(s));
+                if ((snapSettings.endpoint || snapSettings.midpoint) && isWallHatch(s) && s.wz && s.wz.tilt && s.loops && s.loops[0]) { const o = wallTiltOff(s); if (o) { const L = s.loops[0];   /* mur penché : les angles (et milieux) de son sommet, vus en plan, avec leur altitude */
+                    L.forEach((q, i) => { if (snapSettings.endpoint) pts.push({ x: q.x + o.dx, y: q.y + o.dy, z: o.z }); if (snapSettings.midpoint) { const b = L[(i + 1) % L.length]; pts.push({ x: (q.x + b.x) / 2 + o.dx, y: (q.y + b.y) / 2 + o.dy, z: o.z }); } }); } }
                 if (snapSettings.endpoint && s.type === 'mesh') pts.push(...meshCorners(s));
                 if (snapSettings.endpoint && s.type === 'line' && s.wall) wallBands(s, 0, 0).forEach(b => b.pts.forEach(q => pts.push({ x: q[0], y: q[1] })));
                 // points nez / pied des talus générés autour des plateformes
