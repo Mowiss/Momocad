@@ -1,7 +1,7 @@
         // ---- STUDIO PHOTO : cadrer une photo de la maquette (format, focale, vues enregistrées), la photo 360° et ses réglages, puis le RENDU :
         //      scène affinée (terrain lissé et plus fin, arbres détaillés, herbe en 3D aux couleurs de la photo du fond), ombres portées douces
         //      et lumière du ciel, calculées passe après passe (chaque passe décale un peu la caméra, le soleil et le ciel ; la moyenne lisse tout).
-        const ST_FMT = { '16:9': [16, 9], '3:2': [3, 2], '4:3': [4, 3], 'A3': [1.4142, 1], '1:1': [1, 1] };
+        const ST_FMT = { '16:9': [16, 9], '3:2': [3, 2], '4:3': [4, 3], 'A3': [1.4142, 1], '1:1': [1, 1], '9:16': [9, 16] };
         const ST_RES = { hd: [1280, 'HD'], fhd: [1920, 'Full HD'], k2: [2560, '2K'], k4: [3840, '4K'] };
         const RD_Q = {
             rapide: { n: 'Rapide', d: 'aperçu', spp: 6, sh: 2048, soft: 0.004, sky: 0, grass: 0, tree: 1, terr: 1 },
@@ -14,7 +14,7 @@
         const ST_DENS = { faible: ['Clair', 0.5], normale: ['Normal', 1], dense: ['Dense', 1.8] };
         /* profondeur de champ : ouverture discrète (quelques cm) ; le point visé reste net, le lointain et le tout-près s'adoucissent sans dédoubler l'image */
         function dofAperture(dF, f) { return Math.min(0.12, Math.max(0.005, dF * 0.0035 * 35 / Math.max(18, f || 35))); }
-        function studioNew() { return { fmt: '16:9', f: 35, res: 'fhd', q: 'standard', sh: true, grass: true, tree: true, fin: true, thirds: true, views: [], grassH: 12, grassN: 250, earth: true, granS: 38, earthP: 50, earthCol: null, riv: true, wave: true, realHD: true, bed: true, dof: false, haze: false, leaf: true }; }
+        function studioNew() { return { fmt: '16:9', f: 35, res: 'fhd', q: 'standard', sh: true, grass: true, tree: true, fin: true, thirds: true, views: [], grassH: 12, grassN: 250, earth: true, granS: 38, earthP: 50, earthCol: null, riv: true, wave: true, realHD: true, bed: true, dof: false, haze: false, leaf: true, refl: true }; }
         let studio = studioNew();
         let stPano = { on: false, h: 1.6, d: 400, rot: 0 }; try { Object.assign(stPano, JSON.parse(localStorage.getItem('momocad-stpano') || '{}')); } catch (e) {} stPano.on = false;   /* la photo d'horizon se règle dans Décor */
         function stPanoSave() { try { localStorage.setItem('momocad-stpano', JSON.stringify(stPano)); } catch (e) {} }
@@ -87,7 +87,7 @@
                 + sec('eau', 'Eau et rives', `<div class="st-mos">${tg('wave', 'Vaguelettes')}${tg('riv', 'Rochers et roseaux')}${tg('bed', 'Fond : rochers, algues, poissons')}</div>`)
                 + sec('rendu', 'Rendu', `<div class="st-lab">Qualité</div><div class="st-mos st-mos5">${Object.keys(RD_Q).map(k => tile('q-' + k, RD_Q[k].n, studio.q === k, `stSet('q', '${k}')`)).join('')}</div>
                 <div class="st-lab">Taille</div>${vSeg(Object.keys(ST_RES).map(k => [k, ST_RES[k][1]]), studio.res, "stSet('res', '$')")}
-                <div class="st-mos" style="margin-top:8px">${tg('sh', 'Ombres portées')}${tg('tree', 'Arbres détaillés')}${tg('leaf', 'Arbres HD (feuilles)')}${realOn() ? tg('realHD', 'Relief réel HD') : ''}${tg('fin', 'Finition photo')}${tg('dof', 'Profondeur de champ')}${tg('haze', 'Brume du lointain')}</div>
+                <div class="st-mos" style="margin-top:8px">${tg('sh', 'Ombres portées')}${tg('tree', 'Arbres détaillés')}${tg('leaf', 'Arbres HD (feuilles)')}${realOn() ? tg('realHD', 'Relief réel HD') : ''}${tg('refl', 'Reflets sur les vitres')}${tg('fin', 'Finition photo')}${tg('dof', 'Profondeur de champ')}${tg('haze', 'Brume du lointain')}</div>
                 <div class="mf-hint">${Q.n} : ${Q.d} · ${Q.spp} passes · ${w} × ${h} px</div>`);
             v3PanelShow('studio', html); stPreview('grass'); stPreview('earth'); }
         const stGrassTxt = (v) => +v >= 700 ? 'moquette' : Math.round(+v) + ' /m²';
@@ -246,6 +246,11 @@
                     const U = Wm[0].material.userData.refl; if (U) {   // plan du miroir : l'eau la plus proche du point visé
                         let best = null; Wm.forEach(o => { const b = new THREE.Box3().setFromObject(o), d = b.distanceToPoint(C); if (!best || d < best.d) best = { d, z: (b.min.z + b.max.z) / 2 }; });
                         RD.refl = { U, z: best.z, W: Wm, cam: new THREE.PerspectiveCamera(), rt: new THREE.WebGLRenderTarget(Math.max(64, Math.round(W / 2)), Math.max(64, Math.round(H / 2))) }; } } }
+                // reflets sur les vitres : le ciel, le terrain, les arbres et les façades autour, capturés une fois depuis le milieu des vitrages visibles ; la vitre reste transparente
+                if (studio.refl !== false) { const Gm = []; V3.root.traverse(o => { if (o.isMesh && o.visible && o.material && o.material.userData && o.material.userData.glass) Gm.push(o); }); if (Gm.length) {
+                    const bb = new THREE.Box3(); Gm.forEach(o => bb.expandByObject(o)); const cp = bb.getCenter(new THREE.Vector3()); cp.x = Math.max(bb.min.x, Math.min(bb.max.x, C.x)); cp.y = Math.max(bb.min.y, Math.min(bb.max.y, C.y));
+                    const crt = new THREE.WebGLCubeRenderTarget(Math.min(512, mx)), cc = new THREE.CubeCamera(0.2, rc.far, crt); cc.position.copy(cp); V3.scene.add(cc); Gm.forEach(o => { o.visible = false; }); rdLightAt(V3.sun, C, S0, rr); v3EnvPlace({ position: cp, far: rc.far }); cc.update(R, V3.scene); Gm.forEach(o => { o.visible = true; }); V3.scene.remove(cc); RD.crtG = crt;
+                    const MM = new Map(); Gm.forEach(o => { const m0 = o.material; let m = MM.get(m0); if (!m) { m = new THREE.MeshPhongMaterial({ color: m0.color.clone().multiplyScalar(0.85), envMap: crt.texture, combine: THREE.MixOperation, reflectivity: 0.42, specular: 0xffffff, shininess: 140, transparent: true, opacity: Math.max(m0.opacity, 0.5), depthWrite: false, side: m0.side }); m.userData.glass = 1; MM.set(m0, m); } o.material = m; o.castShadow = false; }); } }
                 const gl = R.getContext(), buf = new Uint8Array(W * H * 4), acc = new Float32Array(W * H * 3), px = RD.prev.getContext('2d'), tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H; const tx = tmp.getContext('2d');
                 const hal = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
                 const perp = (d) => { const a = Math.abs(d.z) < 0.9 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0), u = new THREE.Vector3().crossVectors(d, a).normalize(), v = new THREE.Vector3().crossVectors(d, u); return [u, v]; };

@@ -264,6 +264,7 @@
                 const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3)); return g;
             } catch (e) { return null; }
         }
+        const glassTag = (m) => { m.userData.glass = 1; return m; };   /* vitrage : reçoit les reflets au rendu */
         // menuiserie d'une ouverture : cadre 6 cm, vitrage (fenêtre) ou vantail bois (porte), au milieu de l'épaisseur du mur
         function joinery3D(root, w, o, P, Zm, exag) {
             if (o.kind === 'baie') return;   // baie libre : rien dans le trou
@@ -291,7 +292,7 @@
                     const pv = new THREE.Group(); pv.position.set(A.x + u.x * ps + n.x * pn, A.y + u.y * ps + n.y * pn, 0); pv.rotation.z = ang; pv.userData.door = { a0: ang, open: false, to: ang, sw: (hb ? -dir : dir) * Math.PI / 2 };
                     if (!o.vit) { const m = new THREE.Mesh(...tx(new THREE.BoxGeometry(a1 - a0, 0.04, z1 - f - z0), tm2)); m.position.set((hb ? -1 : 1) * (a1 - a0) / 2, 0, (z0 + z1 - f) / 2); m.userData.opening = o; m.userData.leaf = o; pv.add(m); }
                     else { /* porte vitrée : montants et traverses autour d'une grande glace (soubassement plein en bas) ; tout le vantail tourne sur ses gonds */ const W = a1 - a0, zt = z1 - f, sx = hb ? -1 : 1, st = Math.min(0.11, W / 5), rt = Math.min(0.11 * exag, (zt - z0) / 8), rb2 = Math.min(0.22 * exag, (zt - z0) / 5),
-                            glass = new THREE.MeshLambertMaterial({ color: 0x9ccbf0, transparent: true, opacity: 0.38, depthWrite: false }), part = (x0, x1, b0, b1, d, mat) => { if (x1 - x0 < 1e-4 || b1 - b0 < 1e-4) return; const q = new THREE.Mesh(...(mat === glass ? [new THREE.BoxGeometry(x1 - x0, d, b1 - b0), mat] : tx(new THREE.BoxGeometry(x1 - x0, d, b1 - b0), mat))); q.position.set(sx * (x0 + x1) / 2, 0, (b0 + b1) / 2); q.userData.opening = o; q.userData.leaf = o; pv.add(q); };
+                            glass = glassTag(new THREE.MeshLambertMaterial({ color: 0x9ccbf0, transparent: true, opacity: 0.38, depthWrite: false })), part = (x0, x1, b0, b1, d, mat) => { if (x1 - x0 < 1e-4 || b1 - b0 < 1e-4) return; const q = new THREE.Mesh(...(mat === glass ? [new THREE.BoxGeometry(x1 - x0, d, b1 - b0), mat] : tx(new THREE.BoxGeometry(x1 - x0, d, b1 - b0), mat))); q.position.set(sx * (x0 + x1) / 2, 0, (b0 + b1) / 2); q.userData.opening = o; q.userData.leaf = o; pv.add(q); };
                         part(0, st, z0, zt, 0.04, tm2); part(W - st, W, z0, zt, 0.04, tm2); part(st, W - st, zt - rt, zt, 0.04, tm2); part(st, W - st, z0, z0 + rb2, 0.04, tm2); part(st, W - st, z0 + rb2, zt - rt, 0.01, glass); }
                     /* POIGNÉE : une béquille sur chaque face, à 1 m du sol, côté opposé aux gonds ; elle suit le vantail quand il s'ouvre */
                     { const W = a1 - a0, sx = hb ? -1 : 1, hx = sx * Math.max(W / 2, W - 0.075), hz = Math.min(z0 + 1.0 * exag, (z0 + z1 - f) / 2 + 0.4 * exag), metal = new THREE.MeshLambertMaterial({ color: 0xc7ccd1, emissive: 0x1f2328 });
@@ -301,10 +302,10 @@
                             part(0.13, 0.022, 0.022 * exag, hx - sx * 0.055, fc * 0.075, hz); }); }   // béquille, tournée vers les gonds
                     root.add(pv); } }
             if (!door && o.fixe) { box(s0, s1, z0, z0 + f, 0.07, frame);   /* châssis fixe : le dormant et une seule glace, sans ouvrant ni montant */
-                const glass = new THREE.MeshLambertMaterial({ color: 0x9ccbf0, transparent: true, opacity: 0.38, depthWrite: false }); box(s0 + f, s1 - f, z0 + f, z1 - f, 0.01, glass); }
+                const glass = glassTag(new THREE.MeshLambertMaterial({ color: 0x9ccbf0, transparent: true, opacity: 0.38, depthWrite: false })); box(s0 + f, s1 - f, z0 + f, z1 - f, 0.01, glass); }
             else if (!door) { box(s0, s1, z0, z0 + f, 0.07, frame);
                 /* fenêtre coulissante : deux vantaux sur deux rails décalés dans l'épaisseur, qui se recouvrent au milieu ; vue Momo : E ou clic, le vantail visé glisse devant l'autre */
-                const glass = new THREE.MeshLambertMaterial({ color: 0x9ccbf0, transparent: true, opacity: 0.38, depthWrite: false }), a0 = s0 + f, a1 = s1 - f, zb = z0 + f, zt = z1 - f, ov = Math.min(0.04, (a1 - a0) / 8), wS = (a1 - a0 + ov) / 2, fs = Math.min(0.035, wS / 5, (zt - zb) / 5);
+                const glass = glassTag(new THREE.MeshLambertMaterial({ color: 0x9ccbf0, transparent: true, opacity: 0.38, depthWrite: false })), a0 = s0 + f, a1 = s1 - f, zb = z0 + f, zt = z1 - f, ov = Math.min(0.04, (a1 - a0) / 8), wS = (a1 - a0 + ov) / 2, fs = Math.min(0.035, wS / 5, (zt - zb) / 5);
                 if (wS > 1e-3 && zt - zb > 1e-3) [[a0 + wS / 2, -0.022, 1], [a1 - wS / 2, 0.022, -1]].forEach(([c, off, sg]) => { const pv = new THREE.Group(), bx = A.x + u.x * c + n.x * (tm + off), by = A.y + u.y * c + n.y * (tm + off);
                     pv.position.set(bx, by, 0); pv.rotation.z = ang; pv.userData.door = { slide: true, op: o, open: false, cur: 0, to: 0, dx: sg * Math.max(0, wS - ov - fs), bx, by, ux: u.x, uy: u.y };
                     const bar = (x0, x1, b0, b1, d, mat) => { if (x1 - x0 < 1e-4 || b1 - b0 < 1e-4) return; const m = new THREE.Mesh(...tx(new THREE.BoxGeometry(x1 - x0, d, b1 - b0), mat)); m.position.set((x0 + x1) / 2, 0, (b0 + b1) / 2); m.userData.opening = o; m.userData.leaf = o; pv.add(m); };

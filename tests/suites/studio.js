@@ -267,6 +267,16 @@ module.exports = { name: 'studio', timeout: 600000, run: async (H, t) => {
         try { await studioRender(); for (let i = 0; i < 300 && RD; i++) await new Promise(r => setTimeout(r, 100)); } finally { window.rdReflUpdate = k; }
         studio.q = kq; studio.res = kr; studioClose(); try { rdClose(); } catch (e) {} shapes = keep; tinCache = null; invalidateCache(); build3DScene(); return { passes: n >= RD_Q.rapide.spp, on }; });
     t.eq('eau au rendu : reflet en miroir des objets proches, recalculé à chaque passe', rf, { passes: true, on: true });
+    // reflets sur les vitres au rendu (case du Rendu, cochée d'origine) : les vitrages reçoivent le décor capturé autour ; décochée, rien
+    const vr = await ev(async () => { const keep = shapes, kq = studio.q, kr = studio.res; shapes = []; const m = mmToWorld(1000);
+        shapes.push(...wallChainShapes([{ x: 0, y: 0 }, { x: 6 * m, y: 0 }], { align: 'gauche', layers: [{ mat: 'verre', e: 70 }] }, false, 'layer-0', 'gv', null)); shapes.filter(x => x.wallMat).forEach(x => x.wz = { b: 100000, t: 102500 });
+        shapes.push({ type: 'poly', layerId: 'layer-0', points: [[-2, 6], [8, 6], [8, 9], [-2, 9]].map(([x, y]) => ({ x: x * m, y: -y * m })), solid: { kind: 'box', H: 4000 }, zk: 1 });
+        invalidateCache(); await open3D(); await studioOpen(); studio.q = 'rapide'; studio.res = 'hd'; V3.az = Math.PI; V3.el = 0.15; V3.dist = 18; const bb = new THREE.Box3().setFromObject(V3.root); bb.getCenter(V3.target); render3D();
+        const run = async (on) => { studio.refl = on; let seen = false; const iv = setInterval(() => { if (!V3.root) return; V3.root.traverse(o => { if (o.isMesh && o.material && o.material.userData && o.material.userData.glass && o.material.envMap) seen = true; }); }, 30);
+            try { studioRender(); for (let i = 0; i < 300 && RD; i++) await new Promise(r => setTimeout(r, 50)); } finally { clearInterval(iv); } return seen; };
+        const r = { def: studioNew().refl === true, on: await run(true), off: await run(false), tile: /Reflets sur les vitres/.test(document.getElementById('t2-panel') ? document.getElementById('t2-panel').textContent : '') };
+        studio.refl = true; studio.q = kq; studio.res = kr; studioClose(); try { rdClose(); } catch (e) {} shapes = keep; invalidateCache(); build3DScene(); return r; });
+    t.eq('reflets sur les vitres au rendu : cochés d\'origine, les vitrages reflètent le décor ; décochés, rien', vr, { def: true, on: true, off: false, tile: true });
     // volet 3D allégé : Affichage en mosaïque d'aperçus (plus d'exagération ni de coupe en perspective), pas de photo 360° au studio (elle est dans Décor) ;
     // eau : fond (rochers, algues, poissons) ; rendu : profondeur de champ et brume du lointain
     const v3u = await ev(async () => { const keep = shapes, kq = studio.q, r = {}; shapes = []; const m = mmToWorld(1000), TN = ensureLayer('Terrain naturel', '#bef264');

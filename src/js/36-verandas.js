@@ -5,7 +5,7 @@
         function verIsWall(o) { return !!o && o.wallMat === 'verre' && o.type === 'hatch'; }
         function verIsRoof(o) { return !!o && o.solid && o.solid.kind === 'roof' && !!(o.roofDef && o.roofDef.o && o.roofDef.o.ver); }
         function verIsGlass(o) { return verIsWall(o) || (!!o && (!!(o.roofDef && o.roofDef.o && o.roofDef.o.ver) || o.ver === 1)); }   /* pans et pignons comblés d'un toit de véranda */
-        function verGlass() { return new THREE.MeshLambertMaterial({ color: 0xcfe8f7, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide }); }
+        function verGlass() { const m = new THREE.MeshLambertMaterial({ color: 0xcfe8f7, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide }); m.userData.glass = 1; return m; }
         function verAlu() { return new THREE.MeshLambertMaterial({ color: VER_ALU }); }
         // une barre droite d'une extrémité à l'autre (repère de la scène), section w × h (m), h dans le plan vertical qui la contient
         function verBar(A, B, w, h, mat) { const L = A.distanceTo(B); if (L < 1e-4) return null; const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, L), mat); m.position.copy(A).add(B).multiplyScalar(0.5);

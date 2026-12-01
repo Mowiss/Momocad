@@ -30,7 +30,7 @@
             mo.querySelector('#ph-momo').addEventListener('click', () => { if (!phPinch) mcToast('Garde le doigt sur Momo et fais-le glisser sur le plan, à l\'endroit où tu veux te promener.', null, 3500); });
             // balade : joystick + zone du regard + ✕, posés sur la vue 3D
             const v = document.getElementById('view3d'), fp = document.createElement('div'); fp.id = 'ph-fps';
-            fp.innerHTML = '<div id="ph-look"></div><div id="ph-joy"><div id="ph-knob"></div></div><button type="button" id="ph-x" title="Retour au plan" onclick="phFpsExit()">✕</button><div id="ph-fps-t">Joystick : marcher · glisser : regarder · toucher une porte : l\'ouvrir</div>';
+            fp.innerHTML = '<div id="ph-look"></div><div id="ph-joy"><div id="ph-knob"></div></div><button type="button" id="ph-x" title="Retour au plan" onclick="phFpsExit()">✕</button><button type="button" id="ph-photo" title="Photo rendue en Full HD, toutes options" onclick="phPhoto()">📷</button><div id="ph-fps-t">Joystick : marcher · glisser : regarder · toucher une porte : l\'ouvrir</div>';
             if (v) v.appendChild(fp); phFpsTouch(fp); phPlanTouch(); phRefresh(); phEmptyRefresh(); phEmbedLoad();
             window.addEventListener('resize', () => setTimeout(() => { try { resizeCanvas(); draw(); if (is3DOpen()) place3D(); } catch (e) {} }, 120));
             setInterval(phRefresh, 1200); }
@@ -72,6 +72,11 @@
         // ouvert depuis un tout-en-un : le plan est dans la page, il s'affiche tout de suite
         function phEmbedLoad() { const e = document.getElementById('mc-embed'); if (!e) return false; let o = null; try { o = JSON.parse(e.textContent); } catch (er) { return false; } if (!o || !o.data) return false;
             const f = new File([o.data], (o.name || 'plan') + '.json', { type: 'application/json' }); setTimeout(() => phOpenFile(f, f.name), 300); return true; }
+        // 📷 de la balade : un rendu photo Full HD, qualité Standard, toutes les options (ombres, herbe, arbres HD, reflets, finition, brume…), barre d'avancement, puis le PNG
+        async function phPhoto() { if (typeof RD !== 'undefined' && RD) return; if (!V3 || !V3.root) return; const keep = JSON.stringify(studio), rs0 = V3.rdSize, port = innerHeight > innerWidth;
+            Object.assign(studio, { q: 'standard', res: 'fhd', fmt: port ? '9:16' : '16:9', sh: true, grass: true, tree: true, leaf: true, fin: true, refl: true, earth: true, riv: true, wave: true, realHD: true, bed: true, haze: true }); if (port && !rs0) V3.rdSize = [1080, 1920];
+            try { await studioRender(); } catch (e) { mcIncident(e, 'photo du téléphone'); } finally { V3.rdSize = rs0; studio = Object.assign(studioNew(), JSON.parse(keep)); }
+            if (typeof RD_LAST !== 'undefined' && RD_LAST) rdSave(); }
         function phOpenPick() { document.getElementById('ph-file').click(); }
         async function phOpenFile(f, name) { name = name || f.name; let ok = false; try { ok = await loadFileObject(f, name); } catch (e) { mcToast('Impossible d\'ouvrir « ' + name + ' » : ' + (e.message || e)); return; }
             if (ok === false) return; try { const L = document.getElementById('file-name-label'); if (L && !L.textContent.trim()) L.textContent = name; } catch (e) {} phFile = f instanceof File ? f : new File([f], name, { type: 'application/json' }); phDbPut({ name, t: Date.now(), size: f.size || 0, blob: f }).then(phEmptyRefresh);   /* copie gardée dans « Mes plans » */ try { if (V3 && is3DOpen()) close3D(); } catch (e) {} phFit(); phRefresh(true); }

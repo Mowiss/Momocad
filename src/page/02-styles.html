@@ -552,6 +552,8 @@ body.mc-phone.v3fps #ph-fps { display: block; position: absolute; inset: 0; z-in
 #ph-knob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: #f9fafbdd; border: 3px solid #1f2937; box-shadow: 0 4px 10px #0008; transition: transform .08s; }
 #ph-joy.on #ph-knob { transition: none; background: #bef264; border-color: #1a2e05; }
 #ph-x { position: absolute; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 12px); width: 48px; height: 48px; border-radius: 24px; background: #111827dd; border: 1px solid #6b7280; color: #f9fafb; font: 700 22px system-ui, sans-serif; }
+#ph-photo { position: absolute; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 70px); width: 48px; height: 48px; border-radius: 24px; background: #111827dd; border: 1px solid #6b7280; color: #f9fafb; font: 22px system-ui, sans-serif; }
+body.mc-phone #rd-ov { position: fixed; z-index: 70; } body.mc-phone #rd-ov .rd-card { width: 96%; }
 #ph-fps-t { position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 18px); transform: translateX(-50%); max-width: 62%; padding: 4px 10px; border-radius: 10px; background: #111827bb; color: #e5e7eb; font: 600 12px system-ui, sans-serif; text-align: center; pointer-events: none; animation: ph-fade 1s ease-in 6s forwards; }
 @keyframes ph-fade { to { opacity: 0; } }
 @media (orientation: landscape) {
