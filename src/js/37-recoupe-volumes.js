@@ -89,10 +89,21 @@
             const h = H.find(x => cut3ShapeOf(x.object) !== C.s) || H[0]; if (!h) { updateCommandMessageText('DÉCOUPE 3D : cliquez une face (mur, toit, dalle…) qui coupe le volume.'); return; }
             const nw = cut3Normal(h), ex = V3.exag || 1, p = cut3Real(h.point); let n = [nw.x, nw.y, nw.z * ex]; const L = Math.hypot(...n); n = n.map(v => v / L);
             cut3Apply(C.s, p, n, C.h); }
+        // le tronçon de mur cliqué et ses couches (pas tout le mur fusionné : un autre tronçon, en retour ou plus loin, garde sa forme)
+        function wallSegMates(s) { const G = shapes.filter(x => x.groupId === s.groupId && is3DObj(x)), Hs = G.filter(x => x.type === 'hatch' && x.loops && x.loops[0] && x.loops[0].length >= 3); if (!s.loops || !s.loops[0]) return G;
+            const ax = (h) => { const L = h.loops[0]; let cx = 0, cy = 0; L.forEach(q => { cx += q.x; cy += q.y; }); cx /= L.length; cy /= L.length; let a = 0, b = 0, c = 0; L.forEach(q => { const dx = q.x - cx, dy = q.y - cy; a += dx * dx; b += dx * dy; c += dy * dy; });
+                const th = 0.5 * Math.atan2(2 * b, a - c), ux = Math.cos(th), uy = Math.sin(th); let t0 = Infinity, t1 = -Infinity, w0 = Infinity, w1 = -Infinity; L.forEach(q => { const t = (q.x - cx) * ux + (q.y - cy) * uy, w = -(q.x - cx) * uy + (q.y - cy) * ux; t0 = Math.min(t0, t); t1 = Math.max(t1, t); w0 = Math.min(w0, w); w1 = Math.max(w1, w); });
+                return { cx, cy, ux, uy, t0, t1, len: t1 - t0, wid: w1 - w0 }; };
+            const A = ax(s), near = mmToWorld(800), M = new Set([s]);
+            Hs.forEach(x => { if (x === s) return; const B = ax(x), par = Math.abs(A.ux * B.uy - A.uy * B.ux) < 0.035, off = Math.abs(-(B.cx - A.cx) * A.uy + (B.cy - A.cy) * A.ux), tb = (B.cx - A.cx) * A.ux + (B.cy - A.cy) * A.uy;
+                if (par && off < near && tb + B.len / 2 > A.t0 && tb - B.len / 2 < A.t1) M.add(x); });   /* couches parallèles du même tronçon */
+            const eps = mmToWorld(3), touch = (a, b) => a.loops[0].some(p => b.loops[0].some(q => Math.hypot(p.x - q.x, p.y - q.y) < eps));
+            Hs.forEach(x => { if (M.has(x)) return; const B = ax(x); if (B.len > Math.max(B.wid * 1.6, mmToWorld(600))) return; if ([...M].some(m => touch(m, x))) M.add(x); });   /* petits morceaux d'angle collés au tronçon */
+            return G.filter(x => M.has(x)); }
         // coupe l'objet s (et les couches de son mur) par le plan (p, n) en mm réels ; le côté du point h disparaît. Vérifiée : si rien n'est enlevé, on n'y touche pas.
         function cut3Apply(s, p, n, h) { const d = (h[0] - p[0]) * n[0] + (h[1] - p[1]) * n[1] + (h[2] - p[2]) * n[2]; if (Math.abs(d) < 1) { cut3Stop('DÉCOUPE 3D : le point cliqué est sur le plan ; recommencez en cliquant la partie à enlever.'); return false; }
             const k = d > 0 ? -1 : 1, nk = n.map(v => v * k);   // normale tournée vers le côté gardé
-            const T = s.wallMat && s.groupId ? shapes.filter(x => x.groupId === s.groupId && is3DObj(x)) : [s], vol = (o) => { try { const t = objTrisMM(o); return t ? signedVol(t) / 1e9 : 0; } catch (er) { return 0; } }, v0 = T.map(vol);
+            const T = s.wallMat && s.groupId ? wallSegMates(s) : [s], vol = (o) => { try { const t = objTrisMM(o); return t ? signedVol(t) / 1e9 : 0; } catch (er) { return 0; } }, v0 = T.map(vol);
             const vert = Math.abs(nk[2]) < 1e-3, keep = T.map(o => ({ cuts: o.cuts, cut3: o.cut3 }));
             T.forEach(o => { if (vert) { const hx = Math.hypot(nk[0], nk[1]) || 1, ux = -nk[1] / hx, uy = nk[0] / hx, W = (x, y) => ({ x: mmToWorld(x), y: -mmToWorld(y) });
                     o.cuts = (o.cuts || []).concat([{ a: W(p[0], p[1]), b: W(p[0] + ux * 1000, p[1] + uy * 1000), k: W(p[0] + nk[0] / hx * 1000, p[1] + nk[1] / hx * 1000) }]); }
