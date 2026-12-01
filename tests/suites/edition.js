@@ -179,5 +179,10 @@ module.exports = { name: 'edition', run: async (H, t) => {
         const px = (x, y) => Array.from(c2.getContext('2d').getImageData(Math.round((x - (s.x - s.w / 2)) / s.w * (c2.width - 1)), Math.round((y - (s.y - s.h / 2)) / s.h * (c2.height - 1)), 1, 1).data);
         return { ok, w: Math.round(s.w), h: Math.round(s.h), lu: !s.pdfTopo, bleuEnBas: px(70, 19)[2] > 200, rougeEnHaut: px(10, 1)[0] > 200, videEnHaut: px(70, 1)[3] < 30 }; });
     t.eq('retendre une image : redessinée déformée (le bas tiré à droite), les cotes lues dans le PDF retirées', wi, { ok: true, w: 80, h: 20, lu: true, bleuEnBas: true, rougeEnHaut: true, videEnHaut: true });
+    // test d'écoulement et sonde d'ensoleillement : lancés depuis Σ Calculs, plus dans la palette
+    const cx = await ev(async () => { const vis = (id) => { const b = document.getElementById(id); return !!b && b.offsetParent !== null; }, r = { palette: !vis('btn-sonde') && !vis('btn-ecoul') };
+        openSolNote(); await new Promise(res => setTimeout(res, 150)); const bs = [...document.querySelectorAll('#tm-body button')].find(b => /Poser une sonde/.test(b.textContent)); r.solBtn = !!bs; bs && bs.click(); r.sonde = mode === 'sonde'; setMode('select-box');
+        openPluvio(); await new Promise(res => setTimeout(res, 150)); r.ecBtn = [...document.querySelectorAll('#tm-actions button')].some(b => /Test d.écoulement/.test(b.textContent)); closeTopoModal(); return r; });
+    t.eq('Σ Calculs : sonde ☀ et test d\'écoulement lancés depuis leur onglet, plus dans la palette', cx, { palette: true, solBtn: true, sonde: true, ecBtn: true });
     await ev(() => { shapes = []; selectedShapes = []; setMode('select-box'); invalidateCache(); draw(); });
 } };

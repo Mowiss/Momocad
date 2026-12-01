@@ -164,6 +164,7 @@
         const V3_KEEP_ST = { hit: 0, miss: 0 };
         function v3KeepDrop(g) { if (g.parent) g.parent.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); [].concat(o.material || []).forEach(m => { if (m && m.dispose) m.dispose(); }); }); }
         function build3DScene() {
+            if (V3) V3._facSig = null;   /* la scène des façades texturées est à refaire */
             if (!V3 || V3.holdBuild) return;
             if (typeof layoutOn !== 'undefined' && layoutOn && lpSpace === 'paper' && !V3.inModel) { V3.inModel = true; try { return withModel(build3DScene); } finally { V3.inModel = false; } }   // fenêtre 3D de la mise en page : toujours la maquette
             if (V3.root) { V3.scene.remove(V3.root); V3.root.children.filter(c => c.userData.gcKeep).forEach(c => V3.root.remove(c));   /* groupes gardés (arbres, bâti) : pas jetés */

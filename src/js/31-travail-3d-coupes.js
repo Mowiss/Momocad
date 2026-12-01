@@ -442,7 +442,7 @@
         function facTexImage(D) { if (!window.THREE || !D || !(D.u1 > D.u0) || !(D.z1 > D.z0)) return null; const el = document.getElementById('view3d'); if (!el) return null;
             const was = el.style.display, vis0 = el.style.visibility, open = typeof is3DOpen === 'function' && is3DOpen(); if (!open) { el.style.visibility = 'hidden'; el.style.display = 'block'; }
             const hid = []; let R = null, keep = null;
-            try { place3D(); if (!V3) init3D(); build3DScene(); if (!V3 || !V3.root) return null; V3.root.updateMatrixWorld(true); R = V3.renderer; const rp = V3.root.position, ex = V3.exag || 1, sz = new THREE.Vector2(); R.getSize(sz);
+            try { place3D(); if (!V3) init3D(); const fsig = open ? null : secModelSig(); if (V3 && (open || !V3.root || V3._facSig !== fsig)) { build3DScene(); V3._facSig = fsig; } if (!V3 || !V3.root) return null;   /* plusieurs façades de suite : la scène n'est construite qu'une fois */ V3.root.updateMatrixWorld(true); R = V3.renderer; const rp = V3.root.position, ex = V3.exag || 1, sz = new THREE.Vector2(); R.getSize(sz);
                 keep = { w: sz.x, h: sz.y, pr: R.getPixelRatio(), bg: V3.scene.background, fog: V3.scene.fog, cp: R.clippingPlanes, cc: R.getClearColor(new THREE.Color()).getHex(), ca: R.getClearAlpha() };
                 V3.root.traverse(o => { if ((o.isLine || o.isLineSegments || o.isPoints || o.isSprite) && o.visible) { o.visible = false; hid.push(o); } });   // traits et repères de la 3D : la façade a déjà les siens
                 /* seul le bâtiment de la façade : les autres bâtiments, arbres, voisins et le terrain 3D sont cachés (le terrain fini est dessiné en trait par la façade) */
