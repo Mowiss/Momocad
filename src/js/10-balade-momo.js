@@ -429,7 +429,7 @@
             try { const seen = new Set(); vis.filter(x => isWallHatch(x) && is3DObj(x)).forEach(w => wallOpeningsFor(w).forEach(o => { if (seen.has(o) || !o.pts || opHidden(o)) return; seen.add(o); joinery3D(shRoot(w), w, o, P, Zm, exag); })); } catch (e) { console.error(e); }
             // plateformes : dalle plane à leur cote (bord net)
             zones.forEach(Zo => {
-                let gm;
+                let gm; { const io = FM.P.indexOf(Zo); if (io >= 0 && FM.P.some(Zq => Zq !== Zo && Zq.fosseOf && Zq.fosseOf.has(io) && Zq.ring.every(q => Zo.ring.some(v => Math.hypot(v.x - q.x, v.y - q.y) < mmToWorld(5))) && Zo.ring.every(q => Zq.ring.some(v => Math.hypot(v.x - q.x, v.y - q.y) < mmToWorld(5))))) return; }   /* sous-sol du même contour dessous : pas de dalle par-dessus, on voit le fond */
                 if (Zo.S && !Zo.S.flat) {   // plateforme inclinée : ses triangles, Z exacts aux sommets
                     const pos = []; Zo.S.tris.forEach(t => t.pts.forEach(v => { const r = P(v.x, v.y); pos.push(r.x, r.y, Zm(v.z)); }));
                     gm = new THREE.BufferGeometry(); gm.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gm.computeVertexNormals();

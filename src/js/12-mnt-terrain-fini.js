@@ -113,7 +113,10 @@
             const inB = (b, x, y) => x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
             // bords « enterrés » : partie du contour d'une plateforme recouverte par une plateforme dessinée après (dessus) ; aucun talus n'en part
             // fosse : plateforme dessinée après, entièrement posée dans une autre (bassin, fosse) ; sinon, là où deux plateformes se recouvrent, c'est la plus haute (celle du dessus) qui reste
-            P.forEach((p, i) => { p.idx = i; p.fosseOf = new Set(); P.forEach((q, j) => { if (j < i && p.ring.every(v => pointInPolygon(v.x, v.y, q.ring))) p.fosseOf.add(j); }); });
+            // même contour à deux niveaux (sous-sols empilés : SS1 en talus, SS2 en paroi dessous) : la plus basse est la fosse de l'autre, quel que soit l'ordre de dessin
+            const onRing = (v, R) => { const e = mmToWorld(5); for (let k = 0; k < R.length; k++) { const a = R[k], b = R[(k + 1) % R.length], dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((v.x - a.x) * dx + (v.y - a.y) * dy) / l2)) : 0; if (Math.hypot(a.x + t * dx - v.x, a.y + t * dy - v.y) < e) return true; } return false; };
+            P.forEach((p, i) => { p.idx = i; p.fosseOf = new Set(); P.forEach((q, j) => { if (j === i) return; if (j < i && p.ring.every(v => pointInPolygon(v.x, v.y, q.ring))) p.fosseOf.add(j);
+                else if (p.S.zmax < q.S.zmin - 1 && p.ring.every(v => onRing(v, q.ring) || pointInPolygon(v.x, v.y, q.ring)) && p.ring.some(v => onRing(v, q.ring)) && q.ring.every(v => onRing(v, p.ring) || !pointInPolygon(v.x, v.y, p.ring))) p.fosseOf.add(j); }); });
             const wins = (q, p) => { const iq = P.indexOf(q), ip = P.indexOf(p); if (q.fosseOf.has(ip)) return true; if (p.fosseOf.has(iq)) return false; if (q.S.zmax > p.S.zmax + 0.5) return true; if (Math.abs(q.S.zmax - p.S.zmax) <= 0.5) return iq > ip; return false; };
             P.forEach((p, i) => {
                 const later = P.filter((q, j) => j !== i && wins(q, p) && !(q.bb0.x1 < p.bb0.x0 || q.bb0.x0 > p.bb0.x1 || q.bb0.y1 < p.bb0.y0 || q.bb0.y0 > p.bb0.y1)); if (!later.length) return;
@@ -179,7 +182,7 @@
                     const zj = p.S.flat ? p.zp : platZAt(p.S, x, y);
                     // plateforme plus basse qu'une voisine : le talus de la plateforme haute descend sur elle (la plateforme haute garde toute sa surface)
                     let best = null;
-                    for (let m = 0; m < P.length; m++) { if (m === i) continue; const q = P[m]; if (!q.on || !inB(q.bb, x, y) || (inB(q.bb0, x, y) && pointInPolygon(x, y, q.ring))) continue;
+                    for (let m = 0; m < P.length; m++) { if (m === i || p.fosseOf.has(m)) continue; const q = P[m]; if (!q.on || !inB(q.bb, x, y) || (inB(q.bb0, x, y) && pointInPolygon(x, y, q.ring))) continue;
                         const e = edgeOf(q, x, y); if (!e || offAt(q, e) || !limOK(q, e, x, y)) continue;   // tous les talus sont modélisés ensemble : celui du dessus l'emporte, même sur une autre plateforme
                         if (e.z > zj + 0.5) {   // plateforme plus haute : son talus descend sur celle-ci
                             const tnE = tinZ(e.px, e.py, tin), remE = !hasZ(tnE) || e.z >= tnE, k = kAt(q, e, remE), zd = e.z - worldToMm(remE ? e.d : dOf(q, e, x, y)) / k;   // pente de remblai si la plateforme haute est en remblai à ce bord, sinon de déblai
