@@ -449,7 +449,8 @@
             });
             // parois (arêtes « paroi » du réglage par arête) : un voile béton fin contre le terrain, du fond de fouille jusqu'un peu au-dessus du terrain
             zones.forEach(Zo => { try { const t = platTalus(Zo.s); if (!t.edges || Zo.s.type !== 'poly') return; const R0 = Zo.ring, n = R0.length; let A2 = 0; for (let k = 0; k < n; k++) { const a = R0[k], b = R0[(k + 1) % n]; A2 += a.x * b.y - b.x * a.y; } const sg = A2 > 0 ? -1 : 1, ep = mmToWorld(200), pp = [];
-                const off = R0.map((q, k) => !!(t.edges[k] && t.edges[k].off)); if (!off.some(Boolean)) return; const myI = FM.P.indexOf(Zo); const PCk = !!(window.polygonClipping && window.polygonClipping.union), segAll = [];
+                const off = R0.map((q, k) => !!(t.edges[k] && t.edges[k].off)); if (!off.some(Boolean)) return; const myI = FM.P.indexOf(Zo);
+                { const near = (A, B) => A.every(q => B.some(v => Math.hypot(v.x - q.x, v.y - q.y) < mmToWorld(5))); if (myI >= 0 && FM.P.some(Zq => Zq !== Zo && Zq.fosseOf && Zq.fosseOf.has(myI) && near(Zq.ring, R0) && near(R0, Zq.ring))) return; }   /* sous-sol du même contour dessous : sa paroi monte déjà jusqu'en haut, pas de 2e voile collé */ const PCk = !!(window.polygonClipping && window.polygonClipping.union), segAll = [];
                 // suites d'arêtes en paroi consécutives : un seul voile continu, angles en onglet
                 const runs = []; if (off.every(Boolean)) runs.push({ ks: R0.map((q, k) => k), closed: true });
                 else { const st = off.findIndex((v, k) => !v); let cur = null; for (let j = 1; j <= n; j++) { const k = (st + j) % n; if (!off[k]) { if (cur) runs.push(cur); cur = null; continue; } if (!cur) cur = { ks: [], closed: false }; cur.ks.push(k); } if (cur) runs.push(cur); }
@@ -468,7 +469,10 @@
                     // arase horizontale : le voile tient la marche la plus haute de la suite (un peu au-dessus), pas un sommet qui suit le terrain
                     const SV = S2.filter(A => !A.cov); if (!SV.length) return; const zt = Math.max(Math.max(...SV.map(A => A.hi)) + 150, Math.min(...SV.map(A => A.lo)) + 500), zt2 = Math.ceil(zt / 50) * 50;
                     // haut de la paroi, arête par arête : horizontal automatique (zt2), à une cote finie, ou au terrain naturel (le niveau coupé, jamais sous la plateforme)
-                    const topOf = (k, A) => { const pz = t.edges[k] && t.edges[k].pz; if (pz && pz.m === 'fini' && hasZ(pz.z)) return pz.z; if (pz && pz.m === 'tn') return Math.max(A.zp, hasZ(A.tnO) ? A.tnO : A.zp); return zt2; };
+                    // arase horizontale arête par arête : une arête qui ne tient qu'une petite marche (talus d'un sous-sol au-dessus qui part de là) ne monte pas au niveau de la plus haute de la suite
+                    const ztE = {}; SV.forEach(A => { ztE[A.k] = Math.max(ztE[A.k] === undefined ? -Infinity : ztE[A.k], A.hi + 150); }); Object.keys(ztE).forEach(k => { const lo = Math.min(...SV.filter(A => A.k === +k).map(A => A.lo)); ztE[k] = Math.ceil(Math.max(ztE[k], lo + 500) / 50) * 50; });
+                    { const L = (k) => { const a = R0[k], b = R0[(k + 1) % n]; return Math.hypot(b.x - a.x, b.y - a.y); }, base = Object.assign({}, ztE); Object.keys(ztE).forEach(k => { k = +k; if (L(k) >= mmToWorld(1500)) return; [(k - 1 + n) % n, (k + 1) % n].forEach(j => { if (base[j] !== undefined) ztE[k] = Math.max(ztE[k], base[j]); }); }); }   /* petit ressaut entre deux arêtes : à la hauteur de ses voisines, pas de créneau */
+                    const topOf = (k, A) => { const pz = t.edges[k] && t.edges[k].pz; if (pz && pz.m === 'fini' && hasZ(pz.z)) return pz.z; if (pz && pz.m === 'tn') return Math.max(A.zp, hasZ(A.tnO) ? A.tnO : A.zp); return ztE[k] !== undefined && zt2 - ztE[k] > 1000 ? ztE[k] : zt2; };
                     S2.forEach(A => { A.zt = Math.max(A.zb + 100, A.k2 !== null && A.k2 !== undefined ? Math.max(topOf(A.k, A), topOf(A.k2, A)) : topOf(A.k, A)); });
                     const Q = (A, o, z) => { const r = P(A.x + (o ? A.ox : 0), A.y + (o ? A.oy : 0)); return [r.x, r.y, Zm(z)]; }, quad = (A, B, C, D) => pp.push(...A, ...B, ...C, ...A, ...C, ...D);
                     const N = S2.length, last = run.closed ? N : N - 1;

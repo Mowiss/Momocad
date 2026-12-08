@@ -126,7 +126,7 @@
                     for (let j = 0; j < m; j++) { const t0 = j / m, t1 = (j + 1) / m, mx = a.x + (b.x - a.x) * (t0 + t1) / 2, my = a.y + (b.y - a.y) * (t0 + t1) / 2;
                         // enterré = recouvert des deux côtés (deux plateformes simplement accolées : le bord reste exposé, son talus descend sur la voisine)
                         const nx = -(b.y - a.y) / (L || 1) * mmToWorld(30), ny = (b.x - a.x) / (L || 1) * mmToWorld(30);
-                        const inside = later.some(q => inB(q.bb, mx, my) && pointInPolygon(mx + nx, my + ny, q.ring) && pointInPolygon(mx - nx, my - ny, q.ring)) || later.some(q => P.indexOf(q) < i && !p.fosseOf.has(P.indexOf(q)) && pointInPolygon(mx, my, q.ring));   // sous une plateforme plus haute : rien
+                        const inside = later.some(q => inB(q.bb, mx, my) && pointInPolygon(mx + nx, my + ny, q.ring) && pointInPolygon(mx - nx, my - ny, q.ring)) || later.some(q => P.indexOf(q) < i && !p.fosseOf.has(P.indexOf(q)) && !q.fosseOf.has(i) && pointInPolygon(mx, my, q.ring));   // sous une plateforme plus haute : rien
                         if (inside) { buried = true; if (cur) { segs.push(cur); cur = null; } continue; }
                         const A = { x: a.x + (b.x - a.x) * t0, y: a.y + (b.y - a.y) * t0, z: zAt(a, b, t0), k }, B = { x: a.x + (b.x - a.x) * t1, y: a.y + (b.y - a.y) * t1, z: zAt(a, b, t1), k };
                         if (!cur) cur = [A]; cur.push(B); } }
