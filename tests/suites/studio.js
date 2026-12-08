@@ -267,6 +267,9 @@ module.exports = { name: 'studio', timeout: 600000, run: async (H, t) => {
         try { await studioRender(); for (let i = 0; i < 300 && RD; i++) await new Promise(r => setTimeout(r, 100)); } finally { window.rdReflUpdate = k; }
         studio.q = kq; studio.res = kr; studioClose(); try { rdClose(); } catch (e) {} shapes = keep; tinCache = null; invalidateCache(); build3DScene(); return { passes: n >= RD_Q.rapide.spp, on }; });
     t.eq('eau au rendu : reflet en miroir des objets proches, recalculé à chaque passe', rf, { passes: true, on: true });
+    // chaque case du studio a sa propre miniature (aucune vide, aucune en double)
+    const th = await ev(async () => { await open3D(); await studioOpen(); const T = [...document.querySelectorAll('#t2-panel .st-tile img')].map(i => i.getAttribute('src') || ''); const r = { n: T.length, vides: T.filter(u => u.length < 800).length, doubles: T.length - new Set(T).size, refl: !!document.querySelector('#t2-panel .st-tile[title="Reflets sur les vitres"] img') }; studioClose(); return r; });
+    t.ok('studio : chaque case a sa miniature (reflets sur les vitres compris), aucune vide ni en double', th.n > 8 && th.vides === 0 && th.doubles === 0 && th.refl, JSON.stringify(th));
     // reflets sur les vitres au rendu (case du Rendu, cochée d'origine) : les vitrages reçoivent le décor capturé autour ; décochée, rien
     const vr = await ev(async () => { const keep = shapes, kq = studio.q, kr = studio.res; shapes = []; const m = mmToWorld(1000);
         shapes.push(...wallChainShapes([{ x: 0, y: 0 }, { x: 6 * m, y: 0 }], { align: 'gauche', layers: [{ mat: 'verre', e: 70 }] }, false, 'layer-0', 'gv', null)); shapes.filter(x => x.wallMat).forEach(x => x.wz = { b: 100000, t: 102500 });
