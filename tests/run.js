@@ -19,14 +19,14 @@ async function runSuite0(browser, file) {
     const res = { name, checks: [], ms: 0, fatal: null }, t0 = Date.now();
     const rec = { ok: (label, cond, detail) => { res.checks.push({ label, ok: !!cond, detail: detail === undefined ? '' : String(detail) }); return !!cond; },
                   eq: (label, got, want, tol) => { const ok = typeof want === 'number' ? Math.abs(got - want) <= (tol === undefined ? 1e-6 : tol) : JSON.stringify(got) === JSON.stringify(want); res.checks.push({ label, ok, detail: ok ? '' : 'obtenu ' + JSON.stringify(got) + ', attendu ' + JSON.stringify(want) }); return ok; } };
-    let pg;
+    let pg, H;
     try {
         pg = await openPage(browser, S.page || {});
-        const H = helpers(pg, rec);
+        H = helpers(pg, rec);
         if (S.tuto) { await H.ev(t => startTuto(t), S.tuto); await H.wait(1200); }
         await Promise.race([S.run(H, rec), new Promise((_, rj) => setTimeout(() => rj(new Error('délai dépassé (' + (S.timeout || 180) + ' s)')), (S.timeout || 180) * 1000))]);
         await H.shot(name);
-    } catch (e) { await new Promise(r => setTimeout(r, 600)); res.fatal = e.message.split('\n').slice(0, 4).join(' | ') + (pg && pg.navs && pg.navs.length ? ' | page partie : ' + pg.navs.join(' , ') : '') + (pg && pg.tail && pg.tail.length && /destroyed|navigation|crash/i.test(e.message) ? ' | derniers messages : ' + pg.tail.join(' / ') : ''); try { pg && await pg.p.screenshot({ path: path.join(OUT, name + '.png') }); } catch (e2) {} }
+    } catch (e) { await new Promise(r => setTimeout(r, 600)); res.fatal = e.message.split('\n').slice(0, 4).join(' | ') + (pg && pg.navs && pg.navs.length ? ' | page partie : ' + pg.navs.join(' , ') : '') + (pg && pg.tail && pg.tail.length && /destroyed|navigation|crash/i.test(e.message) ? ' | derniers messages : ' + pg.tail.join(' / ') : '') + (/destroyed|navigation|crash/i.test(e.message) ? ' | après ' + res.checks.length + ' contrôle(s), dans : ' + (H && H.lastEv) : ''); try { pg && await pg.p.screenshot({ path: path.join(OUT, name + '.png') }); } catch (e2) {} }
     if (pg) {
         rec.ok('aucune erreur JavaScript', !pg.errs.length, pg.errs.slice(0, 3).join(' | '));
         const unexpected = pg.alerts.filter(a => !(S.alertsOk || []).some(r => r.test(a)));
