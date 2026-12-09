@@ -324,6 +324,7 @@
             const anim = phone ? solAnAnim(lab, () => { stop = true; }) : null; if (!anim) mcToast('☀ Étude annuelle (' + lab + ') : calcul en cours…', [['Arrêter', () => { stop = true; }]], 600000);
             const done = () => { if (anim) anim.close(); document.querySelectorAll('#mc-toast').forEach(t => { if (/Étude annuelle/.test(t.textContent)) t.remove(); }); };
             try { const R = await solAnCompute(kind, (f) => { if (anim) anim.set(f); updateCommandMessageText('ÉTUDE ANNUELLE D\'ENSOLEILLEMENT (' + lab + ') : ' + Math.round(f * 100) + ' %'); return !stop; });
+                if (stop) throw new Error('calcul interrompu');   /* « Arrêter » cliqué pendant la toute dernière tranche : on n'affiche pas le résultat pour autant */
                 SOLAN = Object.assign(SOLAN && SOLAN.kind !== kind && kind !== 'all' ? SOLAN : {}, R, kind === 'ext' && SOLAN && SOLAN.int && !R.int ? { int: SOLAN.int } : {}, kind === 'int' && SOLAN && SOLAN.ext && !R.ext ? { ext: SOLAN.ext } : {}); SOLAN.show = true;
                 done(); updateCommandMessageText('ÉTUDE ANNUELLE D\'ENSOLEILLEMENT : calculée — carte sur le plan, rapport par Σ Calculs › Soleil › PDF de l\'étude annuelle.'); draw(); solRender(); solAnRenderCard(); return SOLAN; }
             catch (e) { done(); mcToast('Étude annuelle : ' + e.message); return null; } finally { SOLAN_BUSY = false; } }

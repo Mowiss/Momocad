@@ -16,7 +16,9 @@ async function launch() {
 async function openPage(browser, opts = {}) {
     const ctx = await browser.newContext(opts.phone ? Object.assign({ viewport: { width: 393, height: 851 }, screen: { width: 393, height: 851 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, opts.phone === true ? {} : opts.phone) : { viewport: { width: 1400, height: 900 } });   // phone : téléphone émulé (écran tactile, petit écran)
     const p = await ctx.newPage();
-    const errs = [], alerts = [], cons = [], navs = [];
+    const errs = [], alerts = [], cons = [], navs = [], tail = [];
+    p.on('requestfailed', r => { tail.push('échec ' + r.url().slice(0, 70)); if (tail.length > 5) tail.shift(); });
+    p.on('console', m => { if (/Failed to load resource/.test(m.text())) return; tail.push(m.type() + ': ' + m.text().slice(0, 90)); if (tail.length > 5) tail.shift(); });   /* les derniers messages de la page, rendus si elle part en plein test */
     p.on('framenavigated', f => { if (f === p.mainFrame() && navs.started) navs.push(f.url().slice(0, 120)); });   /* une navigation imprévue en plein test : on note où la page est partie */
     p.on('pageerror', e => errs.push(e.message));
     p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR|ERR_FAILED|blocked/i.test(m.text())) cons.push(m.text()); });
@@ -38,14 +40,19 @@ async function openPage(browser, opts = {}) {
     try { const cdp = await ctx.newCDPSession(p); await cdp.send('Page.enable'); const tree = await cdp.send('Page.getFrameTree'), main = tree.frameTree.frame.id;
         cdp.on('Page.frameRequestedNavigation', e => { if (e.frameId === main) navs.push('demandée (' + e.reason + (e.disposition ? ', ' + e.disposition : '') + ') vers ' + String(e.url).slice(0, 100)); });
         cdp.on('Page.frameNavigated', e => { if (e.frame && e.frame.id === main) navs.push('arrivée sur ' + String(e.frame.url).slice(0, 80)); });
-        cdp.on('Inspector.targetCrashed', () => navs.push('la page a planté (moteur de rendu)')); await cdp.send('Inspector.enable').catch(() => {}); } catch (e) {}
-    return { p, ctx, errs, alerts, cons, navs };
+        cdp.on('Inspector.targetCrashed', () => navs.push('la page a planté (moteur de rendu)')); await cdp.send('Inspector.enable').catch(() => {});
+        cdp.on('Inspector.detached', e => navs.push('inspecteur détaché (' + e.reason + ')'));
+        cdp.on('Page.frameStartedLoading', e => { if (e.frameId === main) navs.push('chargement relancé'); });
+        cdp.on('Runtime.executionContextsCleared', () => navs.push('contextes effacés'));
+        await cdp.send('Runtime.enable').catch(() => {}); if (process.env.MC_SLOW) await cdp.send('Emulation.setCPUThrottlingRate', { rate: +process.env.MC_SLOW }); } catch (e) {}
+    p.on('crash', () => navs.push('la page a planté (crash)')); p.on('close', () => { if (navs.started) navs.push('page fermée'); });
+    return { p, ctx, errs, alerts, cons, navs, tail };
 }
 
 // gestes : H.ev, H.click(point écran), H.W(x,y en m → point écran), H.key, H.tool, H.Y, et pour les tutos H.S/H.next/H.state
 function helpers(pg, rec) {
     const { p } = pg; const H = Object.assign({}, pg); H.seq = [];
-    H.ev = (f, a) => p.evaluate(f, a);
+    H.ev = (f, a) => { H.lastEv = String(f).replace(/\s+/g, ' ').slice(0, 140); return p.evaluate(f, a); };
     H.wait = (ms) => p.waitForTimeout(ms);
     H.shot = (name, clip) => p.screenshot(Object.assign({ path: path.join(OUT, name + '.png') }, clip ? { clip } : {}));
     H.jl = async () => { try { await p.waitForTimeout(250); const r = await H.ev(() => { const b = document.querySelector('#mt-bubble'); if (!b) return ''; return [...b.querySelectorAll('.mt-do ol > li')].map(li => li.classList.contains('ck') ? '✓' : '·').join(''); }); if (r && H.seq[H.seq.length - 1] !== r) H.seq.push(r); } catch (e) {} };
