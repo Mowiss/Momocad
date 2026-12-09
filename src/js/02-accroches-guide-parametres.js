@@ -129,7 +129,7 @@
         }
         // Échelles d'impression, du plus AGRANDISSANT au plus RÉDUISANT.
         // factor = facteur d'agrandissement réel (zoom relatif au 1:1).
-        //   2:1 -> ×2 (pièces minuscules) ... 1:500 -> ×0.002 (grands ouvrages)
+        //   2:1 -> ×2 (pièces minuscules) ... 1:25000 -> ×0.00004 (plans de situation)
         const PRINT_SCALES = [
             { label: '5:1',   factor: 5    },
             { label: '2:1',   factor: 2    },
@@ -142,7 +142,14 @@
             { label: '1:100', factor: 1/100},
             { label: '1:150', factor: 1/150},
             { label: '1:200', factor: 1/200},
+            { label: '1:250', factor: 1/250},
             { label: '1:500', factor: 1/500},
+            { label: '1:1000', factor: 1/1000},   /* plans de situation, grands terrains */
+            { label: '1:2000', factor: 1/2000},
+            { label: '1:2500', factor: 1/2500},
+            { label: '1:5000', factor: 1/5000},
+            { label: '1:10000', factor: 1/10000},
+            { label: '1:25000', factor: 1/25000},
         ];
         let printScaleIndex = PRINT_SCALES.findIndex(s => s.label === '1:1');
         let currentPrintScale = PRINT_SCALES[printScaleIndex].label; // libellé affiché (ex. '2:1')

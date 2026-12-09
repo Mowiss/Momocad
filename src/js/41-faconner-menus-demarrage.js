@@ -955,7 +955,7 @@
             const nav = mode !== 'print' && mode !== 'preview'; if (nav) navBegin();
             if (mode === 'print' || mode === 'preview') {
                 // Scroll = passer d'une échelle à l'autre dans PRINT_SCALES.
-                // Le tableau va du plus AGRANDISSANT (5:1) au plus RÉDUISANT (1:500).
+                // Le tableau va du plus AGRANDISSANT (5:1) au plus RÉDUISANT (1:25000).
                 // Molette vers le haut (deltaY<0) -> on AGRANDIT (index plus petit).
                 const base = printBaseZoom();
                 if (e.deltaY < 0) printScaleIndex = Math.max(0, printScaleIndex - 1);

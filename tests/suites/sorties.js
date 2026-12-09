@@ -33,6 +33,13 @@ module.exports = { name: 'sorties', timeout: 240, run: async (H, t) => {
     t.ok('présentation : une fenêtre posée sur la planche', await ev(() => (layoutData.vps || []).length >= 1), await ev(() => JSON.stringify((layoutData.vps || []).map(v => [v.kind || 'plan', v.scale]))));
     await H.shot('sortie-planche');
     await dl('présentation : PDF de la feuille', () => ev(() => lpPrintPDF()), /\.pdf$/);
+    // recueil : toutes les présentations dans un seul PDF, une page par feuille à son format ; la feuille ouverte reste la même
+    const rec = await ev(async () => { const keepL = layouts.slice(), keepI = layoutIdx; const L2 = JSON.parse(JSON.stringify(layoutData)); L2.paper = 'A4'; L2.orient = 'portrait'; L2.name = 'Feuille deux'; layouts.push(L2);
+        const s0 = window.lpBuildPDFAsync; let got = null; window.lpBuildPDFAsync = async function (o) { const d = await s0.call(this, o); d.save = function (n) { got = { n, pages: this.getNumberOfPages(), f: [1, 2].map(p => { const sz = this.internal.pageSize; this.setPage(p); return Math.round(this.internal.pageSize.getWidth()) + 'x' + Math.round(this.internal.pageSize.getHeight()); }) }; }; return d; };
+        try { await lpPrintAllPDF(); } finally { window.lpBuildPDFAsync = s0; } const r = { got, revient: layoutIdx === keepI }; layouts.length = 0; keepL.forEach(x => layouts.push(x)); lpSwitch(keepI); return r; });
+    t.ok('présentation : recueil PDF de toutes les feuilles en un fichier (une page chacune, à son format)', rec.got && rec.got.pages >= 2 && /_recueil\.pdf$/.test(rec.got.n) && rec.got.f[1] === '210x297' && rec.revient, JSON.stringify(rec));
+    // aperçu d'impression : la molette va au-delà du 1:500 (plans de situation)
+    const psc = await ev(() => PRINT_SCALES.map(x => x.label).slice(-4).join(' ')); t.eq('impression : échelles jusqu\'au 1:25000', psc, '1:2500 1:5000 1:10000 1:25000');
     // réglage « plateformes » d'une fenêtre : points cotés sous la plateforme masqués, cote de la plateforme écrite au milieu
     const pfv = await ev(() => { const v = layoutData.vps[0], S = lpModelStore.shapes, m = mmToWorld(1000), pl = { type: 'poly', layerId: 'layer-0', zk: 1, points: [[0, 0], [8, 0], [8, -6], [0, -6]].map(([x, y]) => ({ x: x * m, y: y * m, z: 99000 })) };
         const pin = { type: 'point', layerId: 'layer-0', x: 4 * m, y: -3 * m, z: 98000, zk: 1 }, pout = { type: 'point', layerId: 'layer-0', x: 20 * m, y: -3 * m, z: 98500, zk: 1 }; S.push(pl, pin, pout);

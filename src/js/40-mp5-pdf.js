@@ -119,7 +119,8 @@
         const lpDpi = () => { const P = lpPage(); return P.W * P.H > 420 * 600 ? 110 : 160; };
         // le PDF de la feuille : vectoriel (traits et textes nets à toutes les échelles, épaisseurs exactes en mm) ou image ; couleur ou noir et blanc
         function lpBuildPDF(opt) { opt = Object.assign({ vec: printSettings.lpVec !== false, bw: !!printSettings.bw }, opt || {});
-            const P = lpPage(), dpi = lpDpi(), k = dpi / 25.4, { jsPDF } = window.jspdf, doc = new jsPDF({ orientation: layoutData.orient === 'landscape' ? 'landscape' : 'portrait', unit: 'mm', format: layoutData.paper.toLowerCase(), compress: opt.compress !== false });
+            const P = lpPage(), dpi = lpDpi(), k = dpi / 25.4, { jsPDF } = window.jspdf, oriO = layoutData.orient === 'landscape' ? 'landscape' : 'portrait', doc = opt.doc || new jsPDF({ orientation: oriO, unit: 'mm', format: layoutData.paper.toLowerCase(), compress: opt.compress !== false });
+            if (opt.doc) doc.addPage(layoutData.paper.toLowerCase(), oriO);
             const keepCam = { x: camera.x, y: camera.y, zoom: camera.zoom }, keepX = vecExact;
             if (opt.vec) { const c = new PdfCtx(doc, k, opt.bw); try { vecExact = true; lpDrawSheet(c, 0, 0, k, true); } finally { vecExact = keepX; camera.x = keepCam.x; camera.y = keepCam.y; camera.zoom = keepCam.zoom; } return doc; }
             const cv = document.createElement('canvas'); cv.width = Math.round(P.W * k); cv.height = Math.round(P.H * k);
@@ -131,18 +132,29 @@
         function canvasToBW(cv) { const g = cv.getContext('2d'), D = g.getImageData(0, 0, cv.width, cv.height), q = D.data; for (let i = 0; i < q.length; i += 4) { const m = Math.min(q[i], q[i + 1], q[i + 2]), l = 0.3 * q[i] + 0.59 * q[i + 1] + 0.11 * q[i + 2], v = Math.min(l, m < 200 ? m * 0.5 : m); q[i] = q[i + 1] = q[i + 2] = v; } g.putImageData(D, 0, 0); }
         // même PDF que lpBuildPDF, fenêtre par fenêtre avec la barre de progression (une mise en page chargée peut demander du temps)
         async function lpBuildPDFAsync(opt) { opt = Object.assign({ vec: printSettings.lpVec !== false, bw: !!printSettings.bw }, opt || {});
-            const P = lpPage(), dpi = lpDpi(), k = dpi / 25.4, { jsPDF } = window.jspdf, doc = new jsPDF({ orientation: layoutData.orient === 'landscape' ? 'landscape' : 'portrait', unit: 'mm', format: layoutData.paper.toLowerCase(), compress: opt.compress !== false });
+            const P = lpPage(), dpi = lpDpi(), k = dpi / 25.4, { jsPDF } = window.jspdf, oriO = layoutData.orient === 'landscape' ? 'landscape' : 'portrait', doc = opt.doc || new jsPDF({ orientation: oriO, unit: 'mm', format: layoutData.paper.toLowerCase(), compress: opt.compress !== false });
+            if (opt.doc) doc.addPage(layoutData.paper.toLowerCase(), oriO);   /* recueil : une page de plus, au format de cette feuille */
+            const pre = opt.pre || '';
             const keepCam = { x: camera.x, y: camera.y, zoom: camera.zoom }, keepX = vecExact, V = layoutData.vps, N = V.length + 3; let c, cv = null;
             const nm = (v) => v.title || (lpIsSit(v) ? 'situation' : lpFlat(v) ? 'image' : v.v3 ? 'vue 3D' : 'plan au ' + lpScaleTxt(v.scale));
-            try { await busyStep('Impression : préparation de la feuille', 1, N); await sitReadyAll(8000);   /* cartes de situation chargées */
+            try { await busyStep(pre + 'Impression : préparation de la feuille', 1, N); await sitReadyAll(8000);   /* cartes de situation chargées */
                 if (opt.vec) { c = new PdfCtx(doc, k, opt.bw); vecExact = true; } else { cv = document.createElement('canvas'); cv.width = Math.round(P.W * k); cv.height = Math.round(P.H * k); c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); }
                 lpSheetStart(c, 0, 0, k);
-                for (let i = 0; i < V.length; i++) { await busyStep('Impression : fenêtre ' + (i + 1) + ' sur ' + V.length + ' (' + nm(V[i]) + ')', i + 2, N); lpSheetVp(c, V[i], 0, 0, k, true); }
-                await busyStep('Impression : cartouche, textes de la feuille', N - 1, N); lpSheetEnd(c, 0, 0, k, true);
-                if (cv) { await busyStep('Impression : image de la feuille', N, N); if (opt.bw) canvasToBW(cv); doc.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, P.W, P.H, undefined, 'FAST'); }
-                else await busyStep('Impression : écriture du PDF', N, N);
+                for (let i = 0; i < V.length; i++) { await busyStep(pre + 'Impression : fenêtre ' + (i + 1) + ' sur ' + V.length + ' (' + nm(V[i]) + ')', i + 2, N); lpSheetVp(c, V[i], 0, 0, k, true); }
+                await busyStep(pre + 'Impression : cartouche, textes de la feuille', N - 1, N); lpSheetEnd(c, 0, 0, k, true);
+                if (cv) { await busyStep(pre + 'Impression : image de la feuille', N, N); if (opt.bw) canvasToBW(cv); doc.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, P.W, P.H, undefined, 'FAST'); }
+                else await busyStep(pre + 'Impression : écriture du PDF', N, N);
             } finally { vecExact = keepX; camera.x = keepCam.x; camera.y = keepCam.y; camera.zoom = keepCam.zoom; }
             return doc; }
+        // toutes les présentations du projet dans un seul PDF (une page par feuille, chacune à son format et avec son cartouche), dans l'ordre des onglets
+        async function lpPrintAllPDF() {
+            if (!window.jspdf) { mcAlert('jsPDF indisponible (connexion ?).'); return; } if (!layouts.length) return;
+            const keep = layoutIdx, n = layouts.length; let doc = null, pages = 0;
+            try { for (let i = 0; i < n; i++) { lpSwitch(i); draw(); await new Promise(r => setTimeout(r, 30)); doc = await lpBuildPDFAsync({ doc, pre: 'Feuille ' + (i + 1) + ' / ' + n + ' (' + lpName(layoutData, i) + ') — ' }); pages++; } }
+            catch (e) { console.error(e); busyEnd(); try { lpSwitch(keep); } catch (e2) {} draw(); updateCommandMessageText('MISE EN PAGE : le recueil PDF n\'a pas pu être produit (' + (e && e.message || e) + ').'); mcAlert('Le recueil PDF n\'a pas pu être produit :\n' + (e && e.message || e)); return; }
+            lpSwitch(keep); const base = (fileName ? baseName(fileName) : 'plan') + '_recueil';
+            try { await busyStep('Impression : enregistrement du recueil', 1, 1); doc.save(base + '.pdf'); } finally { busyEnd(); }
+            updateCommandMessageText('MISE EN PAGE : ' + base + '.pdf produit, ' + pages + ' feuille(s) dans l\'ordre des onglets, chacune à son format.'); draw(); }
         async function lpPrintPDF() {
             if (!window.jspdf) { mcAlert('jsPDF indisponible (connexion ?).'); return; }
             if (!layoutData.vps.length && !(await mcConfirm('La feuille n\'a aucune fenêtre. Produire quand même le PDF ?'))) return;
