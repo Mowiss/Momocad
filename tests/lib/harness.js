@@ -44,7 +44,7 @@ async function openPage(browser, opts = {}) {
         cdp.on('Inspector.detached', e => navs.push('inspecteur détaché (' + e.reason + ')'));
         cdp.on('Page.frameStartedLoading', e => { if (e.frameId === main) navs.push('chargement relancé'); });
         cdp.on('Runtime.executionContextsCleared', () => navs.push('contextes effacés'));
-        await cdp.send('Runtime.enable').catch(() => {}); } catch (e) {}
+        await cdp.send('Runtime.enable').catch(() => {}); if (process.env.MC_SLOW) await cdp.send('Emulation.setCPUThrottlingRate', { rate: +process.env.MC_SLOW }); } catch (e) {}
     p.on('crash', () => navs.push('la page a planté (crash)')); p.on('close', () => { if (navs.started) navs.push('page fermée'); });
     return { p, ctx, errs, alerts, cons, navs, tail };
 }
