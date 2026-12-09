@@ -13,7 +13,7 @@ const files = fs.readdirSync(path.join(__dirname, 'suites')).filter(f => f.endsW
 
 // une page qui « navigue » toute seule en plein test (vu de loin en loin sur les machines de GitHub, jamais reproduit) : la suite est relancée une fois, et le rapport le dit
 async function runSuite(browser, file) { const r = await runSuite0(browser, file); if (!r.fatal || !/Execution context was destroyed|navigation/i.test(r.fatal)) return r;
-    const r2 = await runSuite0(browser, file); r2.note = 'relancée une fois après une navigation imprévue (' + r.fatal.slice(0, 160) + ')'; return r2; }
+    const r2 = await runSuite0(browser, file); r2.note = 'relancée une fois après une navigation imprévue (' + r.fatal.slice(0, 400) + ')'; return r2; }
 async function runSuite0(browser, file) {
     const S = require(path.join(__dirname, 'suites', file)); const name = S.name || file.replace(/\.js$/, '');
     const res = { name, checks: [], ms: 0, fatal: null }, t0 = Date.now();
@@ -26,7 +26,7 @@ async function runSuite0(browser, file) {
         if (S.tuto) { await H.ev(t => startTuto(t), S.tuto); await H.wait(1200); }
         await Promise.race([S.run(H, rec), new Promise((_, rj) => setTimeout(() => rj(new Error('délai dépassé (' + (S.timeout || 180) + ' s)')), (S.timeout || 180) * 1000))]);
         await H.shot(name);
-    } catch (e) { await new Promise(r => setTimeout(r, 600)); res.fatal = e.message.split('\n').slice(0, 4).join(' | ') + (pg && pg.navs && pg.navs.length ? ' | page partie : ' + pg.navs.join(' , ') : ''); try { pg && await pg.p.screenshot({ path: path.join(OUT, name + '.png') }); } catch (e2) {} }
+    } catch (e) { await new Promise(r => setTimeout(r, 600)); res.fatal = e.message.split('\n').slice(0, 4).join(' | ') + (pg && pg.navs && pg.navs.length ? ' | page partie : ' + pg.navs.join(' , ') : '') + (pg && pg.tail && pg.tail.length && /destroyed|navigation|crash/i.test(e.message) ? ' | derniers messages : ' + pg.tail.join(' / ') : ''); try { pg && await pg.p.screenshot({ path: path.join(OUT, name + '.png') }); } catch (e2) {} }
     if (pg) {
         rec.ok('aucune erreur JavaScript', !pg.errs.length, pg.errs.slice(0, 3).join(' | '));
         const unexpected = pg.alerts.filter(a => !(S.alertsOk || []).some(r => r.test(a)));
