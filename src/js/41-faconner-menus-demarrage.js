@@ -444,6 +444,11 @@
             }
 
             if (isPolyMode()) {
+                // clic droit : découd le dernier point posé (jusqu'au premier : le tracé est alors abandonné, l'outil reste prêt)
+                if (e.button === 2) { if (isDrawing && currentPolygon.length > 1) { currentPolygon.pop(); typedInput = ''; updateCommandMessageText((mode === 'pline' ? 'POLYLIGNE' : 'POLYGONE') + ' : dernier point retiré (' + currentPolygon.length + ' point' + (currentPolygon.length > 1 ? 's' : '') + ' restant' + (currentPolygon.length > 1 ? 's' : '') + ') — clic gauche pour reprendre, clic droit pour en retirer un autre.'); }
+                    else if (isDrawing) { isDrawing = false; currentPolygon = []; typedInput = ''; updateCommandMessageText((mode === 'pline' ? 'POLYLIGNE' : 'POLYGONE') + ' : tracé abandonné — cliquez le premier point pour recommencer.'); }
+                    draw(); return; }
+                if (e.button !== 0) return;
                 let sn = findSnap(wp.x, wp.y), px2 = sn ? sn.x : wp.x, py2 = sn ? sn.y : wp.y;
                 if (!sn && isDrawing && currentPolygon.length && !(orthoMode || e.shiftKey)) { const q = t2PolarAt(currentPolygon[currentPolygon.length - 1], px2, py2); if (q) { px2 = q.x; py2 = q.y; } }
                 if (!isDrawing && mode === 'pline' && batDraw && batPick(wp.x, wp.y, sn)) { draw(); return; }

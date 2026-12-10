@@ -28,6 +28,17 @@ module.exports = { name: 'dessin', run: async (H, t) => {
     await H.press('Enter'); await esc();
     let pl = await last('poly'); t.eq('polyligne 4 m puis 3 m', pl && pl.pts, [[0, 5], [4, 5], [4, 8]]);
 
+    // polygone « cousu / décousu » : clic gauche pose un point, clic droit retire le dernier posé (jusqu'à abandonner le tracé, l'outil reste prêt)
+    {   const R = async (x, y) => H.click(await H.W(x, y), { button: 'right' }), L = async (x, y) => H.click(await H.W(x, y)), st = () => ev(() => ({ n: currentPolygon.length, dr: isDrawing, mode }));
+        const np = await count('poly');
+        await H.tool('btn-poly'); await L(0, 12); await L(4, 12); await L(4, 16); await R(3, 14);
+        const a = await st(); await R(3, 14); const b = await st(); await R(3, 14); const c = await st(); await R(3, 14); const d = await st();
+        t.eq('polygone : le clic droit retire le dernier point (3 → 2 → 1), puis abandonne le tracé sans quitter l\'outil ; sur rien, il ne pose rien', [a, b, c, d], [{ n: 2, dr: true, mode: 'poly' }, { n: 1, dr: true, mode: 'poly' }, { n: 0, dr: false, mode: 'poly' }, { n: 0, dr: false, mode: 'poly' }]);
+        await L(0, 12); await L(4, 12); await L(6, 14); await R(2, 18); await L(4, 15); await L(0, 15); await L(0, 12); await esc();
+        const pg = await last('poly'); t.eq('polygone recousu après un point retiré : fermé sur ses 4 bons sommets', [(await count('poly')) - np, pg && pg.pts], [1, [[0, 12], [4, 12], [4, 15], [0, 15]]]);
+        await H.tool('btn-pline'); await L(8, 12); await L(11, 12); await L(11, 17); await R(2, 18); await L(11, 15); await H.press('Enter'); await esc();
+        const pl2 = await last('poly'); t.eq('polyligne : un point retiré au clic droit puis reposé', pl2 && [pl2.open, pl2.pts], [true, [[8, 12], [11, 12], [11, 15]]]); }
+
     // rectangle : deux coins
     await H.tool('btn-rect'); await H.click(await H.W(20, 0)); await H.click(await H.W(26, 4)); await esc();
     pl = await last('poly'); t.ok('rectangle 6 × 4 fermé', pl && pl.n === 4 && !pl.open, JSON.stringify(pl));
