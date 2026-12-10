@@ -20,12 +20,16 @@ module.exports = { name: 'reseaux', timeout: 180, run: async (H, t) => {
     // EU : tracé à la souris (amont → aval), regard Ø1000 à chaque sommet, fil d'eau à 1 % sous la couverture mini
     await H.tool('btn-net-eu');
     const head = await ev(() => ({ titre: document.getElementById('tm-title').textContent, net: trEdit.net, pmin: trEdit.pmin, rm: trEdit.rm, auto: trEdit.rauto }));
-    t.eq('EU : le tiroir s\'ouvre réglé (gravitaire 1 %, regard Ø1000 à chaque sommet)', head, { titre: 'Réseau EU — Eaux usées', net: 'EU', pmin: 1, rm: 'R1000', auto: true });
+    t.eq('EU : le tiroir s\'ouvre réglé (gravitaire 1 %, regard Ø1000 proposé, rien posé d\'office)', head, { titre: 'Réseau EU — Eaux usées', net: 'EU', pmin: 1, rm: 'R1000', auto: false });
     await tracer();
     await H.click(await H.W(0, 0)); await H.click(await H.W(30, 0)); await H.click(await H.W(30, 20)); await H.press('Enter');
+    const eu0 = await ev(() => { const s = shapes.find(x => x.trench && x.trench.net === 'EU'); return s ? s.points.filter(q => q.reg).length : null; });
+    t.eq('EU : aucun regard posé d\'office', eu0, 0);
+    // les regards se posent à la main : ici tous d'un coup (Y › Ouvrage à tous les sommets)
+    await ev(() => { const s = shapes.find(x => x.trench && x.trench.net === 'EU'); selectedShapes = [s]; trEdit = null; netOuvAll(); closeSelectionParamModal(); selectedShapes = []; });
     const eu = await ev(() => { const s = shapes.find(x => x.trench && x.trench.net === 'EU'); if (!s) return null; const L = layers.find(l => l.id === s.layerId);
         return { fe: s.points.map(q => q.z), reg: s.points.filter(q => q.reg).length, calque: L && L.name, mode, rows: trQtyRows(s).filter(r => /Regard|Grillage/.test(r.name)).map(r => r.name.replace(/ \(.*/, '') + ' : ' + (r.pu === 'u' ? r.qp : Math.round(r.ml))) }; });
-    t.eq('EU : FE 98,80 → 98,50 → 98,30 (1 % depuis la couverture mini), 3 regards, son calque, ses quantités', eu,
+    t.eq('EU : FE 98,80 → 98,50 → 98,30 (1 % depuis la couverture mini), 3 regards posés, son calque, ses quantités', eu,
         { fe: [98800, 98500, 98300], reg: 3, calque: 'Réseau EU — Eaux usées', mode: 'select-box', rows: ['Regard Ø1000 : 3', 'Grillage avertisseur marron : 50'] });
 
     // un FE imposé plus bas au 2e regard : l'aval repart de lui
@@ -33,12 +37,13 @@ module.exports = { name: 'reseaux', timeout: 180, run: async (H, t) => {
     t.eq('EU : un fil d\'eau imposé à un regard, l\'aval descend à partir de lui', imp, [98800, 98000, 97800]);
 
     // TÉL : en charge (couverture constante), chambre L2T à chaque sommet, posée dans l'axe du réseau
-    await ev(() => startNet('TEL')); await tracer();
+    await ev(() => { startNet('TEL'); const c = [...document.querySelectorAll('#tr-box input[type=checkbox]')].find(x => /chaque sommet/.test(x.parentElement.textContent)); c.checked = true; c.dispatchEvent(new Event('change')); }); await tracer();
     await H.click(await H.W(0, 26)); await H.click(await H.W(25, 26)); await H.click(await H.W(25, 41)); await H.press('Enter');
     const tel = await ev(() => { const s = shapes.find(x => x.trench && x.trench.net === 'TEL'); return { fe: s.points.map(q => q.z), ouv: s.points.map(q => ouvOf(s, q).m).join(' '), rows: trQtyRows(s).filter(r => /Chambre|Grillage/.test(r.name)).map(r => r.name.replace(/ \(.*/, '') + ' : ' + (r.pu === 'u' ? r.qp : Math.round(r.ml))), tag: netTag(s) }; });
-    t.eq('TÉL : profondeur constante, chambre L2T à chaque sommet, grillage vert, libellé « TEL 4 × Ø45 »', tel,
+    t.eq('TÉL : profondeur constante, chambre L2T à chaque sommet (case cochée pour ce tracé), grillage vert, libellé « TEL 4 × Ø45 »', tel,
         { fe: [99200, 99200, 99200], ouv: 'L2T L2T L2T', rows: ['Chambre L2T : 3', 'Grillage avertisseur vert : 40'], tag: 'TEL 4 × Ø45' });
 
+    t.eq('la case « à chaque sommet » ne se garde pas : le tracé suivant repart sans ouvrage d\'office', await ev(() => { startNet('TEL'); const r = trEdit.rauto; closeTopoModal(); return r; }), false);
     // un sommet se règle d'un clic : regard de tirage, chambre K1C…
     const dlg = await ev(() => { const s = shapes.find(x => x.trench && x.trench.net === 'TEL'); trVertexDialog(s, 1); const sel = document.getElementById('trv-rm'); const has = !!sel && [...sel.options].some(o => o.value === 'C400');
         sel.value = 'K1C'; sel.dispatchEvent(new Event('change')); [...document.querySelectorAll('#topo-modal button')].find(x => x.textContent.trim() === 'Valider').click();

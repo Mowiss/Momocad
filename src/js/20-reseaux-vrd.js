@@ -1,9 +1,9 @@
         // =====================================================================
         // RÉSEAUX VRD (palette VRD) : une tranchée « typée » par son réseau (eaux usées, pluviales, eau potable, incendie, arrosage, gaz,
         // électricité BT / HTA, télécom, éclairage). Le réseau donne la couleur, le code écrit le long du tracé, le grillage avertisseur
-        // (couleur normalisée), les tubes, la profondeur et les ouvrages posés d'office à chaque sommet (regards ronds, regards de tirage
+        // (couleur normalisée), les tubes, la profondeur et l'ouvrage du réseau, posé d'un clic sur les sommets voulus (regards ronds, regards de tirage
         // carrés, chambres télécom). En gravitaire, le fil d'eau descend tout seul de la pente mini en gardant la couverture mini.
-        // s.trench.net = code ; s.trench.pmin = pente mini (%) ; s.trench.rm = ouvrage par défaut ; s.trench.rauto = un ouvrage à chaque sommet
+        // s.trench.net = code ; s.trench.pmin = pente mini (%) ; s.trench.rm = ouvrage par défaut ; s.trench.rauto = un ouvrage à chaque sommet (seulement si on le coche au tracé)
         // sommet : q.reg (ouvrage), q.regM (modèle du catalogue OUV) ou q.regD (regard rond, Ø intérieur mm)
         // =====================================================================
         const OUV = {
@@ -20,23 +20,23 @@
         const NET_LAY = (sable) => [{ mat: 'BB', h: 60 }, { mat: 'GNT_0_315', h: 300 }, { mat: '__REM', h: 0, v: true }, { mat: 'SABLE', h: sable }];
         // grillage avertisseur : couleurs de la norme (rouge électricité, jaune gaz, bleu eau potable, marron assainissement, vert télécom)
         const NET = {
-            EU: { n: 'Eaux usées', f: 'Humide gravitaire', col: '#b45309', g: ['marron', '#92400e'], grav: true, pmin: 1, rm: 'R1000', auto: true, tr: { W: 800, H: 1300, hp: 100, gap: 50, tubes: [{ mat: 'PVC_CR8_200', n: 1 }], layers: NET_LAY(400) } },
-            EP: { n: 'Eaux pluviales', f: 'Humide gravitaire', col: '#0d9488', g: ['marron', '#92400e'], grav: true, pmin: 0.5, rm: 'R1000', auto: true, tr: { W: 900, H: 1400, hp: 100, gap: 50, tubes: [{ mat: 'PVC_CR8_315', n: 1 }], layers: NET_LAY(500) } },
+            EU: { n: 'Eaux usées', f: 'Humide gravitaire', col: '#b45309', g: ['marron', '#92400e'], grav: true, pmin: 1, rm: 'R1000', tr: { W: 800, H: 1300, hp: 100, gap: 50, tubes: [{ mat: 'PVC_CR8_200', n: 1 }], layers: NET_LAY(400) } },
+            EP: { n: 'Eaux pluviales', f: 'Humide gravitaire', col: '#0d9488', g: ['marron', '#92400e'], grav: true, pmin: 0.5, rm: 'R1000', tr: { W: 900, H: 1400, hp: 100, gap: 50, tubes: [{ mat: 'PVC_CR8_315', n: 1 }], layers: NET_LAY(500) } },
             AEP: { n: 'Eau potable', f: 'Humide en charge', col: '#2563eb', g: ['bleu', '#2563eb'], grav: false, tr: { W: 500, H: 1100, hp: 100, gap: 50, tubes: [{ mat: 'PEHD_EAU_110', n: 1 }], layers: NET_LAY(300) } },
             DI: { n: 'Défense incendie', f: 'Humide en charge', col: '#7c3aed', g: ['bleu', '#2563eb'], grav: false, tr: { W: 600, H: 1200, hp: 100, gap: 50, tubes: [{ mat: 'FONTE_150', n: 1 }], layers: NET_LAY(370) } },
             ARR: { n: 'Arrosage', f: 'Humide en charge', col: '#0891b2', g: ['bleu', '#2563eb'], grav: false, tr: { W: 300, H: 700, hp: 100, gap: 50, tubes: [{ mat: 'PEHD_EAU_63', n: 1 }], layers: [{ mat: 'TERRE VEGETALE', h: 200 }, { mat: '__REM', h: 0, v: true }, { mat: 'SABLE', h: 260 }] } },
             GAZ: { n: 'Gaz', f: 'Sec en charge', col: '#ca8a04', g: ['jaune', '#eab308'], grav: false, tr: { W: 400, H: 1000, hp: 100, gap: 50, tubes: [{ mat: 'PE_GAZ_63', n: 1 }], layers: NET_LAY(260) } },
-            BT: { n: 'Électricité BT', f: 'Sec', col: '#dc2626', g: ['rouge', '#dc2626'], grav: false, rm: 'C600', auto: true, tr: { W: 500, H: 1000, hp: 100, gap: 50, tubes: [{ mat: 'TPC_160', n: 2 }], layers: NET_LAY(360) } },
-            HTA: { n: 'Électricité HTA', f: 'Sec', col: '#be123c', g: ['rouge', '#dc2626'], grav: false, rm: 'C800', auto: true, tr: { W: 600, H: 1100, hp: 100, gap: 50, tubes: [{ mat: 'TPC_160', n: 3 }], layers: NET_LAY(360) } },
-            TEL: { n: 'Télécom / fibre', f: 'Sec', col: '#16a34a', g: ['vert', '#16a34a'], grav: false, rm: 'L2T', auto: true, tr: { W: 400, H: 900, hp: 100, gap: 30, tubes: [{ mat: 'PVC_TEL_45', n: 4 }], layers: NET_LAY(250) } },
-            ECL: { n: 'Éclairage public', f: 'Sec', col: '#ea580c', g: ['rouge', '#dc2626'], grav: false, rm: 'C400', auto: true, tr: { W: 400, H: 900, hp: 100, gap: 50, tubes: [{ mat: 'TPC_90', n: 1 }], layers: NET_LAY(250) } },
+            BT: { n: 'Électricité BT', f: 'Sec', col: '#dc2626', g: ['rouge', '#dc2626'], grav: false, rm: 'C600', tr: { W: 500, H: 1000, hp: 100, gap: 50, tubes: [{ mat: 'TPC_160', n: 2 }], layers: NET_LAY(360) } },
+            HTA: { n: 'Électricité HTA', f: 'Sec', col: '#be123c', g: ['rouge', '#dc2626'], grav: false, rm: 'C800', tr: { W: 600, H: 1100, hp: 100, gap: 50, tubes: [{ mat: 'TPC_160', n: 3 }], layers: NET_LAY(360) } },
+            TEL: { n: 'Télécom / fibre', f: 'Sec', col: '#16a34a', g: ['vert', '#16a34a'], grav: false, rm: 'L2T', tr: { W: 400, H: 900, hp: 100, gap: 30, tubes: [{ mat: 'PVC_TEL_45', n: 4 }], layers: NET_LAY(250) } },
+            ECL: { n: 'Éclairage public', f: 'Sec', col: '#ea580c', g: ['rouge', '#dc2626'], grav: false, rm: 'C400', tr: { W: 400, H: 900, hp: 100, gap: 50, tubes: [{ mat: 'TPC_90', n: 1 }], layers: NET_LAY(250) } },
         };
         const NET_KEY = 'momocad-nets';
         let netLast = (() => { try { const v = JSON.parse(localStorage.getItem(NET_KEY)); if (v && typeof v === 'object') return v; } catch (e) {} return {}; })();
         function netSaveLast(tr) { if (!tr || !tr.net) return; netLast[tr.net] = Object.assign(trClone(tr), { name: '' }); try { localStorage.setItem(NET_KEY, JSON.stringify(netLast)); } catch (e) {} }
         // profil de départ d'un réseau : le dernier réglé sur ce poste, sinon celui d'origine
-        function netPreset(code, fresh) { const N = NET[code] || NET.EU; if (!fresh && netLast[code]) return Object.assign(trClone(netLast[code]), { net: code });
-            return Object.assign(trDefault(), trClone(N.tr), { name: '', net: code, grav: !!N.grav, pmin: N.grav ? N.pmin : 0, rm: N.rm || '', rauto: !!N.auto, rd: 1000 }); }
+        function netPreset(code, fresh) { const N = NET[code] || NET.EU; if (!fresh && netLast[code]) return Object.assign(trClone(netLast[code]), { net: code, rauto: false });   // les ouvrages ne se posent jamais d'office
+            return Object.assign(trDefault(), trClone(N.tr), { name: '', net: code, grav: !!N.grav, pmin: N.grav ? N.pmin : 0, rm: N.rm || '', rauto: false, rd: 1000 }); }
         function netLayerId(code) { const N = NET[code]; if (!N) return trLayerId(); const id = ensureLayer('Réseau ' + code + ' — ' + N.n, N.col); return id; }
         const netOf = (s) => s && s.trench && s.trench.net && NET[s.trench.net] ? NET[s.trench.net] : null;
         // ouvrage du sommet : modèle choisi au sommet, sinon regard rond de Ø donné, sinon celui du réseau
@@ -79,7 +79,7 @@
         function startNet(code) {
             if (!NET[code]) code = netCur; netCur = code;
             trEdit = netPreset(code); trEditFrom = 'tool';
-            openTopoModal('Réseau ' + code + ' — ' + NET[code].n, `<p class="mf-hint" style="margin-bottom:8px;">Règle le réseau, puis <b>Tracer</b> : clique les sommets ${NET[code].grav ? 'de l\'<b>amont vers l\'aval</b>' : 'dans l\'ordre'}. Il se cale sous le sol fini (terrain et plateformes) ; ${NET[code].auto ? 'un ouvrage est posé à chaque sommet, ' : ''}chaque sommet se règle d'un clic.</p><div id="tr-box" data-ctx="tool">${trEditorHTML('tool')}</div>`,
+            openTopoModal('Réseau ' + code + ' — ' + NET[code].n, `<p class="mf-hint" style="margin-bottom:8px;">Règle le réseau, puis <b>Tracer</b> : clique les sommets ${NET[code].grav ? 'de l\'<b>amont vers l\'aval</b>' : 'dans l\'ordre'}. Il se cale sous le sol fini (terrain et plateformes) ; un clic sur un sommet y pose son ouvrage (regard, chambre…) et règle FE et tampon.</p><div id="tr-box" data-ctx="tool">${trEditorHTML('tool')}</div>`,
                 [['Annuler', () => closeTopoModal(), false], ['Tracer', () => netStartDraw(), true]]);
         }
         function netStartDraw() { const tr = trClone(trEdit); netSaveLast(tr); closeTopoModal(); setMode('pline'); trenchDraw = tr;
@@ -92,15 +92,15 @@
             const ouv = `<select class="mf-in mf-sel" style="width:15rem;" onchange="trEdit.rm=this.value;trRerender()"><option value=""${!t.rm ? ' selected' : ''}>Regard rond (Ø ci-dessous)</option>${OUV_GROUPS.map(([g, L]) => `<optgroup label="${E(g)}">${L.map(m => `<option value="${m}"${t.rm === m ? ' selected' : ''}>${E(OUV[m].n)}</option>`).join('')}</optgroup>`).join('')}</select>`;
             let h = `<div class="mf-row"><span class="mf-l">Réseau</span><span class="mf-c"><select class="mf-in mf-sel" style="width:15rem;" onchange="netSwitch(this.value)">${opts.map(([v, l]) => `<option value="${v}"${v === t.net ? ' selected' : ''}>${E(l)}</option>`).join('')}</select></span></div>`;
             h += MF.hint(`<span style="display:inline-block;width:18px;height:4px;background:${N.col};vertical-align:middle;margin-right:6px;border-radius:2px"></span>${E(N.f)} · grillage avertisseur <b class="text-white">${N.g[0]}</b> · code « ${t.net} » écrit le long du tracé`);
-            h += MF.row('Ouvrage aux sommets', ouv, '');
-            h += `<label class="mf-ck"><input type="checkbox" ${t.rauto ? 'checked' : ''} onchange="trEdit.rauto=this.checked"><span>Poser cet ouvrage à <b>chaque sommet</b> du tracé (chacun reste modifiable d'un clic)</span></label>`;
+            h += MF.row('Ouvrage du réseau', ouv, '') + MF.hint('Posé à la main : clic sur un sommet, puis « un ouvrage à ce sommet ».');
+            h += `<label class="mf-ck"><input type="checkbox" ${t.rauto ? 'checked' : ''} onchange="trEdit.rauto=this.checked"><span>Pour ce tracé seulement : poser cet ouvrage à <b>chaque sommet</b></span></label>`;
             if (t.grav !== false) h += MF.row('Pente mini (fil d\'eau calculé)', `<input class="mf-in" style="width:4.6rem;" value="${nfr(+t.pmin || 0, 2)}" oninput="netPmin(this.value)">`, '%') + MF.hint('Gravitaire : le fil d\'eau part de la couverture mini en amont et descend d\'au moins cette pente ; il s\'enfonce là où le terrain ne descend pas assez. 0 = profondeur constante sous le sol.');
             return h + `<div class="mf-sub">Tranchée et tubes</div>`;
         }
         function netPmin(v) { const n = trNum(v); if (n >= 0) trEdit.pmin = n; }
         function netSwitch(code) { if (!NET[code]) return; const keep = trEdit.name; trEdit = netPreset(code); if (trEditFrom === 'shape') trEdit.name = keep; netCur = code; trRerender();
             const tt = document.getElementById('tm-title'); if (tt && trEditFrom === 'tool') tt.textContent = 'Réseau ' + code + ' — ' + NET[code].n; }
-        // le tracé fini devient un réseau : calque du réseau, ouvrage à chaque sommet
+        // le tracé fini devient un réseau : calque du réseau ; ouvrage à chaque sommet seulement si coché
         function netCreate(P) {
             const tr = trClone(trenchDraw), N = NET[tr.net], n = shapes.filter(s => s.trench && s.trench.net === tr.net).length + 1; if (!tr.name) tr.name = tr.net + ' ' + n;
             const s = { type: 'poly', layerId: netLayerId(tr.net), points: P.map(q => ({ x: q.x, y: q.y })), open: true, hatch: false, trench: tr, zk: 1, name: tr.name };
