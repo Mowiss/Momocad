@@ -11,13 +11,10 @@ module.exports = { name: 'tuto-4b-maitre-tranchee', tuto: 'cub', timeout: 300, r
  await ev(()=>{ const r=selectedShapes[0]; r.struct={layers:[{mat:matCatalog[0].code,e:20},{mat:matCatalog[1].code,e:30}],ff:true}; saveState(); }); await H.state('structure'); await H.next();
  await H.next(); await H.next();
  P=await H.S(); await p.keyboard.press('Escape'); await H.tool('btn-profile'); await H.click(P[0]); await H.click(P[1]); await p.keyboard.press('Space'); await p.waitForTimeout(800); await H.state('profil'); await ev(()=>closeTopoModal()); await H.next();
- P=await H.S(); await p.keyboard.press('Escape'); await H.tool('btn-trench'); await p.waitForTimeout(300);
- await ev(()=>{ const sel=document.querySelector('#tr-box select'); sel.value=String(trTypes.findIndex(t=>/pluviales/.test(t.name))); sel.dispatchEvent(new Event('change')); }); await p.waitForTimeout(200);
+ P=await H.S(); await p.keyboard.press('Escape'); await H.tool('btn-net-ep'); await p.waitForTimeout(300);
  await ev(()=>{ [...document.querySelectorAll('#tm-actions button')].find(x=>x.textContent==='Tracer').click(); }); await p.waitForTimeout(200);
- const W=await ev(()=>[1,2].map(()=>0)); 
- const pts=await H.S(); console.log('ghost',pts.length); await H.click(pts[0]); await H.click(pts[1]); await p.keyboard.press('Enter'); await p.waitForTimeout(300); await H.state('tranchee');
- console.log(await ev(()=>{ const t=shapes.find(s=>s.trench); return t? t.trench.name+' '+t.points.map(q=>q.z).join(',')+' slope '+trSlope(t,0).toFixed(2):'none'; }));
- await p.screenshot({path:require('../lib/harness').OUT+'/t252_tr.png'}); await H.next();
+ const pts=await H.S(); await H.click(pts[0]); await H.click(pts[1]); await p.keyboard.press('Enter'); await p.waitForTimeout(300); await H.state('reseau EP');
+ await H.next();
  await H.tool('btn-metre'); await p.waitForTimeout(500); await H.state('metre'); await p.screenshot({path:require('../lib/harness').OUT+'/t252_metre.png'});
 
 } };

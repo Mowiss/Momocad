@@ -43,7 +43,7 @@
             t2Reset(newMode);
             if (typeof isOrthoView === 'function' && isOrthoView() && !view2dAnim && newMode !== 'select-box') { view2d = { a: 0, e: 90 }; orthoCenterCamera(); }
             if (!(fondTool && ((fondTool.t === 'filante' && newMode === 'pline') || (fondTool.t === 'longrine' && newMode === 'line') || (fondTool.t === 'isolee' && newMode === 'fond')))) fondTool = null;
-            solidTool = null; solidDalle = false; trenchDraw = null; brkDraw = false; wallArc = null; stair2Draw = false; ctDraw = null; rdDraw = false; if (newMode !== 'recoupe') rcp = null; batDraw = false; boisDraw = false; bassinDraw = false; mailDraw = false; if (newMode !== 'point') mailSond = false; mailZoneDraw = false; brushPolyDraw = false; batBar(true); if (piW && document.getElementById('pi-wiz')) setTimeout(() => { if (piW && piW.steps[piW.i] !== 'lay') piWRender(); }, 0); waterDraw = false; filletA = filletB = null; pierceTarget = null; if (newMode !== 'bool') { boolKind = null; boolA = null; } if (newMode !== 'opening') { openA = null; openWall = null; } stretchWin = stretchA = stretchBase = null; if (newMode !== 'wall') { if (mode === 'wall' && wallChain) wallChainEnd(); wallTool = null; wallStart = null; wallChain = null; } if (newMode !== 'pen') { penPts = []; penDrag = null; } if (newMode !== 'mirror') { mirrorA = mirrorB = null; } if (newMode !== 'select-box') mirrorPending = false; if (newMode !== 'stamp' && typeof stamp !== 'undefined') stamp = null; if (newMode !== 'bmplace' && typeof bmPlace !== 'undefined' && bmPlace) { clearTimeout(bmPlace.timer); bmPlace = null; }
+            solidTool = null; solidDalle = false; trenchDraw = null; revDraw = null; bordDraw = null; brkDraw = false; wallArc = null; stair2Draw = false; ctDraw = null; rdDraw = false; if (newMode !== 'recoupe') rcp = null; batDraw = false; boisDraw = false; bassinDraw = false; mailDraw = false; if (newMode !== 'point') mailSond = false; mailZoneDraw = false; brushPolyDraw = false; batBar(true); if (piW && document.getElementById('pi-wiz')) setTimeout(() => { if (piW && piW.steps[piW.i] !== 'lay') piWRender(); }, 0); waterDraw = false; filletA = filletB = null; pierceTarget = null; if (newMode !== 'bool') { boolKind = null; boolA = null; } if (newMode !== 'opening') { openA = null; openWall = null; } stretchWin = stretchA = stretchBase = null; if (newMode !== 'wall') { if (mode === 'wall' && wallChain) wallChainEnd(); wallTool = null; wallStart = null; wallChain = null; } if (newMode !== 'pen') { penPts = []; penDrag = null; } if (newMode !== 'mirror') { mirrorA = mirrorB = null; } if (newMode !== 'select-box') mirrorPending = false; if (newMode !== 'stamp' && typeof stamp !== 'undefined') stamp = null; if (newMode !== 'bmplace' && typeof bmPlace !== 'undefined' && bmPlace) { clearTimeout(bmPlace.timer); bmPlace = null; }
             if (typeof is3DOpen === 'function' && is3DOpen() && !D3_MODES.has(newMode)) close3D();   // les autres outils ramènent au plan 2D
             if (typeof d3Reset === 'function') d3Reset();
             if (typeof CL2 !== 'undefined') { CL2.dir = null; CL2.base = null; CL2.typed = ''; CUT.a = CUT.b = null; }
@@ -192,9 +192,10 @@
             return CP1252_EXTRA[cp] || null;
         }
         function objMetaFromDXF(sh, xd) {   // tranchée / niveau d'eau relus du DXF
-            if (!xd || !(xd.includes('tranchee') || xd.includes('eau'))) return;
+            if (!xd || !(xd.includes('tranchee') || xd.includes('eau') || xd.includes('vrd'))) return;
             try { const o = JSON.parse(decodeURIComponent(xd.filter(v => String(v).startsWith('j=')).map(v => String(v).slice(2)).join('')));
                 if (o.trench) { sh.trench = o.trench; sh.name = o.trench.name || sh.name; sh.open = true; sh.zk = 1; (o.pts || []).forEach((a, i) => { const q = sh.points[i]; if (!q) return; if (a[0] !== '') q.feM = +a[0]; if (a[1] !== '') q.tM = +a[1]; if (a[2]) q.reg = true; if (a[3] !== '') q.regD = +a[3]; if (a[4]) q.regM = String(a[4]); }); delete sh.elev; }
+                if (o.rev || o.bord || o.sign) { ['rev', 'struct', 'bord', 'sign'].forEach(k => { if (o[k]) sh[k] = o[k]; }); if (o.name) sh.name = o.name; delete sh.elev; }
                 if (o.water) { sh.water = o.water; sh.name = o.water.name || sh.name; sh.zk = 1; sh.points.forEach(q => { delete q.z; }); delete sh.elev; }
             } catch (e) { console.warn('xdata MOMOCAD illisible', e); }
         }
@@ -311,8 +312,8 @@
             };
             // plateforme : nom, talus, inclinaison et case des cubatures en XDATA (relus à l'ouverture du DXF)
             const objMetaDXF = (s) => {   // tranchée / niveau d'eau : réglages complets en JSON découpé (1000 = 255 caractères max)
-                const tag = s.trench ? 'tranchee' : s.water ? 'eau' : null; if (!tag) return false;
-                const j = encodeURIComponent(JSON.stringify(s.trench ? { trench: s.trench, pts: s.points.map(q => [hasZ(q.feM) ? q.feM : '', hasZ(q.tM) ? q.tM : '', q.reg ? 1 : 0, hasZ(q.regD) ? q.regD : '', q.regM || '']) } : { water: s.water }));
+                const tag = s.trench ? 'tranchee' : s.water ? 'eau' : (s.rev || s.bord || s.sign) ? 'vrd' : null; if (!tag) return false;
+                const j = encodeURIComponent(JSON.stringify(tag === 'vrd' ? { rev: s.rev, struct: s.rev ? s.struct : undefined, bord: s.bord, sign: s.sign, name: s.name } : s.trench ? { trench: s.trench, pts: s.points.map(q => [hasZ(q.feM) ? q.feM : '', hasZ(q.tM) ? q.tM : '', q.reg ? 1 : 0, hasZ(q.regD) ? q.regD : '', q.regM || '']) } : { water: s.water }));
                 p(1001, 'MOMOCAD'); p(1000, tag); for (let k = 0; k < j.length; k += 230) p(1000, 'j=' + j.slice(k, k + 230)); return true; };
             const platMetaDXF = (s) => { const t = platTalus(s); p(1001, 'MOMOCAD'); p(1000, 'plateforme');
                 if (s.pfName) p(1000, 'nom=' + dxfStr(s.pfName)); p(1000, 'talus=' + [t.on ? 1 : 0, t.kR, t.kD, t.pts ? 1 : 0, t.esp].join(';'));
@@ -425,7 +426,7 @@
                 } else if (s.type === 'circle') {
                     head('CIRCLE', s); p(100, 'AcDbCircle');
                     p(10, num(X(s.x))); p(20, num(Y(s.y))); p(30, ZZ(s.z)); p(40, num(Lu(worldToMm(s.r))));
-                    if (isPlateforme(s)) platMetaDXF(s); else if (s.sweep) { p(1001, 'MOMOCAD'); sweepToXD(s).forEach(v => p(1000, v)); }
+                    if (isPlateforme(s)) platMetaDXF(s); else if (objMetaDXF(s)) {} else if (s.sweep) { p(1001, 'MOMOCAD'); sweepToXD(s).forEach(v => p(1000, v)); }
                     ext(X(s.x) - Lu(worldToMm(s.r)), Y(s.y) - worldToMm(s.r)); ext(X(s.x) + Lu(worldToMm(s.r)), Y(s.y) + worldToMm(s.r));
                     if (s.hatch) hatch(s);
                     talusDXF(s);

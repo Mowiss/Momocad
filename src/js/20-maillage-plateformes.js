@@ -714,6 +714,7 @@
             if (sweepEdit && one && one.sweep && document.getElementById('sw-box')) { one.sweep = sweepEdit; if (sweepEdit.perp) lastBeamPreset = sweepEdit.p; else lastSweepPreset = sweepEdit.p; lastSweepPlace = { al: sweepEdit.al, inv: sweepEdit.inv, zs: sweepEdit.zs, dz: sweepEdit.dz }; sweepEdit = null; }
             if (structEdit && one && document.getElementById('st-box')) { const L = structEdit.layers.filter(l => structMat(l.mat).surf || (+l.e > 0)); if (L.length) one.struct = { layers: L, ff: structEdit.ff !== false }; else delete one.struct; structEdit = null; }
             trApplyY(one);
+            bordApplyY();
             { const dt = document.getElementById('sp-dimtxt'); if (dt && one) { const v = dt.value.trim(); if (v) one.txt = v; else delete one.txt; } }
             if (one && one.water && document.getElementById('sp-wz')) { const v = parseFloat(String(document.getElementById('sp-wz').value).replace(/\s/g, '').replace(',', '.')); if (isFinite(v)) one.water.z = Math.round(v * 1000); const nm = document.getElementById('sp-wname').value.trim(); if (nm) { one.water.name = nm; one.name = nm; } }
             const pn = document.getElementById('sp-pfname'); if (pn && one) { const v = pn.value.trim(); if (v) one.pfName = v; else delete one.pfName; }

@@ -180,6 +180,7 @@
             if (mode === 'poteau' && e.button === 0) { poteauClick(screenToWorld(sx, sy)); return; }
             if (mode === 'fond' && e.button === 0) { fondClick(screenToWorld(sx, sy)); return; }
             if (mode === 'stair' && e.button === 0) { stairClick(screenToWorld(sx, sy)); return; }
+            if (mode === 'vrd-pan') { if (e.button === 0) signClick(screenToWorld(sx, sy)); else if (e.button === 2 && signA) { signA = null; updateCommandMessage(); draw(); } return; }   // panneau : pied, puis côté vu ; clic droit = reprendre le pied
             if (mode === 'cline2' && e.button === 0) { cl2Click(screenToWorld(sx, sy), e); return; }
             if ((mode === 'cut' || mode === 'facade') && e.button === 0) { cutClick(screenToWorld(sx, sy)); return; }
             if (mode === 'pierce' && e.button === 0) {
@@ -458,6 +459,8 @@
                     if (orthoMode || e.shiftKey) { if (Math.abs(px2-lp.x) > Math.abs(py2-lp.y)) fy = lp.y; else fx = lp.x; }
                     if (!(mode === 'pline' && trenchDraw) && Math.hypot(fx-f.x, fy-f.y) < (SNAP_DIST_PX/camera.zoom) && currentPolygon.length > 2 && typedInput.length === 0) {
                         if (batDraw && mode === 'pline') { finishPline(); return; }
+                        if (revDraw) { const WP = cleanPolyPts(currentPolygon, true); isDrawing = false; currentPolygon = []; typedInput = ''; revCreate(WP); return; }
+                        if (bordDraw && mode === 'pline') { const WP = cleanPolyPts(currentPolygon, true); isDrawing = false; currentPolygon = []; typedInput = ''; bordCreate(WP, true); return; }
                         if (waterDraw) { const WP = cleanPolyPts(currentPolygon, true); isDrawing = false; currentPolygon = []; typedInput = ''; setMode('select-box'); waterCreate(WP); return; }
                         if (boisDraw) { const WP = cleanPolyPts(currentPolygon, true); isDrawing = false; currentPolygon = []; typedInput = ''; setMode('select-box'); boisCreate(WP); return; }
                         if (bassinDraw) { const WP = cleanPolyPts(currentPolygon, true); isDrawing = false; currentPolygon = []; typedInput = ''; setMode('select-box'); bassinCreate(WP); return; } if (mailDraw) { const WP = cleanPolyPts(currentPolygon, true); isDrawing = false; currentPolygon = []; typedInput = ''; setMode('select-box'); mailCreate(WP); return; } if (mailZoneDraw) { const WP = cleanPolyPts(currentPolygon, true); isDrawing = false; currentPolygon = []; typedInput = ''; mailZoneCreate(WP); return; }
@@ -742,8 +745,8 @@
                 }
             }
             // Polyligne / Plume : Entrée, Espace (sans saisie) ou Échap = terminer ; Miroir : Entrée / Suppr / Échap
-            if (mode === 'pline' && isDrawing && !typedInput && (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape')) { e.preventDefault(); const trq = trenchDraw && e.key === 'Enter'; finishPline(); if (trq) setMode('select-box'); return; }
-            if (mode === 'pline' && trenchDraw && !isDrawing && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); setMode('select-box'); return; }
+            if (mode === 'pline' && isDrawing && !typedInput && (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape')) { e.preventDefault(); const trq = (trenchDraw || bordDraw) && e.key === 'Enter'; finishPline(); if (trq) setMode('select-box'); return; }
+            if (mode === 'pline' && (trenchDraw || bordDraw) && !isDrawing && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); setMode('select-box'); return; }
             if (mode === 'pen' && penPts.length && (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape')) { e.preventDefault(); finishPen(false); return; }
             if (mode === 'pen' && penPts.length && e.key === 'Backspace') { e.preventDefault(); penPts.pop(); updateCommandMessage(); draw(); return; }
             if (mode === 'mirror') {
@@ -936,6 +939,7 @@
             if (mode === 'pline' && isDrawing) { finishPline(); return; }
             if (mode === 'pen' && penPts.length) { penPts = penPts.filter((q, i) => i === 0 || Math.hypot(q.x - penPts[i - 1].x, q.y - penPts[i - 1].y) > 1e-9); finishPen(false); return; }
             if (isPolyMode() && isDrawing && currentPolygon.length > 2) {
+                if (revDraw) { const WP = cleanPolyPts(currentPolygon, true); isDrawing = false; currentPolygon = []; typedInput = ''; revCreate(WP); return; }
                 if (waterDraw) { const WP = cleanPolyPts(currentPolygon, true); isDrawing = false; currentPolygon = []; typedInput = ''; setMode('select-box'); waterCreate(WP); return; }
                 if (boisDraw) { const WP = cleanPolyPts(currentPolygon, true); isDrawing = false; currentPolygon = []; typedInput = ''; setMode('select-box'); boisCreate(WP); return; }
                 if (bassinDraw) { const WP = cleanPolyPts(currentPolygon, true); isDrawing = false; currentPolygon = []; typedInput = ''; setMode('select-box'); bassinCreate(WP); return; } if (mailDraw) { const WP = cleanPolyPts(currentPolygon, true); isDrawing = false; currentPolygon = []; typedInput = ''; setMode('select-box'); mailCreate(WP); return; } if (mailZoneDraw) { const WP = cleanPolyPts(currentPolygon, true); isDrawing = false; currentPolygon = []; typedInput = ''; mailZoneCreate(WP); return; }

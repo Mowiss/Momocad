@@ -189,6 +189,9 @@
             if (!one) return { k: S.every(x => x.type === 'point') ? 'points' : 'multi', t: S.length + ' objets' + (S.every(x => x.type === 'point') ? ' (points topo)' : '') };
             if (one.type === 'cline') return { k: 'cline', t: 'Trait de construction (sans calque)' };
             if (one.water) return { k: 'water', t: 'Niveau d\'eau « ' + (one.water.name || '') + ' »' };
+            if (one.rev && one.type === 'poly') return { k: 'rev', t: 'Revêtement « ' + (one.name || (REV[one.rev.t] || REV.ENR).n) + ' »' };
+            if (one.bord && one.type === 'poly') return { k: 'bord', t: 'Bordure ' + one.bord.t };
+            if (one.sign && one.type === 'circle') return { k: 'sign', t: 'Panneau ' + one.sign.c };
             if (one.trench) return { k: 'trench', t: (one.trench.net && NET[one.trench.net] ? 'Réseau ' + one.trench.net + ' (' + NET[one.trench.net].n + ')' : 'Tranchée') + ' « ' + (one.trench.name || one.name || '') + ' »' };
             if (one.type === 'point') return { k: 'point', t: 'Point topo' };
             if (one.sweep) return { k: 'sweep', t: (one.sweep.perp ? 'Poutre — ' : 'Balayage 3D — ') + sweepPreset(one.sweep.p)[1] };
@@ -392,6 +395,25 @@
                 const m = waterMask(one);
                 h += spChapter('water', '≈', 'Niveau d\'eau naturel', MF.row('Nom', MF.txt('sp-wname', one.water.name || '', 'ex. Étang'), '') + zrow('sp-wz', 'Altitude de l\'eau', fmtZ(one.water.z), 'ex. 98,50')
                     + MF.hint('Zone en eau : <b class="text-white">' + nfr(m.wetA, 1) + ' m²</b> sur ' + nfr(m.A, 1) + ' m² de contour' + (getTIN() ? ' (là où le terrain est sous le niveau).' : ' (sans terrain, tout le contour).') + ' En 3D, un plan d\'eau bleu à cette cote.'), true, '≈ ' + fmtZ(one.water.z) + ' m');
+            } else if (one && one.rev && one.type === 'poly' && !one.open) {   // revêtement : sorte, structure, quantités
+                const E = MF.esc; h += spChapter('rev', '▦', 'Revêtement', MF.row('Sorte', `<select class="mf-in mf-sel" style="width:15rem;" onchange="revSetType(this.value)">${Object.keys(REV).map(k => `<option value="${k}"${k === one.rev.t ? ' selected' : ''}>${E(REV[k].n)}</option>`).join('')}</select>`, '') + MF.row('Nom', `<input class="mf-in mf-wide" value="${E(one.name || '')}" oninput="selectedShapes[0].name=this.value;draw()" onchange="saveState()">`, '')
+                    + `<label class="mf-ck"><input type="checkbox" ${one.rev.dec !== false ? 'checked' : ''} onchange="selectedShapes[0].rev.dec=this.checked;saveState();draw()"><span>Compter le <b>décaissement</b> (surface × épaisseur de la structure) en déblai</span></label>`
+                    + MF.hint('Changer de sorte remet la structure de départ de cette sorte. ' + nfr(revArea(one), 1) + ' m².'), true, (REV[one.rev.t] || REV.ENR).n + ' · ' + nfr(revArea(one), 1) + ' m²');
+                structEdit = JSON.parse(JSON.stringify(structOf(one) || { layers: [], ff: true })); h += spChapter('struct', '▤', 'Structure', '<div id="st-box" class="flex flex-col gap-1.5">' + structRows() + '</div>', true, structSum(one));
+                h += spChapter('revq', 'Σ', 'Quantités', revQtyHTML(revRows(one)), false);
+                h += spChapter('act', '⚙', 'Actions', MF.acts([['Ce n\'est plus un revêtement', 'revUnset()', 'Le contour redevient une simple polyligne'], ['Vue 3D', 'closeSelectionParamModal();open3D()']]), false);
+            } else if (one && one.sign && one.type === 'circle') {   // panneau de signalisation
+                const E = MF.esc, S = one.sign, D = SIGNS[S.c] || {}, groups = [...new Set(Object.values(SIGNS).map(x => x.g))];
+                h += spChapter('sign', '⚠', 'Panneau', `<div style="display:flex;gap:12px;align-items:center;margin-bottom:6px"><img src="${signCanvas(S.c, S.v, 96).toDataURL()}" width="56" height="56" alt=""><div class="mf-hint"><b class="text-white">${E(S.c)}</b> — ${E(D.n || '')}</div></div>`
+                    + MF.row('Panneau', `<select class="mf-in mf-sel" style="width:15rem;" onchange="signSetY('c',this.value)">${groups.map(g => `<optgroup label="${E(g)}">${Object.keys(SIGNS).filter(k => SIGNS[k].g === g).map(k => `<option value="${k}"${k === S.c ? ' selected' : ''}>${E(k + ' — ' + SIGNS[k].n)}</option>`).join('')}</optgroup>`).join('')}</select>`, '')
+                    + (D.p === 'num' || D.p === 'txt' ? MF.row('Valeur écrite', `<input class="mf-in mf-wide" value="${E(S.v || '')}" onchange="signSetY('v',this.value)">`, '') : '')
+                    + MF.row('Hauteur du bas du panneau', `<input class="mf-in" style="width:4.6rem" value="${nfr((S.h || 2300) / 1000, 2)}" onchange="signSetY('h',this.value)">`, 'm')
+                    + MF.row('Orientation de la face (0° = vers la droite, 90° = vers le haut)', `<input class="mf-in" style="width:4.6rem" value="${nfr(-(S.a || 0) * 180 / Math.PI, 0)}" onchange="signSetY('a',this.value)">`, '°'), true, S.c);
+                h += spChapter('act', '⚙', 'Actions', MF.acts([['Vue 3D', 'closeSelectionParamModal();open3D()']]), false);
+            } else if (one && one.bord && one.type === 'poly') {   // bordure : type, dimensions, côté, quantités
+                h += spChapter('bord', '▭', 'Bordure', '<div class="flex flex-col gap-1.5">' + bordFormHTML(one.bord, 'yb') + '</div>', true, one.bord.t + ' · ' + nfr(shapeLengthM(one), 2) + ' ml');
+                h += spChapter('bordq', 'Σ', 'Quantités', revQtyHTML(bordRows(one)), false);
+                h += spChapter('act', '⚙', 'Actions', MF.acts([['Ce n\'est plus une bordure', 'bordUnset()', 'La ligne redevient une simple polyligne'], ['Vue 3D', 'closeSelectionParamModal();open3D()']]), false);
             } else if (one && one.trench) {   // tranchée : profil type, sommets FE / T, quantités
                 trEdit = trClone(one.trench); trEditFrom = 'shape'; trSync(one);
                 h += spChapter('trench', '⊔', one.trench.net ? 'Réseau ' + one.trench.net : 'Tranchée', `<div id="tr-box" data-ctx="shape">${trEditorHTML('shape')}</div>`, true, trM(one.trench.W) + ' × ' + trM(one.trench.H) + ' ' + LUN());
@@ -554,8 +576,8 @@
                     <input class="mf-in" ${surf ? 'disabled style="opacity:.35"' : ''} value="${surf ? '' : String(l.d >= 0 ? l.d : m.d).replace('.', ',')}" oninput="structSet(${i},'d',this.value,true)">
                     <button type="button" class="st-x" title="Retirer la couche" onclick="structDel(${i})">✕</button></div>`; }).join('')}
                 <div class="mf-row"><button type="button" class="mf-link" style="margin:0;" onclick="structAdd()">+ Ajouter une couche</button><span class="mf-hint">Épaisseur totale <b id="st-tot" class="text-white">${nfr(structThick(st), 1)} cm</b></span></div>
-                <div class="mf-sub" style="margin-top:6px">Ligne de référence : la cote Z de la plateforme (réglée dans Talus) est…</div>
-                ${MF.seg('st-ref', [['fini', 'la cote finie (dessus de la structure)'], ['terr', 'la cote du talus (avant structure)']], st.ff !== false ? 'fini' : 'terr', "structEdit.ff=this.value==='fini';structRefresh()")}
+                ${one && one.rev ? '' : `<div class="mf-sub" style="margin-top:6px">Ligne de référence : la cote Z de la plateforme (réglée dans Talus) est…</div>
+                ${MF.seg('st-ref', [['fini', 'la cote finie (dessus de la structure)'], ['terr', 'la cote du talus (avant structure)']], st.ff !== false ? 'fini' : 'terr', "structEdit.ff=this.value==='fini';structRefresh()")}`}
                 <div id="st-svg">${structSVG(st)}</div>
                 <div id="st-qty">${structQtyHTML(Q, A)}</div>`;
         }

@@ -64,7 +64,7 @@
             const rows = new Map();
             src.forEach(s => {
                 const id = s.layerId || 'layer-0'; if (!rows.has(id)) rows.set(id, { lin: 0, hach: 0, ferm: 0, pts: 0, obj: 0, vol: 0 });
-                const r = rows.get(id); r.obj++;
+                const r = rows.get(id); r.obj++; if (s.sign) return;   // panneau : compté, sans longueur ni surface
                 if (s.solid) r.vol += solidVolume(s); else if (s.sweep) { const I = sweepInfo(s); if (I) r.vol += I.vol; } else if (s.type === 'mesh' && s.csg) r.vol += meshVolume(s);
                 if (s.type === 'point') r.pts++;
                 else if (s.type === 'hatch' || (s.type === 'poly' && s.hatch) || (s.type === 'circle' && s.hatch)) { r.hach += shapeAreaM2(s); if (s.type !== 'hatch') r.lin += shapeLengthM(s); }
@@ -75,8 +75,8 @@
         // terrassement (cubatures des plateformes cochées) et matériaux des structures, valorisés avec le catalogue produits
         let metreQ = null;
         function metreQuant() {
-            const hasT = shapes.some(s => s.trench && s.points.length > 1), hasB = bassinList().length > 0;
-            if (!shapes.some(isPlateforme) && !hasT && !hasB) return null;
+            const hasT = shapes.some(s => s.trench && s.points.length > 1), hasB = bassinList().length > 0, VR = vrdMetreRows();
+            if (!shapes.some(isPlateforme) && !hasT && !hasB && !VR.length) return null;
             let CC = { D: 0, Rm: 0, items: [] }; if (shapes.some(isPlateforme)) { try { CC = withModel(() => cubComputeCached()); } catch (e) { CC = { err: e.message }; } }
             if (CC.err) return { err: CC.err };
             const rows = shapes.some(isPlateforme) ? terrQty(CC.D, CC.Rm).map(q => Object.assign(q, { terr: true })) : [], by = new Map();
@@ -86,6 +86,7 @@
                 r.v += q.v; r.vf += q.vf; r.t += q.t; r.A += q.A; r.qp += q.qp; r.cout += q.cout; r.pf.add(it.name); by.set(q.code, r); }); });
             by.forEach(r => rows.push(r));
             if (hasB) bassinRows().forEach(r => rows.push(r));
+            VR.forEach(r => rows.push(r));   // revêtements et bordures (palette VRD)
             return { rows, total: rows.reduce((a, r) => a + r.cout, 0), nP: CC.items.length, priced: rows.some(r => r.prix > 0) };
         }
         function metreQRowVals(r) {
@@ -233,7 +234,7 @@
             parts.forEach(([, l], i) => { doc.text((i + 1) + '.  ' + l, 20, y); doc.text('page ' + start[i], 195, y, { align: 'right' }); doc.setDrawColor(209, 213, 219); doc.setLineWidth(0.2); doc.line(20, y + 2, 195, y + 2); y += 9; });
             const fn = base + '_notes_de_calcul.pdf'; doc.save(fn); updateCommandMessageText('DOSSIER : « ' + fn + ' » produit (' + doc.getNumberOfPages() + ' pages, ' + parts.length + ' note(s)).'); }
         function openMetre() {
-            const sel = selectedShapes.length > 0; const heavy = shapes.some(isPlateforme) || shapes.some(s => s.trench) || bassinList().length > 0; metreQ = heavy ? { pending: true } : null;
+            const sel = selectedShapes.length > 0; const heavy = shapes.some(isPlateforme) || shapes.some(s => s.trench || s.rev || s.bord) || bassinList().length > 0; metreQ = heavy ? { pending: true } : null;
             const body = `<div class="mf-seg" style="max-width:420px;margin-bottom:12px"><label><input type="radio" name="mt-scope" value="all" ${sel ? '' : 'checked'} onchange="renderMetre()"><span>Tout le plan</span></label><label title="${sel ? '' : 'Sélectionnez des objets sur le plan avant d\'ouvrir le métré'}"><input type="radio" name="mt-scope" value="sel" ${sel ? 'checked' : 'disabled'} onchange="renderMetre()"><span>Sélection (${selectedShapes.length} objet(s))</span></label></div><div id="mt-table"></div>
                 <p style="color:#9ca3af;font-size:12px;margin-top:8px;">Linéaire : lignes, polylignes, arcs et cercles (en m). Surface hachurée : hachures et formes hachurées (m²). Surface des contours fermés : polylignes fermées et cercles non hachurés (m²). Volumes 3D : solides et balayages (m³). Les fonds, courbes et profils générés ne sont pas comptés.</p><div id="mt-quant"></div>`;
             openTopoModal('Σ Calculs', calcTabs('fin') + body, [['Copier (tableur)', () => copyText(metreTSV()), false], ['Exporter CSV', () => downloadText((fileName ? baseName(fileName) : 'plan') + '_metre.csv', metreTSV().replace(/\t/g, ';')), false], ['🖨 Imprimer la note', () => metrePDF(), true]]);
