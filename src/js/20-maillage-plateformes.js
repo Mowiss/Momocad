@@ -225,7 +225,8 @@
                 if (V3.hq && V3.hq.riv) { const zl = Zm(s.water.z), E = waterShore(s).map(([a, b]) => { const p1 = P(a.x, a.y), p2 = P(b.x, b.y); return [[p1.x, p1.y, zl], [p2.x, p2.y, zl]]; }); if (E.length) v3RiverBanks(root, E, 10); }
                 if (V3.hq && V3.hq.bed) try { v3WaterBed(root, s.points, () => s.water.z, P, Zm); } catch (e) { console.error(e); } });
         }
-        function trBuild3D(root, P, Zm, exag) {
+        // en 3D, seuls les RÉSEAUX (palette VRD) : tubes à la couleur du réseau, grillage avertisseur, regards et chambres jusqu'au tampon ; une simple tranchée reste un tracé du plan
+        function trBuild3D(root, P, Zm, vis) {
             const G = trGround();
             const hexa = (c, color, op, cap) => { const g = new THREE.BufferGeometry(), v = []; c.forEach(q => v.push(q[0], q[1], q[2])); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
                 g.setIndex([0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 4, 5, 0, 5, 1, 2, 6, 7, 2, 7, 3].concat(!cap || cap.b ? [1, 5, 6, 1, 6, 2] : [], !cap || cap.a ? [3, 7, 4, 3, 4, 0] : []));   // bouts fermés seulement aux regards (pas entre deux morceaux) g.computeVertexNormals();
@@ -233,23 +234,32 @@
             const cyl = (A, B, r, color) => { const a = new THREE.Vector3(A.x, A.y, A.z), b = new THREE.Vector3(B.x, B.y, B.z), d = b.clone().sub(a), L = d.length(); if (L < 1e-6) return;
                 const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 18, 1, false), new THREE.MeshLambertMaterial({ color: new THREE.Color(color) }));
                 m.position.copy(a.clone().add(b).multiplyScalar(0.5)); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); root.add(m); return m; };
-            shapes.forEach(s => { if (!s.trench || s.points.length < 2) return; const l = layers.find(x => x.id === (s.layerId || 'layer-0')); if (l && l.visible === false) return;
-                const tr = s.trench, hp = +tr.hp || 0, Wm = (+tr.W || 600) / 1000, lay = trTubeLayout(tr); trSync(s, G);
+            (vis || shapes).forEach(s => { if (!s.trench || !s.trench.net || s.points.length < 2) return; const l = layers.find(x => x.id === (s.layerId || 'layer-0')); if (l && l.visible === false) return;
+                const tr = s.trench, hp = +tr.hp || 0, Wm = (+tr.W || 600) / 1000, lay = trTubeLayout(tr), NT = netOf(s), tubeC = NT ? NT.col : '#e5e7eb'; trSync(s, G);
+                const gTop = lay.length ? Math.max(...lay.map(t => t.cy + t.dn / 2)) + 200 : 0;   // grillage avertisseur : 20 cm au-dessus des tubes
                 // chaque tronçon est découpé tous les ~50 cm : le dessus suit le sol fini (plateforme, talus, terrain), le fond reste droit d'un regard à l'autre
                 const SP = []; for (let i = 0; i < s.points.length - 1; i++) { const a0 = s.points[i], b0 = s.points[i + 1], Lm = mOf(Math.hypot(b0.x - a0.x, b0.y - a0.y)); if (Lm <= 0) continue; const n = Math.max(1, Math.min(200, Math.ceil(Lm / 0.5)));
                     for (let k = 0; k < n; k++) { const t0 = k / n, t1 = (k + 1) / n, I = (t) => ({ x: a0.x + (b0.x - a0.x) * t, y: a0.y + (b0.y - a0.y) * t, z: a0.z + (b0.z - a0.z) * t }); SP.push([I(t0), I(t1), { a: k === 0, b: k === n - 1, A0: a0, B0: b0 }]); } }
                 for (let i = 0; i < SP.length; i++) { const a = SP[i][0], b = SP[i][1], A = P(a.x, a.y), B = P(b.x, b.y), L = Math.hypot(B.x - A.x, B.y - A.y); if (L < 1e-6) continue;
                     const nx = -(B.y - A.y) / L * Wm / 2, ny = (B.x - A.x) / L * Wm / 2, end = (q) => { const g = G(q.x, q.y), fond = q.z - hp; return { fond, D: Math.max(0, (hasZ(g) ? g : fond + (+tr.H || 1000)) - fond) }; };
                     const ea = end(a), eb = end(b), Ba = trLayerBands(tr, ea.D).bands, Bb = trLayerBands(tr, eb.D).bands;
-                    (tr.layers || []).forEach((ly, j) => { const ba = Ba[j], bb = Bb[j]; if (!ba || (ba.h <= 0 && bb.h <= 0)) return; const colr = (TR_HK[trHatchKind(ly.mat)] || ['', '#9ca3af'])[1];
+                    if (!NT) (tr.layers || []).forEach((ly, j) => { const ba = Ba[j], bb = Bb[j]; if (!ba || (ba.h <= 0 && bb.h <= 0)) return; const colr = (TR_HK[trHatchKind(ly.mat)] || ['', '#9ca3af'])[1];
                         const z = (e, v) => Zm(e.fond + v);
                         hexa([[A.x - nx, A.y - ny, z(ea, ba.bot)], [B.x - nx, B.y - ny, z(eb, bb.bot)], [B.x + nx, B.y + ny, z(eb, bb.bot)], [A.x + nx, A.y + ny, z(ea, ba.bot)],
                               [A.x - nx, A.y - ny, z(ea, ba.top)], [B.x - nx, B.y - ny, z(eb, bb.top)], [B.x + nx, B.y + ny, z(eb, bb.top)], [A.x + nx, A.y + ny, z(ea, ba.top)]], colr, 0.32, SP[i][2]); });
                     if (SP[i][2].a) { const A0 = P(SP[i][2].A0.x, SP[i][2].A0.y), B0 = P(SP[i][2].B0.x, SP[i][2].B0.y), fa = SP[i][2].A0.z - hp, fb = SP[i][2].B0.z - hp;   // tubes : droits d'un regard à l'autre
-                        lay.forEach(t => { const off = t.cx / 1000 / (Wm / 2), r = t.dn / 2000; cyl({ x: A0.x + nx * off, y: A0.y + ny * off, z: Zm(fa + t.cy) }, { x: B0.x + nx * off, y: B0.y + ny * off, z: Zm(fb + t.cy) }, r, '#e5e7eb'); }); } }
-                s.points.forEach((q, i) => { if (!q.reg) return; const N = trNode(s, i, G), Q = P(q.x, q.y), r = (hasZ(q.regD) ? q.regD : (+tr.rd || 1000)) / 2000, top = hasZ(N.t) ? N.t : q.z + (+tr.H || 1000);
-                    const m = cyl({ x: Q.x, y: Q.y, z: Zm(q.z - 200) }, { x: Q.x, y: Q.y, z: Zm(top) }, r + 0.08, '#9ca3af'); if (m) { m.material.transparent = true; m.material.opacity = 0.85; }
-                    const cap = cyl({ x: Q.x, y: Q.y, z: Zm(top) }, { x: Q.x, y: Q.y, z: Zm(top) + 0.03 }, 0.3, '#1f2937'); });
+                        lay.forEach(t => { const off = t.cx / 1000 / (Wm / 2), r = t.dn / 2000; cyl({ x: A0.x + nx * off, y: A0.y + ny * off, z: Zm(fa + t.cy) }, { x: B0.x + nx * off, y: B0.y + ny * off, z: Zm(fb + t.cy) }, r, tubeC); });
+                        if (NT && gTop) { const k = 0.7, g = (A, f, sg) => [A.x + sg * nx * k, A.y + sg * ny * k, Zm(f + gTop)], g2 = (A, f, sg) => [A.x + sg * nx * k, A.y + sg * ny * k, Zm(f + gTop) + 0.004];
+                            const m = hexa([g(A0, fa, -1), g(B0, fb, -1), g(B0, fb, 1), g(A0, fa, 1), g2(A0, fa, -1), g2(B0, fb, -1), g2(B0, fb, 1), g2(A0, fa, 1)], NT.g[1], 0.9); if (m) m.userData.grillage = true; } } }
+                const P3 = s.points.map(q => P(q.x, q.y));
+                s.points.forEach((q, i) => { if (!q.reg) return; const N = trNode(s, i, G), Q = P3[i], O = ouvOf(s, q), top = hasZ(N.t) ? N.t : q.z + (+tr.H || 1000);
+                    if (O.k === 'rond') { const r = O.L / 2000;
+                        const m = cyl({ x: Q.x, y: Q.y, z: Zm(q.z - 200) }, { x: Q.x, y: Q.y, z: Zm(top) }, r + 0.08, '#9ca3af'); if (m) { m.material.transparent = true; m.material.opacity = 0.85; m.userData.ouv = O.m; }
+                        cyl({ x: Q.x, y: Q.y, z: Zm(top) }, { x: Q.x, y: Q.y, z: Zm(top) + 0.03 }, 0.3, '#1f2937'); return; }
+                    // regard de tirage, chambre : un caisson aligné sur le réseau, son couvercle en fonte
+                    const a = netDirAt(P3, i), z0 = Zm(q.z - 200), z1 = Zm(top), h = Math.max(0.05, z1 - z0), Lo = O.L / 1000 + 0.16, Wo = O.W / 1000 + 0.16;
+                    const bx = new THREE.Mesh(new THREE.BoxGeometry(Lo, Wo, h), new THREE.MeshLambertMaterial({ color: new THREE.Color('#9ca3af'), transparent: true, opacity: 0.85 })); bx.position.set(Q.x, Q.y, z0 + h / 2); bx.rotation.z = a; bx.userData.ouv = O.m; root.add(bx);
+                    const lid = new THREE.Mesh(new THREE.BoxGeometry(O.L / 1000, O.W / 1000, 0.03), new THREE.MeshLambertMaterial({ color: new THREE.Color('#1f2937') })); lid.position.set(Q.x, Q.y, z1 + 0.015); lid.rotation.z = a; root.add(lid); });
             });
         }
         // sommet dont l'étiquette est sous le point monde w
@@ -318,8 +328,9 @@
             const t = trEdit, E = MF.esc, inl = (k, v, extra) => `<input class="mf-in" style="width:4.6rem;" value="${E(v)}" oninput="trSet('${k}',this.value)" ${extra || ''}>`;
             const B = trLayerBands(t, +t.H || 0);
             let h = `<div class="flex flex-col gap-1.5">`;
-            if (ctx === 'tool') h += `<div class="mf-row"><span class="mf-l">Historique</span><span class="mf-c"><select class="mf-in mf-sel" style="width:15rem;" onchange="trLoadType(this.value)"><option value="">— reprendre un profil —</option>${trTypes.map((x, i) => `<option value="${i}">${E(x.name || 'Profil ' + (i + 1))} · ${trM(x.W)} × ${trM(x.H)}</option>`).join('')}</select></span></div>`;
-            h += MF.row('Nom', `<input class="mf-in mf-wide" value="${E(t.name || '')}" placeholder="ex. EU 1" oninput="trEdit.name=this.value">`, '');
+            if (t.net) h += netHeadHTML(t);
+            if (ctx === 'tool' && !t.net) h += `<div class="mf-row"><span class="mf-l">Historique</span><span class="mf-c"><select class="mf-in mf-sel" style="width:15rem;" onchange="trLoadType(this.value)"><option value="">— reprendre un profil —</option>${trTypes.map((x, i) => `<option value="${i}">${E(x.name || 'Profil ' + (i + 1))} · ${trM(x.W)} × ${trM(x.H)}</option>`).join('')}</select></span></div>`;
+            h += MF.row('Nom', `<input class="mf-in mf-wide" value="${E(t.name || '')}" placeholder="${t.net ? 'ex. ' + E(t.net) + ' 1 (sinon automatique)' : 'ex. EU 1'}" oninput="trEdit.name=this.value">`, '');
             h += `<div id="tr-svg">${trSvg(t)}</div>`;
             h += MF.row('Largeur', inl('W', trM(t.W)), LUN()) + MF.row('Hauteur (sol → fond de fouille)', inl('H', trM(t.H)), LUN()) + MF.row('Hauteur de pose (fond → dessous des tubes)', inl('hp', trM(t.hp)), LUN());
             h += `<div class="mf-sub">Remplissage, du haut vers le bas</div><div class="tr-grid tr-head"><span>Produit</span><span>h (${LUN()})</span><span title="Couche variable : prend la hauteur qui reste">↕</span><span></span><span></span></div>`;
@@ -332,10 +343,12 @@
             h += `<div class="mf-row"><button type="button" class="mf-link" style="margin:0;" onclick="trAdd('layers')">+ Nouvelle couche</button><span class="mf-hint" id="tr-short">${B.short ? '<span style="color:#f87171;">Les couches fixes dépassent la hauteur.</span>' : ''}</span></div>`;
             h += `<div class="mf-sub">Tubes (posés côte à côte, le premier donne le fil d'eau)</div><div class="tr-grid tr-grid-t tr-head"><span>Produit</span><span>Nombre</span><span></span></div>`;
             (t.tubes || []).forEach((u, i) => { h += `<div class="tr-grid tr-grid-t"><select class="mf-in mf-sel" style="width:100%;" onchange="trTube(${i},'mat',this.value)">${trMatOpts(u.mat, true)}</select><input class="mf-in" value="${E(u.n)}" oninput="trTube(${i},'n',this.value)"><button type="button" class="st-x" title="Retirer" onclick="trDel('tubes',${i})">✕</button></div>`; });
-            h += `<div class="mf-row"><button type="button" class="mf-link" style="margin:0;" onclick="trAdd('tubes')">+ Ajouter des tubes</button></div>` + MF.row('Espace entre deux tubes', inl('gap', trM(t.gap)), LUN()) + MF.row('Regards : Ø intérieur par défaut', inl('rd', trM(t.rd || 1000)), LUN());
-            h += `<label class="mf-ck"><input type="checkbox" ${t.grav !== false ? 'checked' : ''} onchange="trEdit.grav=this.checked"><span>Réseau <b>gravitaire</b> : tracé de l'amont vers l'aval ; la pente s'affiche <span style="color:#4ade80">&gt;&gt; en vert</span> dans le bon sens, <span style="color:#ef4444">&lt;&lt; en rouge</span> à contre-pente</span></label>`;
+            h += `<div class="mf-row"><button type="button" class="mf-link" style="margin:0;" onclick="trAdd('tubes')">+ Ajouter des tubes</button></div>` + MF.row('Espace entre deux tubes', inl('gap', trM(t.gap)), LUN()) + MF.row('Regards ronds : Ø intérieur par défaut', inl('rd', trM(t.rd || 1000)), LUN());
+            h += `<label class="mf-ck"><input type="checkbox" ${t.grav !== false ? 'checked' : ''} onchange="trEdit.grav=this.checked;${t.net ? 'trRerender()' : ''}"><span>Réseau <b>gravitaire</b> : tracé de l'amont vers l'aval ; la pente s'affiche <span style="color:#4ade80">&gt;&gt; en vert</span> dans le bon sens, <span style="color:#ef4444">&lt;&lt; en rouge</span> à contre-pente</span></label>`;
+            if (ctx === 'shape') h += MF.acts([['📈 Profil en long…', 'closeSelectionParamModal();openNetProfile(selectedShapes[0])', 'Sol fini, fil d\'eau, ouvrages et cartouche (cotes, profondeurs, distances, pentes) ; à dessiner sous le plan']].concat(t.net ? [['Ouvrage à tous les sommets', 'netOuvAll()', 'Chaque sommet reçoit l\'ouvrage choisi plus haut']] : []));
             h += `<div id="tr-sum" class="mf-hint">${trSumHTML()}</div>`;
-            if (ctx === 'tool') h += `<div class="mf-row"><span class="mf-hint">Chaque profil tracé rejoint l'historique (10 derniers).</span><button type="button" class="mf-link" style="margin:0;" onclick="closeTopoModal();openSettingsMat()">Prix des produits…</button></div>`;
+            if (ctx === 'tool' && t.net) h += `<div class="mf-row"><span class="mf-hint">Le dernier réglage de chaque réseau est gardé sur ce poste.</span><button type="button" class="mf-link" style="margin:0;" onclick="trEdit=netPreset(trEdit.net,true);trRerender()">Réglage d'origine</button></div>`;
+            else if (ctx === 'tool') h += `<div class="mf-row"><span class="mf-hint">Chaque profil tracé rejoint l'historique (10 derniers).</span><button type="button" class="mf-link" style="margin:0;" onclick="closeTopoModal();openSettingsMat()">Prix des produits…</button></div>`;
             return h + '</div>';
         }
         function trSumHTML() {   // quantités pour 1 m de tranchée à la hauteur type
@@ -395,6 +408,7 @@
         }
         function trApplyY(one) {
             if (!trEdit || !one || !one.trench || !document.getElementById('tr-box')) return false;
+            if (trEdit.net && one.trench.net !== trEdit.net) one.layerId = netLayerId(trEdit.net);   // réseau changé : il passe sur le calque de son réseau
             one.trench = trClone(trEdit); if (trEdit.name) one.name = trEdit.name;
             one.points.forEach((q, i) => { const fe = document.getElementById('tr-fe-' + i), t = document.getElementById('tr-t-' + i);
                 if (fe) { const v = trNum(fe.value); if (fe.value.trim() === '' || !isFinite(v)) delete q.feM; else q.feM = Math.round(v * 1000); }

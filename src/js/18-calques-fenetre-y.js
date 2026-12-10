@@ -189,7 +189,7 @@
             if (!one) return { k: S.every(x => x.type === 'point') ? 'points' : 'multi', t: S.length + ' objets' + (S.every(x => x.type === 'point') ? ' (points topo)' : '') };
             if (one.type === 'cline') return { k: 'cline', t: 'Trait de construction (sans calque)' };
             if (one.water) return { k: 'water', t: 'Niveau d\'eau « ' + (one.water.name || '') + ' »' };
-            if (one.trench) return { k: 'trench', t: 'Tranchée « ' + (one.trench.name || one.name || '') + ' »' };
+            if (one.trench) return { k: 'trench', t: (one.trench.net && NET[one.trench.net] ? 'Réseau ' + one.trench.net + ' (' + NET[one.trench.net].n + ')' : 'Tranchée') + ' « ' + (one.trench.name || one.name || '') + ' »' };
             if (one.type === 'point') return { k: 'point', t: 'Point topo' };
             if (one.sweep) return { k: 'sweep', t: (one.sweep.perp ? 'Poutre — ' : 'Balayage 3D — ') + sweepPreset(one.sweep.p)[1] };
             if (one.type === 'line') return { k: one.wall ? 'oldwall' : 'line', t: one.wall ? 'Paroi (droite à couches)' : 'Droite' };
@@ -394,7 +394,7 @@
                     + MF.hint('Zone en eau : <b class="text-white">' + nfr(m.wetA, 1) + ' m²</b> sur ' + nfr(m.A, 1) + ' m² de contour' + (getTIN() ? ' (là où le terrain est sous le niveau).' : ' (sans terrain, tout le contour).') + ' En 3D, un plan d\'eau bleu à cette cote.'), true, '≈ ' + fmtZ(one.water.z) + ' m');
             } else if (one && one.trench) {   // tranchée : profil type, sommets FE / T, quantités
                 trEdit = trClone(one.trench); trEditFrom = 'shape'; trSync(one);
-                h += spChapter('trench', '⊔', 'Tranchée', `<div id="tr-box" data-ctx="shape">${trEditorHTML('shape')}</div>`, true, trM(one.trench.W) + ' × ' + trM(one.trench.H) + ' ' + LUN());
+                h += spChapter('trench', '⊔', one.trench.net ? 'Réseau ' + one.trench.net : 'Tranchée', `<div id="tr-box" data-ctx="shape">${trEditorHTML('shape')}</div>`, true, trM(one.trench.W) + ' × ' + trM(one.trench.H) + ' ' + LUN());
                 h += spChapter('trnodes', '⌖', 'Sommets : FE et T', trNodesHTML(one), false, one.points.length + ' sommets');
                 h += spChapter('trqty', 'Σ', 'Quantités', trQtyHTML(one), false);
             } else if (one && one.type === 'point') {
@@ -489,7 +489,7 @@
         const MAT_PU = [['m3', '€/m³ en place'], ['m3f', '€/m³ foisonné'], ['t', '€/t'], ['m2', '€/m²'], ['ml', '€/ml (tube)']];
         // tubes et gaines des tranchées : prix au mètre linéaire, dn = diamètre extérieur (mm)
         const TUBE_DEFAULTS = [['PVC_CR8_160', 'Tube PVC CR8 Ø160', 160], ['PVC_CR8_200', 'Tube PVC CR8 Ø200', 200], ['PVC_CR8_250', 'Tube PVC CR8 Ø250', 250], ['PVC_CR8_315', 'Tube PVC CR8 Ø315', 315], ['PVC_CR8_400', 'Tube PVC CR8 Ø400', 400],
-            ['PEHD_EAU_63', 'Tube PEHD eau potable Ø63', 63], ['PEHD_EAU_110', 'Tube PEHD eau potable Ø110', 110], ['FONTE_150', 'Tuyau fonte DN150', 170], ['TPC_40', 'Gaine TPC Ø40', 40], ['TPC_63', 'Gaine TPC Ø63', 63], ['TPC_90', 'Gaine TPC Ø90', 90], ['TPC_110', 'Gaine TPC Ø110', 110], ['TPC_160', 'Gaine TPC Ø160', 160]]
+            ['PEHD_EAU_63', 'Tube PEHD eau potable Ø63', 63], ['PEHD_EAU_110', 'Tube PEHD eau potable Ø110', 110], ['FONTE_150', 'Tuyau fonte DN150', 170], ['TPC_40', 'Gaine TPC Ø40', 40], ['TPC_63', 'Gaine TPC Ø63', 63], ['TPC_90', 'Gaine TPC Ø90', 90], ['TPC_110', 'Gaine TPC Ø110', 110], ['TPC_160', 'Gaine TPC Ø160', 160], ['PVC_TEL_45', 'Fourreau PVC télécom Ø45', 45], ['PE_GAZ_63', 'Tube PE gaz Ø63', 63], ['PE_GAZ_125', 'Tube PE gaz Ø125', 125]]
             .map(([code, name, dn]) => ({ code, name, d: 0, coef: 1, prix: 0, pu: 'ml', surf: false, dn }));
         const MAT_DEFAULTS = [
             ['__DEB', 'Terrassement en déblai', 1.80, 1.25, 'm3'], ['__REM', 'Terrassement en remblai', 1.80, 1.00, 'm3'],
@@ -515,6 +515,7 @@
         function matCatalogFix(list) {   // déblai / remblai toujours en tête
             list = (list || []).filter(m => m && m.code);
             if (!list.some(m => m.pu === 'ml')) list = list.concat(JSON.parse(JSON.stringify(TUBE_DEFAULTS)));   // anciens catalogues : les tubes des tranchées
+            ['PVC_TEL_45', 'PE_GAZ_63', 'PE_GAZ_125'].forEach(c => { if (!list.some(m => m.code === c)) list.push(JSON.parse(JSON.stringify(TUBE_DEFAULTS.find(m => m.code === c)))); });   // tubes des réseaux (télécom, gaz)
             ['__REM', '__DEB'].forEach(c => { if (!list.some(m => m.code === c)) list.unshift(JSON.parse(JSON.stringify(MAT_DEFAULTS.find(m => m.code === c)))); });
             return list.filter(m => m.code.startsWith('__')).sort((a, b) => a.code === '__DEB' ? -1 : b.code === '__DEB' ? 1 : 0).concat(list.filter(m => !m.code.startsWith('__')));
         }

@@ -20,7 +20,7 @@ module.exports = { name: 'fichiers', timeout: 240, run: async (H, t) => {
         for (let i = 0; i < 4; i++) shapes.push({ type: 'point', layerId: TN, x: (60 + i * 5) * m, y: -20 * m, z: 100000 + i * 250, zk: 1, mat: 'TN' + (i + 1), code: i % 2 ? 'BORD' : 'TN' });
         shapes.push({ type: 'poly', layerId: 'layer-0', points: [[15, 12], [35, 12], [35, 28], [15, 28]].map(([x, y]) => P(x, y, 98000)), zk: 1,
             talus: { R: 1200, cx: true, edges: [{ off: true, pl: 'Mur de soutènement' }, { name: 'Côté route', kD: '2/1', R: 3000, zf: 99500 }, null, { kR: '3/1' }] }, cubRP: { on: true, z: 99000 } });
-        trenchDraw = trClone(trCur); const tr = trCreate([P(2, 18), P(12, 18)]); trenchDraw = null; tr.points[1].reg = true; tr.points[1].regD = 1200; tr.points[1].tM = 100500;
+        trenchDraw = trClone(trCur); const tr = trCreate([P(2, 18), P(12, 18)]); trenchDraw = null; tr.points[1].reg = true; tr.points[1].regD = 1200; tr.points[1].tM = 100500; tr.points[0].reg = true; tr.points[0].regM = 'L2T'; tr.trench.net = 'TEL';
         shapes.push({ type: 'poly', layerId: 'layer-0', points: [[40, 30], [48, 30], [48, 38], [40, 38]].map(([x, y]) => P(x, y)), open: false, water: { z: 99300, name: 'Étang' }, zk: 1 });
         startStamp('arbre'); currentX = 60 * m; currentY = -5 * m; placeStamp(); setMode('select-box');
         dimStyleSet({ term: 'arrow', line: 'dashed', txtPos: 'above', txtBg: 'pill', extMode: 'fix', extLen: 9 }); dimTextAligned = true;
@@ -38,7 +38,7 @@ module.exports = { name: 'fichiers', timeout: 240, run: async (H, t) => {
         const one = s => { const b = { type: s.type, layer: lay(s.layerId) };
             if (s.type === 'line') Object.assign(b, { g: [mm(s.x1), mm(s.y1), mm(s.x2), mm(s.y2)], z: [s.z1 ?? null, s.z2 ?? null].map(v => v === null ? null : Math.round(v)) });
             else if (s.type === 'poly') Object.assign(b, { g: pts(s), open: !!s.open, talus: s.talus ? JSON.stringify(platTalus(s).edges.map(e => e && [e.kR, e.kD, e.R, e.zf, !!e.off, e.name || '', e.pl || ''])) + '|R' + platTalus(s).R + '|cx' + !!platTalus(s).cx : null,
-                cubRP: s.cubRP ? [!!s.cubRP.on, s.cubRP.z] : null, trench: s.trench ? s.trench.name + '|' + s.points.map(q => [q.reg ? 1 : 0, q.regD ?? '', q.tM ?? ''].join(':')).join(',') : null, water: s.water ? [s.water.z, s.water.name || ''] : null });
+                cubRP: s.cubRP ? [!!s.cubRP.on, s.cubRP.z] : null, trench: s.trench ? s.trench.name + '|' + (s.trench.net || '') + '|' + s.points.map(q => [q.reg ? 1 : 0, q.regD ?? '', q.tM ?? '', q.regM ?? ''].join(':')).join(',') : null, water: s.water ? [s.water.z, s.water.name || ''] : null });
             else if (s.type === 'circle' || s.type === 'arc') Object.assign(b, { g: [mm(s.x), mm(s.y), mm(s.r)], a: s.type === 'arc' ? [s.startAngle, s.endAngle].map(a => +(((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)).toFixed(3)) : null });
             else if (s.type === 'text') Object.assign(b, { g: [mm(s.x), mm(s.y)], c: s.content });
             else if (s.type === 'dim') { const g = dimGeom(s); Object.assign(b, { d: mm(g.dist), o: s.orient || '' }); }

@@ -227,6 +227,7 @@
             if (!SEC_SCENE) try { v3Kept(root, 'bois', () => { const B = vis.filter(s => s.bois); return B.length ? gcFrame + '#' + v3KeepSig(B) + '#' + B.map(x => selectedShapes.includes(x) ? 1 : 0).join('') + '#' + v3KeepTerr(vis) : null; }, (g) => bois3D(g, vis, P, Zm, exag)); } catch (e) { console.error(e); }   /* maquette des coupes : sans arbres */
             try { bassin3D(root, vis, P, Zm); } catch (e) { console.error(e); }
             try { stair3D(root, vis, P, Zm); } catch (e) { console.error(e); }
+            try { trBuild3D(root, P, Zm, vis); } catch (e) { console.error(e); }   // réseaux enterrés (palette VRD)
             try { stair2_3D(root, vis, P, Zm); } catch (e) { console.error(e); }
             try { ctop3D(root, vis, P, Zm); } catch (e) { console.error(e); }
             try { waterBuild3D(root, P, Zm); } catch (e) { console.error(e); }

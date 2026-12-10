@@ -322,11 +322,13 @@
                 lpSaved = { x: camera.x, y: camera.y, zoom: camera.zoom }; layoutOn = true; lpActiveId = null; lpSelId = null; lpVpStart = null; selectedShapes = []; lpFit();
                 lpUsePaper(); lpApplyPaperCam();
                 const tp = document.querySelector('.pal[data-pal="topo"]'); if (tp) { lpTopoClosed = tp.classList.contains('closed'); tp.classList.add('closed', 'pal-locked'); }
+                { const vp = document.querySelector('.pal[data-pal="vrd"]'); if (vp) { vp.dataset.lpClosed = vp.classList.contains('closed') ? '1' : ''; vp.classList.add('closed', 'pal-locked'); } }   // VRD : comme Topo, rien à tracer sur la feuille
                 updateCommandMessageText(layoutData.vps.length ? 'MISE EN PAGE : dessinez et écrivez sur la feuille (1 mm = 1 mm) ; double-clic dans une fenêtre pour y travailler sur le plan (molette = échelle).' : 'MISE EN PAGE : tracez une fenêtre (palette Présentation ou FE + Espace), 2 coins sur la feuille ; elle se met à l\'échelle de ce que vous regardiez. Les outils dessinent sur la feuille, à l\'échelle 1.');
             } else {
                 if (mode !== 'select-box') setMode('select-box'); isDrawing = false;
                 lp3D.id = null; lp3D.drag = null; lpIELeave(); sitLeave(); lpUseModel(); layoutOn = false; lpActiveId = null; lpSelId = null; lpVpStart = null; lpDrag = null;
                 const tp = document.querySelector('.pal[data-pal="topo"]'); if (tp) { tp.classList.remove('pal-locked'); tp.classList.toggle('closed', lpTopoClosed); }
+                { const vp = document.querySelector('.pal[data-pal="vrd"]'); if (vp) { vp.classList.remove('pal-locked'); vp.classList.toggle('closed', vp.dataset.lpClosed === '1'); } }
                 if (lpSaved) { camera.x = lpSaved.x; camera.y = lpSaved.y; camera.zoom = lpSaved.zoom; }
                 const svg = document.getElementById('rose-svg'); if (svg) svg.dataset.k = ''; updateRose();
                 updateCommandMessageText('Retour au plan.');

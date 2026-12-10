@@ -69,7 +69,8 @@
         // T (tampon, sol fini) et FE automatiques / imposés au sommet i
         function trNode(s, i, G) {
             const q = s.points[i], tr = s.trench, g = (G || trGround())(q.x, q.y), tA = hasZ(g) ? g : undefined;
-            const feA = hasZ(tA) ? Math.round(tA - (+tr.H || 0) + (+tr.hp || 0)) : (hasZ(q.z) && !hasZ(q.feM) ? q.z : -(+tr.H || 0) + (+tr.hp || 0));
+            let feA = hasZ(tA) ? Math.round(tA - (+tr.H || 0) + (+tr.hp || 0)) : (hasZ(q.z) && !hasZ(q.feM) ? q.z : -(+tr.H || 0) + (+tr.hp || 0));
+            if (netGravAuto(tr)) feA = netSeq(s, G || trGround()).feA[i];   // réseau gravitaire : pente mini depuis l'amont
             return { tA, t: hasZ(q.tM) ? q.tM : tA, feA, fe: hasZ(q.feM) ? q.feM : feA, feMan: hasZ(q.feM), tMan: hasZ(q.tM) };
         }
         function trSync(s, G) { if (!s || !s.trench) return; G = G || trGround(); s.points.forEach((q, i) => { const n = trNode(s, i, G); if (q.z !== n.fe) q.z = n.fe; }); }
@@ -98,8 +99,9 @@
             { const m = structMat('__DEB'), q = { name: 'Déblai de tranchée', code: '__DEB', v: Q.Vf, vf: Q.Vf * m.coef, t: Q.Vf * m.d, A: 0, surf: false }; rows.push(Object.assign(q, matCost(m, q), { prix: +m.prix || 0 })); }
             (tr.layers || []).forEach((l, j) => { const m = structMat(l.mat), v = Q.VL[j] || 0; if (v <= 1e-9) return; const coef = m.coef || 1, q = { name: trMatName(l.mat), code: l.mat, v, vf: v * coef, t: v * (m.d || 0), A: 0, surf: false }; rows.push(Object.assign(q, matCost(m, q), { prix: +m.prix || 0 })); });
             Q.tubes.forEach(t => { const m = structMat(t.mat), q = { name: trMatName(t.mat) + (t.n > 1 ? ' × ' + t.n : ''), code: t.mat, v: 0, vf: 0, t: 0, A: 0, ml: t.ml, surf: false }; rows.push(Object.assign(q, matCost(m, q), { prix: +m.prix || 0 })); });
-            { const by = {}; const G = trGround(); s.points.forEach((q, i) => { if (!q.reg) return; const d = hasZ(q.regD) ? q.regD : (+tr.rd || 1000), N = trNode(s, i, G), h = hasZ(N.t) ? Math.max(0, N.t - q.z) / 1000 : 0; const r = by[d] || (by[d] = { n: 0, h: 0 }); r.n++; r.h += h; });
-              Object.keys(by).forEach(d => rows.push({ name: 'Regard Ø' + trM(+d) + ' ' + LUN() + ' (hauteur ' + nfr(by[d].h, 2) + ' m)', code: 'REGARD_' + d, v: 0, vf: 0, t: 0, A: 0, qp: by[d].n, n: by[d].n, cout: 0, pu: 'u', prix: 0, surf: false })); }
+            { const by = {}; const G = trGround(); s.points.forEach((q, i) => { if (!q.reg) return; const O = ouvOf(s, q), N = trNode(s, i, G), h = hasZ(N.t) ? Math.max(0, N.t - q.z) / 1000 : 0; const r = by[O.m] || (by[O.m] = { n: 0, h: 0, O }); r.n++; r.h += h; });
+              Object.keys(by).forEach(m => { const r = by[m], rond = r.O.k === 'rond'; rows.push({ name: r.O.n + ' (hauteur ' + nfr(r.h, 2) + ' m)', code: rond ? 'REGARD_' + r.O.L : 'OUV_' + m, v: 0, vf: 0, t: 0, A: 0, qp: r.n, n: r.n, cout: 0, pu: 'u', prix: 0, surf: false }); }); }
+            { const N = netOf(s); if (N && Q.L > 0) rows.push({ name: 'Grillage avertisseur ' + N.g[0], code: 'GRILLAGE_' + N.g[0].toUpperCase(), v: 0, vf: 0, t: 0, A: 0, ml: Q.L, qp: Q.L, cout: 0, pu: 'ml', prix: 0, surf: false }); }
             return rows;
         }
         // ---- plan : emprise (largeur), étiquettes FE / T aux sommets, pente entre sommets
@@ -129,7 +131,7 @@
             c.setLineDash([]); c.globalAlpha = 1;
             // sommets : petit regard carré
             const r = 3.5 / ls; c.fillStyle = sel ? '#ec4899' : col; P.forEach(p => c.fillRect(p.x - r, p.y - r, 2 * r, 2 * r));
-            s.points.forEach((q, i) => { if (!q.reg) return; const R = mmToWorld((hasZ(q.regD) ? q.regD : (+tr.rd || 1000)) / 2); c.strokeStyle = sel ? '#ec4899' : col; c.lineWidth = 1.4 / ls; c.beginPath(); c.arc(P[i].x, P[i].y, R, 0, 2 * Math.PI); c.stroke(); c.beginPath(); c.arc(P[i].x, P[i].y, R + mmToWorld(80), 0, 2 * Math.PI); c.stroke(); });
+            s.points.forEach((q, i) => { if (!q.reg) return; c.strokeStyle = sel ? '#ec4899' : col; c.lineWidth = 1.4 / ls; netDrawOuv(c, ouvOf(s, q), P[i].x, P[i].y, netDirAt(P, i), ls); });
             if (!isPrinting && trSelV && trSelV.s === s && P[trSelV.i]) { c.strokeStyle = '#ec4899'; c.lineWidth = 2.5 / ls; c.beginPath(); c.arc(P[trSelV.i].x, P[trSelV.i].y, 9 / ls, 0, 2 * Math.PI); c.stroke(); }
             c.restore();
             s.points.forEach((q, i) => { const N = trNode(s, i, G), lp = trLabelPos(s, i, ls);
@@ -141,8 +143,8 @@
                 let ang = Math.atan2(fy, fx), na = ang; while (na > Math.PI / 2 + 1e-9) na -= Math.PI; while (na <= -Math.PI / 2 + 1e-9) na += Math.PI;
                 const fwd = Math.abs(na - ang) < 1e-6, v = nfr(Math.abs(p), 2) + ' %';
                 const txt = flat ? '= ' + v + ' =' : fwd ? '>> ' + v + ' >>' : '<< ' + v + ' <<';
-                const grav = tr.grav !== false, bad = grav && (rev || flat), colS = grav ? (flat ? '#f59e0b' : rev ? '#ef4444' : '#4ade80') : (sel ? '#ec4899' : col);
-                dimensionTextsToDraw.push({ text: txt, worldX: (a.x + b.x) / 2, worldY: (a.y + b.y) / 2, color: colS, layerId: s.layerId, angle: na, al: true });
+                const grav = tr.grav !== false, bad = grav && (rev || flat), colS = grav ? (flat ? '#f59e0b' : rev ? '#ef4444' : '#4ade80') : (sel ? '#ec4899' : col), tag = netTag(s);
+                dimensionTextsToDraw.push({ text: tag && !grav ? tag : (tag ? tag + '  ' : '') + txt, worldX: (a.x + b.x) / 2, worldY: (a.y + b.y) / 2, color: tag && !grav ? (sel ? '#ec4899' : col) : colS, layerId: s.layerId, angle: na, al: true });
             }
         }
         // ---- chaque sommet est un objet : son menu (FE, T, regard et son diamètre)
@@ -152,23 +154,25 @@
             const q = s.points[i]; if (!q) return; const N = trNode(s, i), tr = s.trench, E = MF.esc; trSelV = { s, i }; draw();
             const pin = i > 0 ? trSlope(s, i - 1) : null, pout = i < s.points.length - 1 ? trSlope(s, i) : null, d = hasZ(N.t) ? N.t - N.fe + (+tr.hp || 0) : NaN;
             const sl = (v, lab) => v === null ? '' : `<span style="color:${tr.grav !== false && v <= 0.0005 ? '#f87171' : '#4ade80'}">${lab} ${nfr(v, 2)} %</span>`;
-            const regD = hasZ(q.regD) ? q.regD : (+tr.rd || 1000);
+            const O0 = ouvOf(s, q), regD = O0.k === 'rond' ? O0.L : (+tr.rd || 1000), curM = q.regM && OUV[q.regM] ? q.regM : (hasZ(q.regD) ? '' : (tr.rm && OUV[tr.rm] ? tr.rm : ''));
+            const ouvSel = `<select id="trv-rm" class="mf-in mf-sel" style="width:14rem;" onchange="document.getElementById('trv-rdrow').style.display=this.value?'none':'flex'"><option value=""${!curM ? ' selected' : ''}>Regard rond (Ø ci-dessous)</option>${OUV_GROUPS.map(([g, L]) => `<optgroup label="${E(g)}">${L.map(m => `<option value="${m}"${curM === m ? ' selected' : ''}>${E(OUV[m].n)}</option>`).join('')}</optgroup>`).join('')}</select>`;
             const body = `<div class="flex flex-col gap-1.5">
                 <div class="mf-hint">Sommet <b class="text-white">n° ${i + 1}</b> sur ${s.points.length} · ${sl(pin, 'pente amont')} ${sl(pout, '· pente aval')} · profondeur de fouille ${isFinite(d) ? trM(d) + ' ' + LUN() : '—'}</div>
                 ${MF.row('Fil d\'eau FE', MF.num('trv-fe', N.feMan ? fmtZ(N.fe) : '', fmtZ(N.feA)), 'm')}
                 ${MF.hint('Champ vide = automatique (valeur grisée). FE imposé : il fixe la hauteur du sommet et la profondeur de la tranchée ici.')}
-                <label class="mf-ck"><input type="checkbox" id="trv-reg" ${q.reg ? 'checked' : ''} onchange="document.getElementById('trv-regbox').style.display=this.checked?'flex':'none'"><span>Un <b>regard</b> à ce sommet</span></label>
+                <label class="mf-ck"><input type="checkbox" id="trv-reg" ${q.reg ? 'checked' : ''} onchange="document.getElementById('trv-regbox').style.display=this.checked?'flex':'none'"><span>Un <b>ouvrage</b> à ce sommet (regard, regard de tirage, chambre)</span></label>
                 <div id="trv-regbox" class="flex flex-col gap-1.5" style="display:${q.reg ? 'flex' : 'none'};">
                 ${MF.row('Tampon T (cote finie du regard, indicative)', MF.num('trv-t', N.tMan ? fmtZ(N.t) : '', hasZ(N.tA) ? fmtZ(N.tA) : '?'), 'm')}
-                ${MF.row('Ø intérieur du regard', MF.num('trv-rd', trM(regD)), LUN())}
+                ${MF.row('Ouvrage', ouvSel, '')}
+                <div id="trv-rdrow" style="display:${curM ? 'none' : 'flex'};flex-direction:column;">${MF.row('Ø intérieur du regard', MF.num('trv-rd', trM(regD)), LUN())}</div>
                 </div></div>`;
-            openTopoModal('⌖ Sommet de tranchée — ' + (tr.name || ''), body, [['Supprimer le sommet', () => { if (s.points.length <= 2) { mcAlert('Une tranchée garde au moins 2 sommets.'); return; } s.points.splice(i, 1); trSelV = null; closeTopoModal(); saveState(); draw(); }, false], ['Valider', () => {
+            openTopoModal('⌖ Sommet ' + (tr.net ? 'du réseau' : 'de tranchée') + ' — ' + (tr.name || ''), body, [['Supprimer le sommet', () => { if (s.points.length <= 2) { mcAlert('Une tranchée garde au moins 2 sommets.'); return; } s.points.splice(i, 1); trSelV = null; closeTopoModal(); saveState(); draw(); }, false], ['Valider', () => {
                 const fe = document.getElementById('trv-fe').value.trim(), t = document.getElementById('trv-t').value.trim(), fv = trNum(fe), tv = trNum(t), rd = trNum(document.getElementById('trv-rd').value);
                 if (fe === '' || !isFinite(fv)) delete q.feM; else q.feM = Math.round(fv * 1000);
-                q.reg = document.getElementById('trv-reg').checked; if (rd > 0) q.regD = Math.round(rd * lenF());
+                q.reg = document.getElementById('trv-reg').checked; { const m = document.getElementById('trv-rm').value; if (m && OUV[m]) { q.regM = m; delete q.regD; } else { delete q.regM; if (rd > 0) q.regD = Math.round(rd * lenF()); } }
                 if (!q.reg || t === '' || !isFinite(tv)) delete q.tM; else q.tM = Math.round(tv * 1000);   // T : seulement avec un regard
                 trSync(s); trSelV = null; closeTopoModal(); saveState(); draw(); if (is3DOpen()) { build3DScene(); render3D(); }
-                updateCommandMessageText('SOMMET n° ' + (i + 1) + ' : FE ' + fmtZ(q.z) + (q.reg ? ' · regard Ø' + trM(q.regD || tr.rd || 1000) : '') + '.'); }, true]]);
+                updateCommandMessageText('SOMMET n° ' + (i + 1) + ' : FE ' + fmtZ(q.z) + (q.reg ? ' · ' + ouvOf(s, q).n : '') + '.'); }, true]]);
             updateCommandMessageText('TRANCHÉE « ' + (tr.name || '') + ' », sommet n° ' + (i + 1) + ' : FE, T et regard.');
         }
         // modèle 3D : couches de la fouille (translucides), tubes au fil d'eau, regards jusqu'au tampon
