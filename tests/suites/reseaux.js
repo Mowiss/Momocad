@@ -61,6 +61,12 @@ module.exports = { name: 'reseaux', timeout: 180, run: async (H, t) => {
         return { svg, rows, dessin: D.length > 20, pc: D.some(x => x.type === 'text' && /^PC 97,00/.test(x.content)), fe: D.some(x => x.type === 'text' && x.content === '98,50'), pente: D.some(x => x.type === 'text' && x.content === '1,00 %') }; });
     t.eq('profil en long : graphique et tableau (3 sommets), dessiné sous le plan (PC, cotes FE, pentes)', pf, { svg: true, rows: 3, dessin: true, pc: true, fe: true, pente: true });
 
+    // les pastilles FE / T aux sommets : une case les masque (réseau par réseau), elles reviennent en la recochant
+    const zl = await ev(() => { const s = shapes.find(x => x.trench && x.trench.net === 'EU'), n = () => { screenTextsToDraw = []; const cx = document.createElement('canvas').getContext('2d'); drawTrench2D(cx, s, '#fff', false, 0, 0, camera.zoom, false); return screenTextsToDraw.filter(t => t.kind === 'detail' && /^FE /.test((t.lines || [])[0] || '')).length; };
+        const avant = n(); selectedShapes = [s]; openSelectionParamModal(); const c = [...document.querySelectorAll('#tr-box input[type=checkbox]')].find(x => /cotes aux sommets/.test(x.parentElement.textContent));
+        c.checked = false; c.dispatchEvent(new Event('change')); trApplyY(s); selectedShapes = []; closeSelectionParamModal(); const sans = n();
+        s.trench.zLab = true; const re = n(); return [avant, sans, re]; });
+    t.eq('réseau : la case « Afficher les cotes aux sommets » masque les pastilles FE / T (3 → 0 → 3)', zl, [3, 0, 3]);
     // le volet Y d'un réseau : son nom, changer de réseau le change de calque
     const y = await ev(() => { const s = shapes.find(x => x.trench && x.trench.net === 'TEL'); selectedShapes = [s]; openSelectionParamModal(); const t1 = !!document.querySelector('#selparam-z details') && /Réseau TEL/.test(document.getElementById('selparam-z').textContent);
         netSwitch('BT'); trApplyY(s); const L = layers.find(l => l.id === s.layerId); closeSelectionParamModal(); return { t1, net: s.trench.net, calque: L && L.name }; });

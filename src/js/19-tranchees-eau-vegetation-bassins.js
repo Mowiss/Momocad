@@ -134,7 +134,7 @@
             s.points.forEach((q, i) => { if (!q.reg) return; c.strokeStyle = sel ? '#ec4899' : col; c.lineWidth = 1.4 / ls; netDrawOuv(c, ouvOf(s, q), P[i].x, P[i].y, netDirAt(P, i), ls); });
             if (!isPrinting && trSelV && trSelV.s === s && P[trSelV.i]) { c.strokeStyle = '#ec4899'; c.lineWidth = 2.5 / ls; c.beginPath(); c.arc(P[trSelV.i].x, P[trSelV.i].y, 9 / ls, 0, 2 * Math.PI); c.stroke(); }
             c.restore();
-            s.points.forEach((q, i) => { const N = trNode(s, i, G), lp = trLabelPos(s, i, ls);
+            if (tr.zLab !== false) s.points.forEach((q, i) => { const N = trNode(s, i, G), lp = trLabelPos(s, i, ls);   // pastilles FE / T aux sommets (masquables : Y › « Afficher les cotes aux sommets »)
                 screenTextsToDraw.push({ kind: 'detail', layerId: s.layerId, wx: lp.x + dx, wy: lp.y + dy, tx: q.x + dx, ty: q.y + dy, lines: ['FE ' + fmtZ(q.z) + (N.feMan ? ' *' : '')].concat(q.reg ? ['T ' + (hasZ(N.t) ? fmtZ(N.t) : '?') + (N.tMan ? ' *' : '')] : []), color: sel ? '#ec4899' : col, sizePx: 11, isPrinting }); });
             for (let i = 0; i < s.points.length - 1; i++) {
                 const a = P[i], b = P[i + 1], L = Math.hypot(b.x - a.x, b.y - a.y); if (L < 1e-9) continue;
