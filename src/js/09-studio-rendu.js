@@ -14,7 +14,7 @@
         const ST_DENS = { faible: ['Clair', 0.5], normale: ['Normal', 1], dense: ['Dense', 1.8] };
         /* profondeur de champ : ouverture discrète (quelques cm) ; le point visé reste net, le lointain et le tout-près s'adoucissent sans dédoubler l'image */
         function dofAperture(dF, f) { return Math.min(0.12, Math.max(0.005, dF * 0.0035 * 35 / Math.max(18, f || 35))); }
-        function studioNew() { return { fmt: '16:9', f: 35, res: 'fhd', q: 'standard', sh: true, grass: true, tree: true, fin: true, thirds: true, views: [], grassH: 12, grassN: 250, earth: true, granS: 38, earthP: 50, earthCol: null, riv: true, wave: true, realHD: true, bed: true, dof: false, haze: false, leaf: true, refl: true }; }
+        function studioNew() { return { fmt: '16:9', f: 35, res: 'fhd', q: 'standard', sh: true, grass: true, tree: true, fin: true, thirds: true, views: [], grassH: 12, grassN: 250, earth: true, granS: 38, earthP: 50, earthCol: null, riv: true, wave: true, realHD: true, bed: true, dof: true, haze: true, leaf: true, refl: true, gloss: true, rough: true, roughA: 4, flare: true }; }   /* tout est actif d'office */
         let studio = studioNew();
         let stPano = { on: false, h: 1.6, d: 400, rot: 0 }; try { Object.assign(stPano, JSON.parse(localStorage.getItem('momocad-stpano') || '{}')); } catch (e) {} stPano.on = false;   /* la photo d'horizon se règle dans Décor */
         function stPanoSave() { try { localStorage.setItem('momocad-stpano', JSON.stringify(stPano)); } catch (e) {} }
@@ -87,7 +87,8 @@
                 + sec('eau', 'Eau et rives', `<div class="st-mos">${tg('wave', 'Vaguelettes')}${tg('riv', 'Rochers et roseaux')}${tg('bed', 'Fond : rochers, algues, poissons')}</div>`)
                 + sec('rendu', 'Rendu', `<div class="st-lab">Qualité</div><div class="st-mos st-mos5">${Object.keys(RD_Q).map(k => tile('q-' + k, RD_Q[k].n, studio.q === k, `stSet('q', '${k}')`)).join('')}</div>
                 <div class="st-lab">Taille</div>${vSeg(Object.keys(ST_RES).map(k => [k, ST_RES[k][1]]), studio.res, "stSet('res', '$')")}
-                <div class="st-mos" style="margin-top:8px">${tg('sh', 'Ombres portées')}${tg('tree', 'Arbres détaillés')}${tg('leaf', 'Arbres HD (feuilles)')}${realOn() ? tg('realHD', 'Relief réel HD') : ''}${tg('refl', 'Reflets sur les vitres')}${tg('fin', 'Finition photo')}${tg('dof', 'Profondeur de champ')}${tg('haze', 'Brume du lointain')}</div>
+                <div class="st-mos" style="margin-top:8px">${tg('sh', 'Ombres portées')}${tg('tree', 'Arbres détaillés')}${tg('leaf', 'Arbres HD (feuilles)')}${realOn() ? tg('realHD', 'Relief réel HD') : ''}${tg('refl', 'Reflets sur les vitres')}${tg('gloss', 'Feuilles et herbe laquées')}${tg('rough', 'Terrain irrégulier')}${tg('flare', 'Reflets du soleil dans l\'objectif')}${tg('fin', 'Finition photo')}${tg('dof', 'Profondeur de champ')}${tg('haze', 'Brume du lointain')}</div>
+                ${studio.rough !== false ? `<div class="st-row"><span>Irrégularité</span>${sl('st-ra', 1, 15, 1, studio.roughA || 4, "studio.roughA=+this.value;document.getElementById('st-ra-v').textContent=this.value+' cm'", (studio.roughA || 4) + ' cm')}</div>` : ''}
                 <div class="mf-hint">${Q.n} : ${Q.d} · ${Q.spp} passes · ${w} × ${h} px</div>`);
             v3PanelShow('studio', html); stPreview('grass'); stPreview('earth'); }
         const stGrassTxt = (v) => +v >= 700 ? 'moquette' : Math.round(+v) + ' /m²';
@@ -134,6 +135,12 @@
             else if (k === 'leaf') { sky(); ground(54, '#4d7c2f'); x.fillStyle = '#5b3a1e'; x.fillRect(57, 36, 6, 22); for (let i = 0; i < 140; i++) { const a = R() * 6.283, d = Math.sqrt(R()), cx = 60 + Math.cos(a) * d * 26, cy = 24 + Math.sin(a) * d * 18; x.save(); x.translate(cx, cy); x.rotate(R() * 6.283); x.fillStyle = `hsl(${95 + R() * 25},${40 + R() * 15}%,${22 + R() * 20}%)`; x.beginPath(); x.ellipse(0, 0, 3.2, 1.6, 0, 0, 7); x.fill(); x.restore(); } }
             else if (k === 'tree') { sky(); ground(54, '#4d7c2f'); x.fillStyle = 'rgba(0,0,0,.25)'; x.beginPath(); x.ellipse(66, 58, 22, 4, 0, 0, 7); x.fill(); x.fillStyle = '#5b3a1e'; x.fillRect(57, 34, 6, 24); [[60, 24, 18], [48, 30, 12], [72, 30, 12], [60, 14, 12]].forEach(([cx, cy, r]) => { x.fillStyle = `hsl(${100 + R() * 20},45%,${26 + R() * 12}%)`; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); }); }
             else if (k === 'realHD') { sky(); x.fillStyle = '#6b7f5a'; x.beginPath(); x.moveTo(0, 60); for (let i = 0; i <= 24; i++) x.lineTo(i * 5, 24 + Math.abs(Math.sin(i * .55)) * 18 + R() * 4); x.lineTo(W, H); x.lineTo(0, H); x.fill(); x.strokeStyle = 'rgba(255,255,255,.5)'; for (let i = 0; i < 40; i++) { const px = R() * W, py = 36 + R() * 30; x.beginPath(); x.moveTo(px, py); x.lineTo(px + 3, py + 1); x.stroke(); } }
+            else if (k === 'gloss') { sky(); ground(40, '#3f6b25'); for (let i = 0; i < 70; i++) { const gx = R() * W, gy = 44 + R() * 30, h = 8 + R() * 12; x.strokeStyle = `hsl(${95 + R() * 20},45%,${22 + R() * 14}%)`; x.lineWidth = 2; x.beginPath(); x.moveTo(gx, gy); x.quadraticCurveTo(gx + 3, gy - h / 2, gx + 5, gy - h); x.stroke(); if (R() < .45) { x.strokeStyle = 'rgba(255,255,235,.8)'; x.lineWidth = 1; x.beginPath(); x.moveTo(gx + 1.5, gy - h * .35); x.quadraticCurveTo(gx + 3.4, gy - h * .6, gx + 4.5, gy - h * .85); x.stroke(); } }
+                [[34, 20], [82, 16]].forEach(([cx, cy]) => { x.fillStyle = '#2f5a1c'; x.beginPath(); x.ellipse(cx, cy, 16, 8, -.4, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,240,.7)'; x.beginPath(); x.ellipse(cx - 4, cy - 2, 7, 2.2, -.4, 0, 7); x.fill(); }); }   /* reflet cireux sur les brins et les feuilles */
+            else if (k === 'rough') { sky(); x.fillStyle = '#5f8a3a'; x.beginPath(); x.moveTo(0, H); for (let i = 0; i <= 60; i++) { const px = i * W / 60; x.lineTo(px, 40 + Math.sin(i * .35) * 4 + Math.sin(i * 1.3) * 1.6); } x.lineTo(W, H); x.fill(); x.strokeStyle = 'rgba(255,255,255,.35)'; for (let j = 1; j < 4; j++) { x.beginPath(); for (let i = 0; i <= 60; i++) { const px = i * W / 60; x.lineTo(px, 40 + j * 9 + Math.sin(i * .35 + j) * (4 - j * .6) + Math.sin(i * 1.3 + j) * 1.2); } x.stroke(); } }   /* le sol ondule légèrement */
+            else if (k === 'flare') { const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#5b8fd0'); g.addColorStop(1, '#bcd6ef'); x.fillStyle = g; x.fillRect(0, 0, W, H); ground(56, '#4d7c2f'); x.globalCompositeOperation = 'lighter';
+                const glow = (gx, gy, r, c) => { const q = x.createRadialGradient(gx, gy, 0, gx, gy, r); q.addColorStop(0, c); q.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = q; x.beginPath(); x.arc(gx, gy, r, 0, 7); x.fill(); };
+                glow(26, 16, 30, 'rgba(255,240,200,.9)'); glow(26, 16, 7, 'rgba(255,255,255,1)'); [[.45, 6, 'rgba(170,255,190,.5)'], [.75, 4, 'rgba(255,200,140,.6)'], [1.1, 9, 'rgba(140,190,255,.4)'], [1.5, 5, 'rgba(255,170,210,.5)']].forEach(([t, r, c]) => glow(26 + (60 - 26) * t, 16 + (36 - 16) * t, r, c)); x.globalCompositeOperation = 'source-over'; }   /* soleil, halo et reflets alignés vers le centre */
             else if (k === 'refl') { sky(); ground(58, '#4d7c2f'); x.fillStyle = '#d6d3d1'; x.fillRect(14, 8, 92, 52);   /* façade vitrée : le ciel, un arbre et l'autre maison s'y reflètent, un éclat en biais */
                 [[20, 13], [62, 13]].forEach(([px, py]) => { const g = x.createLinearGradient(0, py, 0, py + 42); g.addColorStop(0, '#7fb2e5'); g.addColorStop(1, '#cfe6f7'); x.fillStyle = g; x.fillRect(px, py, 38, 42);
                     x.save(); x.beginPath(); x.rect(px, py, 38, 42); x.clip(); x.fillStyle = 'rgba(47,79,29,.75)'; x.beginPath(); x.arc(px + 11, py + 26, 10, 0, 7); x.fill(); x.fillRect(px + 9, py + 30, 4, 14); x.fillStyle = 'rgba(154,52,18,.55)'; x.fillRect(px + 22, py + 26, 18, 18);
@@ -223,14 +230,14 @@
             rdUI('run'); rdStep('Affinage de la scène…', 0); await rdWait(); await rdWait();
             if (studio.realHD && realOn() && REAL) {   /* relief réel HD : téléchargé une fois (puis gardé), avancement affiché, 2 min au plus ; « Arrêter » pendant ce temps : rendu avec le relief normal */
                 let last = 'Relief réel en haute définition (téléchargé une seule fois)…', lf = 0; rdStep(last, 0); const tick = setInterval(() => rdStep(last, lf), 1000);
-                try { const r = await Promise.race([realLoadHD((f, t) => { last = 'Relief réel HD : ' + t; lf = f; rdStep(last, f); }, () => !!(RD && RD.stop)), new Promise(res => setTimeout(() => res('lent'), 120000)), new Promise(res => { const k = setInterval(() => { if (!RD || RD.stop) { clearInterval(k); res('stop'); } }, 200); })]);
+                try { const r = await Promise.race([realLoadHD((f, t) => { last = 'Relief réel HD : ' + t; lf = f; rdStep(last, f); }, () => !!(RD && RD.stop)), new Promise(res => setTimeout(() => res('lent'), V3.rdTMax ? Math.min(120000, V3.rdTMax * 250) : 120000)), new Promise(res => { const k = setInterval(() => { if (!RD || RD.stop) { clearInterval(k); res('stop'); } }, 200); })]);
                     if (r !== 'stop' && (r === 'lent' || !r)) updateCommandMessageText('RENDU : relief réel HD ' + (r === 'lent' ? 'trop long à venir (il continue en arrière-plan pour la prochaine fois)' : 'indisponible') + ' : rendu avec le relief réel normal.'); } catch (e) {} finally { clearInterval(tick); }
                 if (RD && RD.stop) RD.stop = false; }
             const cam = V3.camera, rc = cam.clone(); rc.clearViewOffset(); rc.fov = stVFov(studio.f, aw / ah) * 180 / Math.PI; rc.aspect = W / H; rc.near = cam.near; rc.far = cam.far; rc.updateProjectionMatrix(); rc.updateMatrixWorld(true);
             let R = null, out = null;
             try {
                 if (studio.leaf !== false) try { await leafLoad(); } catch (e) {}
-                V3.hq = { tree: studio.tree ? Q.tree : 1, terr: Q.terr, grass: studio.grass ? Q.grass : 0, earth: !!studio.earth, riv: !!studio.riv, wave: !!studio.wave, bed: !!studio.bed, realHD: !!studio.realHD, leaf: studio.leaf !== false, rc };
+                V3.hq = { tree: studio.tree ? Q.tree : 1, terr: Q.terr, grass: studio.grass ? Q.grass : 0, earth: !!studio.earth, riv: !!studio.riv, wave: !!studio.wave, bed: !!studio.bed, realHD: !!studio.realHD, leaf: studio.leaf !== false, rough: studio.rough !== false ? Math.max(1, Math.min(15, +studio.roughA || 4)) / 100 : 0, rc };
                 try { build3DScene(); } finally { V3.hq = null; }
                 rdStep('Préparation de la lumière…', 0); await rdWait();
                 /* mémoire de la carte graphique : le rendu a son propre contexte, qui recharge toutes les textures et tous les maillages. Les copies de la vue 3D sont libérées d'abord
@@ -238,6 +245,7 @@
                 rdFreeGpu(V3.scene);
                 R = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true }); R.setPixelRatio(1); R.setSize(W, H, false); R.setClearColor(V3.renderer.getClearColor(new THREE.Color()), 1); if ('outputColorSpace' in R) R.outputColorSpace = V3.renderer.outputColorSpace; else R.outputEncoding = V3.renderer.outputEncoding; R.clippingPlanes = v3CutPlanes();
                 const sh = !!studio.sh; R.shadowMap.enabled = sh; R.shadowMap.type = THREE.PCFSoftShadowMap;
+                if (studio.gloss !== false) rdGloss(V3.root);   // feuilles et brins d'herbe laqués : un reflet cireux sous le soleil
                 V3.root.updateMatrixWorld(true); V3.root.traverse(o => { if (!o.isMesh) return; const tr = o.material && o.material.transparent; o.castShadow = sh && !o.userData.grass && !o.userData.water && !(o.userData.grain && stGranD() < 0.03) && !o.userData.drape && !(tr && o.material.opacity < 0.7); o.receiveShadow = sh; });
                 // zone des ombres : autour du point visé, à la taille de ce qu'on voit (pas tout un fond IGN de 2 km)
                 const C = V3.fps ? V3.fps.pos.clone().add(new THREE.Vector3(Math.sin(V3.fps.yaw) * 20, Math.cos(V3.fps.yaw) * 20, 0)) : V3.target.clone(), rr = Math.max(25, Math.min(V3.R * 1.4, (V3.fps ? 40 : V3.dist * 1.3) + 10));
@@ -265,7 +273,9 @@
                 const P0 = rc.position.clone(), F0 = V3.fps ? null : V3.target.clone(), dF = F0 ? P0.distanceTo(F0) : 0, ap = studio.dof && F0 ? dofAperture(dF, studio.f) : 0, cr = new THREE.Vector3(), cu = new THREE.Vector3();
                 if (ap) { rc.updateMatrixWorld(true); cr.setFromMatrixColumn(rc.matrixWorld, 0).normalize(); cu.setFromMatrixColumn(rc.matrixWorld, 1).normalize(); }
                 const fog0 = V3.scene.fog; if (studio.haze) { const fc = R.getClearColor(new THREE.Color()), d0 = Math.max(20, (V3.fps ? 40 : V3.dist) * 1.1); V3.scene.fog = new THREE.Fog(fc, d0, Math.max(d0 * 6, d0 + Math.min(rc.far * 0.6, Math.max(400, V3.R * 4)))); RD.fog0 = fog0; RD.fogSet = true; }
-                for (let s = 0; s < N && !RD.stop; s++) {
+                /* durée bornée (téléphone : une minute en tout) : on garde les passes faites, au moins 4, et l'image est rendue à l'heure */
+                const tEnd = V3.rdTMax ? RD.t0 + V3.rdTMax * 1000 : Infinity;
+                for (let s = 0; s < N && !RD.stop && !(RD.n >= 4 && performance.now() > tEnd); s++) {
                     rc.setViewOffset(W, H, hal(s + 1, 2) - 0.5, hal(s + 1, 3) - 0.5, W, H);
                     if (ap) { const a = hal(s + 1, 5) * Math.PI * 2, r = Math.sqrt(hal(s + 1, 7)) * ap; rc.position.copy(P0).addScaledVector(cr, Math.cos(a) * r).addScaledVector(cu, Math.sin(a) * r); rc.lookAt(F0); rc.updateMatrixWorld(true); }
                     if (sh) { const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * Q.soft * 3, d = S0.clone().addScaledVector(su, Math.cos(a) * r).addScaledVector(sv, Math.sin(a) * r).normalize(); rdLightAt(V3.sun, C, d, rr); }
@@ -277,7 +287,7 @@
                     RD.n++;
                     if (performance.now() - lastPrev > 450 || RD.n === N) { lastPrev = performance.now(); rdCompose(acc, RD.n, W, H, tx, false); px.drawImage(tmp, 0, 0, RD.prev.width, RD.prev.height); const cv = document.getElementById('rd-cv'); if (cv) { if (cv.width !== RD.prev.width) { cv.width = RD.prev.width; cv.height = RD.prev.height; } cv.getContext('2d').drawImage(RD.prev, 0, 0); } }
                     rdStep('Passe ' + RD.n + ' / ' + N + (sh ? ' · ombres' : '') + (sky ? ' · ciel' : ''), RD.n / N); await rdWait(); }
-                if (RD.n) { rdCompose(acc, RD.n, W, H, tx, !!studio.fin); out = tmp; }
+                if (RD.n) { rdCompose(acc, RD.n, W, H, tx, !!studio.fin); if (studio.flare !== false) try { rc.clearViewOffset(); rc.position.copy(P0); if (F0) rc.lookAt(F0); rc.updateMatrixWorld(true); rdFlare(tx, W, H, rc, S0); } catch (e) { console.error(e); } out = tmp; }
                 V3.amb.intensity = amb0; V3.sun.intensity = sun0; V3.sun.position.copy(S0);
             } catch (e) { if (!e || !e.rdSoft) console.error(e); updateCommandMessageText('RENDU : interrompu (' + (e && e.message || e) + ').'); }
             finally {
@@ -287,6 +297,30 @@
                     rdUI('done'); rdStep(n + ' passe(s) · ' + out.width + ' × ' + out.height + ' px', 1); updateCommandMessageText('RENDU : terminé (' + n + ' passes). 💾 pour l\'enregistrer en PNG.'); }
                 else rdUI('off'); }
         }
+        // feuilles et herbe laquées : les touffes de feuilles, les houppiers et les brins d'herbe prennent un reflet cireux (matière brillante, reflet doux et assez large)
+        function rdGloss(root) { const M = new Map();
+            root.traverse(o => { if (!o.isMesh || !(o.userData.grass || o.userData.leafCards || o.userData.bois)) return; const m0 = o.material; if (!m0 || Array.isArray(m0) || m0.isMeshPhongMaterial) return; let m = M.get(m0);
+                if (!m) { m = new THREE.MeshPhongMaterial({ color: m0.color ? m0.color.clone() : 0xffffff, map: m0.map || null, vertexColors: !!m0.vertexColors, alphaTest: m0.alphaTest || 0, transparent: !!m0.transparent, opacity: m0.opacity, side: m0.side, specular: o.userData.grass ? 0x6b6b58 : 0x7d7d68, shininess: o.userData.grass ? 18 : 30 }); m.userData.gloss = 1; M.set(m0, m); }
+                o.material = m; }); return M.size; }
+        // reflets du soleil dans l'objectif : halo autour du soleil, rayons fins et reflets colorés alignés vers le centre de l'image ;
+        //      seulement si le soleil est dans le cadre (ou juste au bord), d'autant plus faibles qu'il est caché (bâtiments, arbres)
+        function rdFlare(tx, W, H, rc, S0) {
+            const fwd = new THREE.Vector3(); rc.getWorldDirection(fwd); if (fwd.dot(S0) <= 0.05 || S0.z < -0.02) return 0;
+            const p = rc.position.clone().addScaledVector(S0, Math.max(100, rc.far * 0.5)).project(rc), sx = (p.x + 1) / 2 * W, sy = (1 - p.y) / 2 * H, mg = 0.18 * Math.max(W, H);
+            if (sx < -mg || sx > W + mg || sy < -mg || sy > H + mg) return 0;
+            const inF = Math.min(1, Math.min(sx + mg, W + mg - sx, sy + mg, H + mg - sy) / mg);   // au bord du cadre : plus doux
+            const rcs = new THREE.Raycaster(), [u, v] = (() => { const a = Math.abs(S0.z) < 0.9 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0), x = new THREE.Vector3().crossVectors(S0, a).normalize(); return [x, new THREE.Vector3().crossVectors(S0, x)]; })();
+            const objs = []; V3.root.traverse(o => { if (o.isMesh && o.visible && !o.userData.grass && !o.userData.water && !o.userData.drape && !(o.material && o.material.transparent && o.material.opacity < 0.5)) objs.push(o); });
+            let free = 0; const NR = 10; for (let i = 0; i < NR; i++) { const a = i / NR * Math.PI * 2, r = i ? 0.006 : 0, d = S0.clone().addScaledVector(u, Math.cos(a) * r).addScaledVector(v, Math.sin(a) * r).normalize(); rcs.set(rc.position, d); rcs.far = rc.far; if (!rcs.intersectObjects(objs, false).length) free++; }
+            const k = free / NR * inF; if (k < 0.02) return 0;
+            const m = Math.min(W, H), cx = W / 2, cy = H / 2; tx.save(); tx.globalCompositeOperation = 'lighter';
+            const glow = (x, y, r, rgb, a) => { const g = tx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(0.35, `rgba(${rgb},${a * 0.35})`); g.addColorStop(1, `rgba(${rgb},0)`); tx.fillStyle = g; tx.beginPath(); tx.arc(x, y, r, 0, 2 * Math.PI); tx.fill(); };
+            glow(sx, sy, m * 0.42, '255,236,200', 0.42 * k); glow(sx, sy, m * 0.07, '255,250,235', 0.85 * k);
+            tx.lineCap = 'round'; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI + 0.2, L = m * (i % 2 ? 0.16 : 0.26), g = tx.createLinearGradient(sx - Math.cos(a) * L, sy - Math.sin(a) * L, sx + Math.cos(a) * L, sy + Math.sin(a) * L);
+                g.addColorStop(0, 'rgba(255,240,215,0)'); g.addColorStop(0.5, `rgba(255,240,215,${0.35 * k})`); g.addColorStop(1, 'rgba(255,240,215,0)'); tx.strokeStyle = g; tx.lineWidth = Math.max(1, m * 0.0025); tx.beginPath(); tx.moveTo(sx - Math.cos(a) * L, sy - Math.sin(a) * L); tx.lineTo(sx + Math.cos(a) * L, sy + Math.sin(a) * L); tx.stroke(); }
+            [[0.32, 0.045, '170,255,190', 0.10], [0.55, 0.022, '255,200,140', 0.14], [0.78, 0.07, '140,190,255', 0.07], [1.15, 0.03, '255,170,210', 0.10], [1.45, 0.11, '190,220,255', 0.05], [1.8, 0.05, '255,225,160', 0.08]].forEach(([t, r, rgb, a]) => {
+                const x = sx + (cx - sx) * t, y = sy + (cy - sy) * t; glow(x, y, m * r, rgb, a * k); tx.strokeStyle = `rgba(${rgb},${a * 0.6 * k})`; tx.lineWidth = Math.max(1, m * 0.002); tx.beginPath(); tx.arc(x, y, m * r * 0.8, 0, 2 * Math.PI); tx.stroke(); });
+            tx.restore(); return k; }
         // moyenne des passes → image ; finition : contraste doux, couleurs un peu relevées, coins assombris
         function rdCompose(acc, n, W, H, tx, fin) { const im = tx.createImageData(W, H), d = im.data, k = 1 / n, cx = W / 2, cy = H / 2, R2 = cx * cx + cy * cy;
             for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const j = (y * W + x) * 3, i = (y * W + x) * 4; let r = acc[j] * k, g = acc[j + 1] * k, b = acc[j + 2] * k;

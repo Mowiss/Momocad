@@ -90,7 +90,7 @@
                     const lim = mmToWorld(1000), T = []; const split = (a, b, c, k) => { const d = (p, q) => Math.hypot(p.x - q.x, p.y - q.y), m = (p, q) => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });
                         if (k > 7 || T.length > 60000 || Math.max(d(a, b), d(b, c), d(c, a)) <= lim) { T.push(a, b, c); return; } const ab = m(a, b), bc = m(b, c), ca = m(c, a); split(a, ab, ca, k + 1); split(ab, b, bc, k + 1); split(ca, bc, c, k + 1); split(ab, bc, ca, k + 1); };
                     tri.forEach(([i, j, k]) => split(s.points[i], s.points[j], s.points[k], 0));
-                    const z0 = hasZ(s.points[0].z) ? s.points[0].z : 0, pos = []; T.forEach(q => { const r = P(q.x, q.y); pos.push(r.x, r.y, Zm(zAt(q.x, q.y, z0)) + 0.02); });
+                    const z0 = hasZ(s.points[0].z) ? s.points[0].z : 0, pos = []; T.forEach(q => { const r = P(q.x, q.y); pos.push(r.x, r.y, Zm(zAt(q.x, q.y, z0)) + 0.02 + v3RoughZ(r.x, r.y)); });
                     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
                     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: new THREE.Color(R.c3), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.userData.rev = s.rev.t; root.add(m);
                 }
@@ -98,7 +98,7 @@
                     const B = s.bord, E = bordEdges(s, s.points), Q = E.Q, z0 = hasZ(s.points[0].z) ? s.points[0].z : 0;
                     for (let i = 0; i < Q.length - 1; i++) { const a = Q[i], b = Q[i + 1], L = Math.hypot(b.x - a.x, b.y - a.y); if (L < 1e-9) continue; const n = Math.max(1, Math.min(300, Math.round(mOf(L)))), nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L;
                         for (let k = 0; k < n; k++) { const t0 = k / n, t1 = (k + 1) / n, A = { x: a.x + (b.x - a.x) * t0, y: a.y + (b.y - a.y) * t0 }, Bq = { x: a.x + (b.x - a.x) * t1, y: a.y + (b.y - a.y) * t1 };
-                            const za = zAt(A.x, A.y, z0), zb = zAt(Bq.x, Bq.y, z0), c = (q, d, z) => { const r = P(q.x + nx * d, q.y + ny * d); return [r.x, r.y, Zm(z)]; }, gap = t1 < 1 ? 0.004 : 0;
+                            const za = zAt(A.x, A.y, z0), zb = zAt(Bq.x, Bq.y, z0), c = (q, d, z) => { const r = P(q.x + nx * d, q.y + ny * d); return [r.x, r.y, Zm(z) + v3RoughZ(r.x, r.y)]; }, gap = t1 < 1 ? 0.004 : 0;
                             const Bg = { x: Bq.x - (b.x - a.x) / L * mmToWorld(gap * 1000), y: Bq.y - (b.y - a.y) / L * mmToWorld(gap * 1000) };
                             const m = v3Hexa(root, [c(A, E.a[0], za + B.vue - B.h), c(Bg, E.a[0], zb + B.vue - B.h), c(Bg, E.a[1], zb + B.vue - B.h), c(A, E.a[1], za + B.vue - B.h),
                                 c(A, E.a[0], za + B.vue), c(Bg, E.a[0], zb + B.vue), c(Bg, E.a[1], zb + B.vue), c(A, E.a[1], za + B.vue)], '#d4d4d8', 1); m.userData.bord = B.t; } }

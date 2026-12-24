@@ -191,6 +191,7 @@
             vis.forEach(s => { if (!s.sweep) return; const G = sweepGeomCached(s); if (G) G.rings.forEach(R => R[0].forEach(q => zs.push(q.Z / 1000))); });
             const zmin = zs.length ? arrMin(zs) : 0, zmax = zs.length ? arrMax(zs) : 0; V3.zmin = zmin; V3.gz0 = zs.length ? (zs.reduce((a, z) => a + z, 0) / zs.length - zmin) * exag : 0;
             const Zm = (zmm) => hasZ(zmm) ? (zmm / 1000 - zmin) * exag : 0;   // sans altitude : posé au niveau le plus bas
+            V3.roughK = V3.hq && V3.hq.rough ? V3.hq.rough * exag : 0;   // rendu : terrain irrégulier (amplitude en m de la vue 3D)
             const pos = [], col = [], c3 = new THREE.Color();
             const seg = (a, za, b, zb, color) => { pos.push(a.x, a.y, za, b.x, b.y, zb); c3.set(color); col.push(c3.r, c3.g, c3.b, c3.r, c3.g, c3.b); ext(a); ext(b); };
             const ptsTopo = [];
@@ -358,6 +359,7 @@
                         let pr = null; for (let j = 0; j <= m; j++) { const cr = rad(a1 + da * j / m); if (pr) { const L = Math.min(pr.length, cr.length) - 1; for (let r = 0; r < L; r++) { T3(pr[r], cr[r], cr[r + 1]); T3(pr[r], cr[r + 1], pr[r + 1]); } } pr = cr; } } } catch (e) { console.error(e); } });
                 }
                 if (!TC && TK) TERR_C = [{ k: TK, pp: pp.slice(), cc: cc.slice(), wp: wp.slice(), gp: gp.slice(), gk: gk.slice(), ep: ep.slice(), ap: ap.slice(), tp: tp ? tp.slice() : null, rb: refBudget }].concat(TERR_C).slice(0, 2);   /* deux terrains gardés : vue 3D et maquette des coupes */
+                if (V3.roughK) [pp, wp, gp, ep, ap].forEach(a => { for (let i = 0; i + 2 < a.length; i += 3) a[i + 2] += v3RoughZ(a[i], a[i + 1]); });   /* rendu : rien n'est parfaitement plat (après la copie gardée : le terrain normal reste lisse) */
                 if (pp.length) {
                     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cc, 3)); g.computeVertexNormals();
                     root.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })));
@@ -376,7 +378,7 @@
                     for (let t = 0; t + 2 < tp.length; t += 3) { const T = [tp[t], tp[t + 1], tp[t + 2]];
                         if (T.every(v => Math.abs(v[0] - b.x) > R) || T.every(v => Math.abs(v[1] - b.y) > R)) continue;
                         const L = T.map(v => bgLocal(b, v[0], v[1])); if (L.every(l => l.x < -W / 2) || L.every(l => l.x > W / 2) || L.every(l => l.y < -Hb / 2) || L.every(l => l.y > Hb / 2)) continue;
-                        T.forEach((v, i) => { const q = P(v[0], v[1]); pp2.push(q.x, q.y, Zm(v[2])); uv.push(k + (1 - 2 * k) * (L[i].x / W + 0.5), 1 - (k + (1 - 2 * k) * (L[i].y / Hb + 0.5))); }); }
+                        T.forEach((v, i) => { const q = P(v[0], v[1]); pp2.push(q.x, q.y, Zm(v[2]) + v3RoughZ(q.x, q.y)); uv.push(k + (1 - 2 * k) * (L[i].x / W + 0.5), 1 - (k + (1 - 2 * k) * (L[i].y / Hb + 0.5))); }); }
                     if (!pp2.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pp2, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
                     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex.t, transparent: true, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); m.renderOrder = 1; m.userData.drape = b; root.add(m); });
             }
@@ -614,3 +616,10 @@
         }
         function fit3D() { V3.target.set(0, 0, 0); V3.az = Math.PI * 1.25; V3.el = 0.6; V3.dist = V3.R * 2.6; }
 
+        // terrain irrégulier (rendu) : un relief procédural doux — trois ondulations superposées (≈ 9 m, 3,5 m, 1,2 m) — d'amplitude réglable ;
+        //      continu partout (pas de marche, pas de pic), le même pour le terrain, l'herbe, les revêtements et les bordures qui s'y posent
+        function v3RoughN(x, y) { const h = (i, j) => { let n = (i * 374761393 + j * 668265263) | 0; n = (n ^ (n >>> 13)) * 1274126177 | 0; return ((n ^ (n >>> 16)) >>> 0) / 4294967295 * 2 - 1; };
+            const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy), a = h(ix, iy), b = h(ix + 1, iy), c = h(ix, iy + 1), d = h(ix + 1, iy + 1);
+            return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy; }
+        function v3Rough(x, y) { return 0.6 * v3RoughN(x / 9 + 17.3, y / 9 - 4.1) + 0.3 * v3RoughN(x / 3.5 - 8.7, y / 3.5 + 2.9) + 0.1 * v3RoughN(x / 1.2 + 3.3, y / 1.2 + 11.6); }
+        function v3RoughZ(x, y) { return V3 && V3.roughK ? v3Rough(x, y) * V3.roughK : 0; }

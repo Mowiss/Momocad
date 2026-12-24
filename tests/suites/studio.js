@@ -411,4 +411,24 @@ module.exports = { name: 'studio', timeout: 600000, run: async (H, t) => {
         texPaint.tex = t1; texApply(D); r.whole = D.tex === t1 && !D.ftex && !D.fte;
         texStop(); close3D(); shapes = keepS; invalidateCache(); saveState(); draw(); return r; });
     t.eq('volume (dalle) peint face par face : dessus et tranche, chacun sa texture, suit un déplacement ; Maj + clic = tout le volume', vface, { faceable: true, top: true, side: true, mats: true, moved: true, whole: true });
+
+    // rendu : tout actif d'office ; feuilles et herbe laquées, terrain irrégulier (doux, réglable), reflets du soleil dans l'objectif ; téléphone : une minute au plus
+    const fx = await ev(async () => { const r = {}, d = studioNew(); r.dflt = ['sh', 'tree', 'leaf', 'realHD', 'refl', 'gloss', 'rough', 'flare', 'fin', 'dof', 'haze'].every(k => d[k] === true) && d.roughA === 4;
+        await open3D(); await studioOpen(); const txt = document.getElementById('t2-panel').textContent; r.ui = /Feuilles et herbe laquées/.test(txt) && /Terrain irrégulier/.test(txt) && /Reflets du soleil/.test(txt) && !!document.getElementById('st-ra');
+        let mx = 0, jump = 0; for (let i = 0; i < 400; i++) { const x = (i % 20) * 3.7 - 30, y = Math.floor(i / 20) * 2.9 - 25, a = v3Rough(x, y), b = v3Rough(x + 0.01, y); mx = Math.max(mx, Math.abs(a)); jump = Math.max(jump, Math.abs(a - b)); } r.noise = mx <= 1 && mx > 0.2 && jump < 0.02;
+        const geo = () => { const L = []; V3.root.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.geometry && o.geometry.attributes.position && o.geometry.attributes.position.count > 300) L.push(Array.from(o.geometry.attributes.position.array)); }); return L; };
+        const hq = (rough) => { V3.hq = { tree: 1, terr: 1, grass: 3000, earth: false, leaf: false, rough, rc: V3.camera }; try { build3DScene(); } finally { V3.hq = null; } };
+        hq(0); const A = geo(); hq(0.04); const B = geo(), k = V3.roughK; let dmax = 0, moved = 0; A.forEach((a, i) => { const b = B[i]; if (!b || b.length !== a.length) return; for (let j = 2; j < a.length; j += 3) { const dz = Math.abs(b[j] - a[j]); if (dz > 1e-6) moved++; dmax = Math.max(dmax, dz); } });
+        r.rough = moved > 100 && dmax <= k + 1e-6 && dmax > 0.004;
+        let n = 0; const M = rdGloss(V3.root); V3.root.traverse(o => { if (o.userData.grass && o.material && o.material.userData && o.material.userData.gloss) n++; }); r.gloss = M > 0 && n > 0;
+        const cv = document.createElement('canvas'); cv.width = 200; cv.height = 112; const c2 = cv.getContext('2d'); c2.fillStyle = '#334'; c2.fillRect(0, 0, 200, 112);
+        const S0 = V3.sun.position.clone().normalize(), cam = new THREE.PerspectiveCamera(50, 200 / 112, 0.1, 5000); cam.up.set(0, 0, 1); cam.position.set(V3.target.x, V3.target.y, 400); cam.lookAt(cam.position.clone().add(S0)); cam.updateMatrixWorld(true); cam.updateProjectionMatrix();
+        const lum = () => { const D = c2.getImageData(0, 0, 200, 112).data; let t = 0; for (let i = 0; i < D.length; i += 4) t += D[i] + D[i + 1] + D[i + 2]; return t; }, l0 = lum(), kf = rdFlare(c2, 200, 112, cam, S0), l1 = lum();
+        cam.lookAt(cam.position.clone().sub(S0)); cam.updateMatrixWorld(true); const kb = rdFlare(c2, 200, 112, cam, S0); r.flare = kf > 0.5 && l1 > l0 * 1.05 && kb === 0;
+        build3DScene(); render3D();
+        // téléphone : les passes s'arrêtent à l'heure, l'image est rendue quand même
+        V3.rdSize = [120, 68]; V3.rdSpp = 400; V3.rdTMax = 1.5; const t0 = performance.now(); studioRender(); await new Promise(res => { const kk = setInterval(() => { if (!RD) { clearInterval(kk); res(); } }, 100); });
+        r.tmax = !!RD_LAST && RD_LAST.n >= 4 && RD_LAST.n < 400; V3.rdTMax = 0; V3.rdSpp = 0; V3.rdSize = null; studioClose(); close3D(); return r; });
+    t.eq('rendu : tout actif d\'office ; laquage des feuilles et de l\'herbe, terrain irrégulier doux (≤ amplitude), reflets du soleil seulement face au soleil ; durée bornée (téléphone)', fx,
+        { dflt: true, ui: true, noise: true, rough: true, gloss: true, flare: true, tmax: true });
 } };
